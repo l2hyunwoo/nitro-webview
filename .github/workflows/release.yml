@@ -465,15 +465,15 @@ jobs:
           RESOLVED_VERSION: ${{ needs.create-version-commit.outputs.version }}
         run: |
           set -euo pipefail
-          # npm registry can take a moment to surface a freshly published version.
-          for attempt in 1 2 3 4 5; do
-            PUBLISHED=$(npm view "nitro-webview@${RESOLVED_VERSION}" version 2>/dev/null || echo "")
+          # npm can take several minutes to surface a freshly published version ("being processed").
+          for attempt in $(seq 1 30); do
+            PUBLISHED=$(npm view "nitro-webview@${RESOLVED_VERSION}" version --prefer-online 2>/dev/null || echo "")
             if [ "${PUBLISHED}" = "${RESOLVED_VERSION}" ]; then
               echo "Confirmed nitro-webview@${RESOLVED_VERSION} is live on npm."
               exit 0
             fi
             echo "Attempt ${attempt}: nitro-webview@${RESOLVED_VERSION} not yet visible on registry; retrying..."
-            sleep 10
+            sleep 15
           done
           echo "Failed to confirm nitro-webview@${RESOLVED_VERSION} on npm after retries."
           exit 1
