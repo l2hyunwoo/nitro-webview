@@ -265,23 +265,6 @@ jobs:
         working-directory: example/ios
         run: bundle exec pod install
 
-      - name: Build app for simulator
-        timeout-minutes: 15
-        working-directory: example/ios
-        run: |
-          set -euo pipefail
-          xcodebuild \
-            -workspace example.xcworkspace \
-            -scheme example \
-            -configuration "$CONFIGURATION" \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            -jobs 2 \
-            CODE_SIGNING_ALLOWED=NO \
-            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
-            build
-
       # Runner images ship different runtimes than Xcode's own; use the newest one that can
       # run the device type in prepare-ios-simulator.mjs (device-specific betas cannot).
       - name: Select iOS simulator runtime
@@ -302,18 +285,40 @@ jobs:
           appendFileSync(process.env.GITHUB_ENV, `SIM_RUNTIME=${runtime.identifier}\n`)
           NODE
 
-      - name: Create and boot dedicated simulator
-        timeout-minutes: 4
-        run: node example/scripts/prepare-ios-simulator.mjs
+      # Boot while the app builds: the first boot on a fresh image can take minutes.
+      - name: Create and start dedicated simulator
+        timeout-minutes: 2
+        run: node example/scripts/prepare-ios-simulator.mjs start
+
+      - name: Build app for simulator
+        timeout-minutes: 15
+        working-directory: example/ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace example.xcworkspace \
+            -scheme example \
+            -configuration "$CONFIGURATION" \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            build
+
+      - name: Wait for simulator boot
+        timeout-minutes: 6
+        run: node example/scripts/prepare-ios-simulator.mjs wait
 
       - name: Install app on simulator
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
           execFileSync('xcrun', ['simctl', 'install', process.env.SIM_UDID,
             `example/ios/build/Build/Products/${process.env.CONFIGURATION}-iphonesimulator/example.app`],
-            { stdio: 'inherit', timeout: 120000, killSignal: 'SIGKILL' })
+            { stdio: 'inherit', timeout: 240000, killSignal: 'SIGKILL' })
           NODE
 
       - name: Run AppRegistry regressions (iOS)
@@ -331,13 +336,13 @@ jobs:
 
       - name: Delete dedicated simulator
         if: always() && env.SIM_UDID != ''
-        timeout-minutes: 1
+        timeout-minutes: 3
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
           try {
             execFileSync('xcrun', ['simctl', 'delete', process.env.SIM_UDID],
-              { stdio: 'inherit', timeout: 20000, killSignal: 'SIGKILL' })
+              { stdio: 'inherit', timeout: 120000, killSignal: 'SIGKILL' })
           } catch (error) { console.error(error.message) }
           NODE
 
