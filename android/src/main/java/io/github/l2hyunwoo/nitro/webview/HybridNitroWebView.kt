@@ -115,8 +115,6 @@ class HybridNitroWebView(
   /** Late-binding setter for the host Activity. */
   fun bindHostActivity(activity: Activity?) = engine.bindHostActivity(activity)
 
-  // region: Props
-
   override var source: WebViewSource
     get() = engine.source
     set(value) {
@@ -223,10 +221,6 @@ class HybridNitroWebView(
       engine.interceptSubframeNavigation = value
     }
 
-  // endregion
-
-  // region: Events
-
   override var onLoadStart: ((event: WebViewLoadEvent) -> Unit)?
     get() = engine.onLoadStart
     set(value) {
@@ -299,10 +293,6 @@ class HybridNitroWebView(
         value?.let { hook -> { request, resolve -> hook(request, ShouldStartLoadDecision(resolve)) } }
     }
 
-  // endregion
-
-  // region: Methods
-
   override fun goBack() = engine.goBack()
 
   override fun goForward() = engine.goForward()
@@ -337,6 +327,4 @@ class HybridNitroWebView(
     start { result -> result.fold(promise::resolve, promise::reject) }
     return promise
   }
-
-  // endregion
 }
