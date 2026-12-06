@@ -1,8 +1,11 @@
 // Extracts the public API of a nitro-webview package from its emitted
 // .d.ts files. Prints JSON, or with `--base <git-ref>` compares against the API
 // at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS.
+// With `--against <package>`, compares with another host package in this checkout
+// instead; only the L1 (types, helpers) and L2 (props, methods, events) layers must match.
 //
 // Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]
+//        node scripts/compare-public-api.mjs --package nitro-ui --against react-native [--layers L1,L2]
 // The package lives in packages/<name> on next and at the repository root on main (the usual --base).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -22,16 +25,18 @@ const option = (name) => {
 }
 function usage() {
   console.error(
-    'Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]'
+    'Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref> | --against <package> [--layers L1,L2]]'
   )
   process.exit(2)
 }
 const packageName = option('--package') ?? 'react-native'
 const baseRef = option('--base')
-if (args.length) usage()
+const againstName = option('--against')
+const layers = option('--layers') ?? 'L1,L2'
+if (args.length || (baseRef && againstName) || layers !== 'L1,L2') usage()
 
-const pkgRelIn = (root) =>
-  [path.join('packages', packageName), '.'].find((rel) =>
+const pkgRelIn = (root, name = packageName) =>
+  [path.join('packages', name), '.'].find((rel) =>
     fs.existsSync(path.join(root, rel, 'tsconfig.json'))
   )
 const ts = createRequire(path.join(repoRoot, pkgRelIn(repoRoot), 'package.json'))(
@@ -54,6 +59,11 @@ const ALLOWED_BASE_DIFFS = new Set([
 // 0.x typed NitroWebViewType through Nitro 0.x generics, which do not resolve here, so it has no property list.
 const ALLOWED_BASE_ADDITIONS = new Set(['. > NitroWebViewType > properties'])
 
+// L3: how each host builds the component (React Native forwardRef + ViewProps + callback,
+// NitroUI registerView + layout + the native view as ref). Excluded from --against.
+const L3_EXPORTS = new Set(['NitroWebView', 'NitroWebViewType', 'callback'])
+const L3_PATHS = ['NitroWebViewProps > interface > extends']
+
 const ENTRIES = {
   '.': 'src/index.ts',
 }
@@ -62,8 +72,8 @@ const typeFlags =
   ts.TypeFormatFlags.NoTruncation |
   ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
 
-function extract(root) {
-  const pkgDir = path.join(root, pkgRelIn(root))
+function extract(root, name = packageName) {
+  const pkgDir = path.join(root, pkgRelIn(root, name))
   // Inside node_modules so bare imports resolve through the package's own
   // node_modules with package.json `exports` (react-native ships types there).
   const cacheDir = path.join(pkgDir, 'node_modules', '.cache')
@@ -351,7 +361,26 @@ function extractAtRef(ref) {
 }
 
 const head = extract(repoRoot)
-if (baseRef === undefined) {
+if (againstName !== undefined) {
+  const other = extract(repoRoot, againstName)
+  // Drop L3 exports from both sides; their referenced helper types go with them.
+  const layered = (api) => {
+    const out = structuredClone(api['.'])
+    for (const name of L3_EXPORTS) delete out[name]
+    delete out['(referenced)']
+    return out
+  }
+  const l3 = (line) =>
+    L3_PATHS.some((key) => line.slice(2).startsWith(key))
+  const changes = diff(layered(other), layered(head)).filter((l) => !l3(l))
+  if (changes.length) {
+    console.log(
+      `${packageName} differs from ${againstName} in L1/L2:\n${changes.join('\n')}`
+    )
+    process.exit(1)
+  }
+  console.log(`${packageName} matches ${againstName} in L1/L2.`)
+} else if (baseRef === undefined) {
   console.log(JSON.stringify(head, null, 2))
 } else {
   const changes = diff(extractAtRef(baseRef), head)
