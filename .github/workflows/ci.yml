@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BUN_VERSION: 1.4.4
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -104,6 +107,19 @@ jobs:
 
       - name: Compare with main
         run: node scripts/compare-public-api.mjs --package react-native --base origin/main
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install the NitroUI package
+        working-directory: packages/nitro-ui
+        run: bun install --frozen-lockfile && bun run specs && bun run typecheck
+
+      # Both hosts share types, props, methods and events; only the component wiring differs.
+      - name: Compare the NitroUI package with the React Native package
+        run: node scripts/compare-public-api.mjs --package nitro-ui --against react-native --layers L1,L2
 
   swift-test:
     name: Swift tests (XCTest)
@@ -253,3 +269,63 @@ jobs:
           xcodebuild -project NitroWebViewExample.xcodeproj -scheme NitroWebViewExample \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
+
+  build-nitro-ui:
+    name: NitroUI example compile (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runs-on: ubuntu-latest
+          - platform: ios
+            runs-on: xcode-27
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Setup JDK 17
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Gradle cache
+        if: matrix.platform == 'android'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-nitro-ui-${{ runner.os }}-${{ hashFiles('example-nitro-ui/android/gradle/wrapper/gradle-wrapper.properties', 'example-nitro-ui/android/**/*.gradle.kts', 'packages/nitro-ui/android/nitro-ui.gradle') }}
+          restore-keys: |
+            gradle-nitro-ui-${{ runner.os }}-
+
+      # The example copies the package through `file:`, so generate its nitrogen code first.
+      # A copy, unlike a link, resolves React and NitroUI from the app, so hooks see one React.
+      - name: Install the NitroUI package
+        working-directory: packages/nitro-ui
+        run: bun install --frozen-lockfile && bun run specs
+
+      - name: Install the NitroUI example
+        working-directory: example-nitro-ui
+        run: bun install --frozen-lockfile && bun run typecheck
+
+      - name: Build the NitroUI example
+        working-directory: example-nitro-ui
+        run: |
+          if [[ "${{ matrix.platform }}" == android ]]; then
+            bun run nitro-ui android --build-only --abi x86_64
+          else
+            bun run nitro-ui ios --build-only
+          fi

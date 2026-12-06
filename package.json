@@ -12,7 +12,7 @@
     "nitrogen": "yarn workspace @nitro-webview/react-native nitrogen",
     "materialize": "node scripts/materialize.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version",
+    "version-packages": "changeset version && node scripts/sync-nitro-ui-version.mjs",
     "test:release": "node --test .github/scripts/changesets.test.mjs"
   },
   "workspaces": [
