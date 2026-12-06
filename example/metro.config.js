@@ -13,7 +13,15 @@ const config = {
 
   resolver: {
     // Harness removes blockList; linked library peers must still use the app's copies.
-    resolveRequest(context, moduleName, platform) {
+    resolveRequest(context, rawModuleName, platform) {
+      // scripts/smoke.sh starts Metro with NITRO_SMOKE=1 so the debug app loads
+      // the smoke runner in place of the demo UI without native or index.js changes.
+      const moduleName =
+        process.env.NITRO_SMOKE === '1' &&
+        rawModuleName === './App' &&
+        context.originModulePath === path.join(__dirname, 'index.js')
+          ? './src/smoke/SmokeApp'
+          : rawModuleName
       const shared = [
         'react',
         'react-native',
