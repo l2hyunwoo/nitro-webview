@@ -188,7 +188,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       contains(github.event.pull_request.labels.*.name, 'e2e-ios')
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.ios_profile == 'full' && 45 || 25 }}
+    timeout-minutes: ${{ inputs.ios_profile == 'full' && 50 || 35 }}
     env:
       IOS_PROFILE: ${{ inputs.ios_profile || 'ios-core' }}
       CONFIGURATION: ${{ inputs.ios_profile == 'full' && 'Debug' || 'Release' }}
@@ -265,6 +265,23 @@ jobs:
         working-directory: example/ios
         run: bundle exec pod install
 
+      - name: Build app for simulator
+        timeout-minutes: 15
+        working-directory: example/ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace example.xcworkspace \
+            -scheme example \
+            -configuration "$CONFIGURATION" \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            build
+
       # Runner images ship different runtimes than Xcode's own; use the newest one that can
       # run the device type in prepare-ios-simulator.mjs (device-specific betas cannot).
       - name: Select iOS simulator runtime
@@ -285,31 +302,9 @@ jobs:
           appendFileSync(process.env.GITHUB_ENV, `SIM_RUNTIME=${runtime.identifier}\n`)
           NODE
 
-      # Boot while the app builds: the first boot on a fresh image can take minutes.
-      - name: Create and start dedicated simulator
-        timeout-minutes: 2
-        run: node example/scripts/prepare-ios-simulator.mjs start
-
-      - name: Build app for simulator
-        timeout-minutes: 15
-        working-directory: example/ios
-        run: |
-          set -euo pipefail
-          xcodebuild \
-            -workspace example.xcworkspace \
-            -scheme example \
-            -configuration "$CONFIGURATION" \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            -jobs 2 \
-            CODE_SIGNING_ALLOWED=NO \
-            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
-            build
-
-      - name: Wait for simulator boot
-        timeout-minutes: 6
-        run: node example/scripts/prepare-ios-simulator.mjs wait
+      - name: Create and boot dedicated simulator
+        timeout-minutes: 7
+        run: node example/scripts/prepare-ios-simulator.mjs
 
       - name: Install app on simulator
         timeout-minutes: 5

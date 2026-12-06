@@ -2,11 +2,7 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { runLoggedCommand } from './run-regression.mjs';
 
-// The first boot of a runtime on a fresh runner image can take minutes, so CI starts it
-// before the app build and waits for it afterwards.
-export const BOOT_WAIT_MS = 300000;
-
-export async function startSimulator(command, publish) {
+export async function prepareSimulator(command, publish) {
   const udid = (
     await command(
       [
@@ -24,40 +20,25 @@ export async function startSimulator(command, publish) {
   // Publish before boot so workflow cleanup also covers boot failures.
   publish(udid);
   await command(['boot', udid], 20000);
+  // The first boot of a runtime on a fresh runner image can take several minutes.
+  await command(['bootstatus', udid, '-b'], 300000);
   return udid;
-}
-
-export async function waitForSimulator(command, udid) {
-  await command(['bootstatus', udid, '-b'], BOOT_WAIT_MS);
-  return udid;
-}
-
-export async function prepareSimulator(command, publish) {
-  return waitForSimulator(command, await startSimulator(command, publish));
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
+  if (!process.env.GITHUB_ENV) throw new Error('GITHUB_ENV must be set');
   const commands = new Set();
-  const command = (args, timeoutMs) =>
-    runLoggedCommand('xcrun', ['simctl', ...args], {
-      output: process.stdout,
-      commands,
-      timeoutMs,
-      logPath: 'workflow output',
-    });
-  const mode = process.argv[2] ?? 'prepare';
-  if (mode === 'wait') {
-    if (!process.env.SIM_UDID) throw new Error('SIM_UDID must be set');
-    await waitForSimulator(command, process.env.SIM_UDID);
-  } else {
-    if (!process.env.GITHUB_ENV) throw new Error('GITHUB_ENV must be set');
-    const publish = udid =>
-      appendFileSync(process.env.GITHUB_ENV, `SIM_UDID=${udid}\n`);
-    if (mode === 'start') await startSimulator(command, publish);
-    else if (mode === 'prepare') await prepareSimulator(command, publish);
-    else throw new Error(`Unknown mode: ${mode}`);
-  }
+  await prepareSimulator(
+    (args, timeoutMs) =>
+      runLoggedCommand('xcrun', ['simctl', ...args], {
+        output: process.stdout,
+        commands,
+        timeoutMs,
+        logPath: 'workflow output',
+      }),
+    udid => appendFileSync(process.env.GITHUB_ENV, `SIM_UDID=${udid}\n`),
+  );
 }

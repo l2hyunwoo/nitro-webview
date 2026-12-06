@@ -1,11 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  BOOT_WAIT_MS,
-  prepareSimulator,
-  startSimulator,
-  waitForSimulator,
-} from '../prepare-ios-simulator.mjs';
+import { prepareSimulator } from '../prepare-ios-simulator.mjs';
 
 const udid = '01234567-89AB-CDEF-0123-456789ABCDEF';
 
@@ -27,7 +22,7 @@ test('prepares only its own simulator with bounded commands and no device listin
   assert.equal(calls[0][1], 20000);
   assert.deepEqual(calls.slice(1), [
     [['boot', udid], 20000],
-    [['bootstatus', udid, '-b'], BOOT_WAIT_MS],
+    [['bootstatus', udid, '-b'], 300000],
   ]);
 });
 
@@ -53,20 +48,4 @@ test('rejects invalid identifiers and preserves cleanup identity when boot fails
     /boot timeout/,
   );
   assert.equal(published, udid);
-});
-
-test('starts the boot without waiting, and waits separately', async () => {
-  const calls = [];
-  const command = async (args, timeout) => {
-    calls.push([args, timeout]);
-    return args[0] === 'create' ? udid : '';
-  };
-  assert.equal(await startSimulator(command, () => {}), udid);
-  assert.deepEqual(
-    calls.map(([args]) => args[0]),
-    ['create', 'boot'],
-  );
-  calls.length = 0;
-  assert.equal(await waitForSimulator(command, udid), udid);
-  assert.deepEqual(calls, [[['bootstatus', udid, '-b'], BOOT_WAIT_MS]]);
 });
