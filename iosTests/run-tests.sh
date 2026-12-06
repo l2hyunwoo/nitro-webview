@@ -9,7 +9,7 @@ set -euo pipefail
 
 # Resolve script dir so the script is callable from any cwd.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR/.."
 
 if ! command -v swift >/dev/null 2>&1; then
   echo "error: swift toolchain not found on PATH" >&2

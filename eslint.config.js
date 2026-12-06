@@ -21,23 +21,24 @@ module.exports = [
   },
   {
     // Type-level test files use `void` expressions to assert assignability.
-    files: ['src/**/*.type-test.ts'],
+    files: ['**/*.type-test.ts'],
     rules: { 'no-void': 'off' },
   },
   {
     ignores: [
       'node_modules/',
-      'lib/',
-      'nitrogen/',
+      '**/lib/',
+      '**/nitrogen/',
       'example/',
+      'build/',
       'website/.vitepress/dist/',
       'website/.vitepress/cache/',
       'website/node_modules/',
       '.yarn/',
       // Gradle test reports drop HTML+JS artifacts under android/build/.
-      'android/build/',
-      'babel.config.js',
-      'react-native.config.js',
+      '**/android/build/',
+      '**/babel.config.js',
+      '**/react-native.config.js',
       'eslint.config.js',
     ],
   },
