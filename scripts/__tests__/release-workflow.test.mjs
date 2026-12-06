@@ -119,15 +119,22 @@ test('packed iOS gate requires explicit core coverage and a bounded Release run'
   const build = ios.steps.find(
     (step) => step.name === 'Build app for simulator'
   )
-  const boot = ios.steps.find(
-    (step) => step.name === 'Create and boot dedicated simulator'
+  const start = ios.steps.find(
+    (step) => step.name === 'Create and start dedicated simulator'
   )
-  assert(ios.steps.indexOf(build) < ios.steps.indexOf(boot))
-  assert.match(build.run, /generic\/platform=iOS Simulator/)
-  assert.equal(boot['timeout-minutes'], 4)
+  const wait = ios.steps.find((step) => step.name === 'Wait for simulator boot')
   const install = ios.steps.find(step => step.name === 'Install app on simulator')
-  assert.equal(install['timeout-minutes'], 3)
-  assert.match(install.run, /timeout: 120000/)
+  // The simulator boots while the app builds; the build itself never targets it.
+  assert(ios.steps.indexOf(start) < ios.steps.indexOf(build))
+  assert(ios.steps.indexOf(build) < ios.steps.indexOf(wait))
+  assert(ios.steps.indexOf(wait) < ios.steps.indexOf(install))
+  assert.match(build.run, /generic\/platform=iOS Simulator/)
+  assert.match(start.run, /prepare-ios-simulator\.mjs start$/m)
+  assert.match(wait.run, /prepare-ios-simulator\.mjs wait$/m)
+  assert.equal(start['timeout-minutes'], 2)
+  assert.equal(wait['timeout-minutes'], 6)
+  assert.equal(install['timeout-minutes'], 5)
+  assert.match(install.run, /timeout: 240000/)
   assert(!ios.steps.some((step) => step.run?.includes('list devices')))
   assert(ios.steps.some((step) => step.run?.includes('"$IOS_PROFILE"')))
   const gate = e2e.jobs['packed-release-gate'].steps.find(
