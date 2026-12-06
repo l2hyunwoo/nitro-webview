@@ -3,6 +3,7 @@ package io.github.l2hyunwoo.nitro.webview
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -98,7 +99,10 @@ class WebViewEngine(
     )
 
   private fun warnDestroyed() {
-    if (BuildConfig.DEBUG) Log.w("NitroWebView", destroyedViewException().message!!)
+    // The app flag, not BuildConfig: NitroUI compiles these sources into its own runtime library.
+    if ((view.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+      Log.w("NitroWebView", destroyedViewException().message!!)
+    }
   }
 
   private fun postIfAvailable(action: () -> Unit) {
