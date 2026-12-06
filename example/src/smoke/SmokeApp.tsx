@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 import { callback, NitroWebView } from 'nitro-webview'
 import type {
   Cookie,
+  NitroWebViewErrorEvent,
   NitroWebViewMethods,
   WebViewLoadEvent,
 } from 'nitro-webview'
@@ -49,7 +50,7 @@ function stableJson(value: unknown): string {
         ? Object.fromEntries(
             Object.keys(v)
               .sort()
-              .map((k) => [k, v[k]])
+              .map(k => [k, v[k]])
           )
         : v
     ) ?? 'null'
@@ -103,13 +104,17 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
     })
     return
   }
+  // A blocked JS thread can delay the timeout timer, so check the elapsed time too.
+  const reportOk = (mode: 'sync' | 'async', result: unknown) => {
+    const ms = performance.now() - start
+    report(name, mode, ms <= CALL_TIMEOUT_MS, ms, { value: result })
+  }
   if (!(value instanceof Promise)) {
-    report(name, 'sync', true, performance.now() - start, { value })
+    reportOk('sync', value)
     return
   }
   try {
-    const resolved = await withTimeout(value, CALL_TIMEOUT_MS)
-    report(name, 'async', true, performance.now() - start, { value: resolved })
+    reportOk('async', await withTimeout(value, CALL_TIMEOUT_MS))
   } catch (e) {
     report(name, 'async', false, performance.now() - start, {
       error: errorMessage(e),
@@ -120,17 +125,21 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
 export default function SmokeApp() {
   const [done, setDone] = useState(false)
   const view = useRef<NitroWebViewMethods | null>(null)
+  // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
+  const failed = useRef<(event: NitroWebViewErrorEvent) => void>(() => {})
   const loadPromise = useRef(
-    new Promise<WebViewLoadEvent>((resolve) => {
+    new Promise<WebViewLoadEvent>((resolve, reject) => {
       loaded.current = resolve
+      failed.current = event =>
+        reject(new Error(`onError ${stableJson(event.nativeEvent)}`))
     })
   ).current
   const mountedAt = useRef(performance.now()).current
 
   useEffect(() => {
     ;(async () => {
-      // The `load` item: the inline page reaches onLoadEnd and the ref is set.
+      // The `load` item: the inline page fires onLoad and the ref is set.
       try {
         const event = await withTimeout(loadPromise, LOAD_TIMEOUT_MS)
         const { url, title } = event.nativeEvent
@@ -165,7 +174,10 @@ export default function SmokeApp() {
         hybridRef={callback((value: NitroWebViewMethods) => {
           view.current = value
         })}
-        onLoadEnd={callback((event: WebViewLoadEvent) => loaded.current(event))}
+        onLoad={callback((event: WebViewLoadEvent) => loaded.current(event))}
+        onError={callback((event: NitroWebViewErrorEvent) =>
+          failed.current(event)
+        )}
       />
     </View>
   )
