@@ -1,48 +1,45 @@
-const path = require('path')
-const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config')
+const path = require('path');
+const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
 
-const root = path.resolve(__dirname, '..')
+const root = path.resolve(__dirname, '..');
+const packagePath = path.resolve(root, 'packages/react-native');
 
 /**
+ * Metro configuration for monorepo
+ * https://facebook.github.io/metro/docs/configuration
+ *
  * @type {import('metro-config').MetroConfig}
  */
 const config = {
   projectRoot: __dirname,
-  maxWorkers: 2,
   watchFolders: [root],
 
   resolver: {
-    // Harness removes blockList; linked library peers must still use the app's copies.
-    resolveRequest(context, rawModuleName, platform) {
-      // scripts/smoke.sh starts Metro with NITRO_SMOKE=1 so the debug app loads
-      // the smoke runner in place of the demo UI without native or index.js changes.
-      const moduleName =
-        process.env.NITRO_SMOKE === '1' &&
-        rawModuleName === './App' &&
-        context.originModulePath === path.join(__dirname, 'index.js')
-          ? './src/smoke/SmokeApp'
-          : rawModuleName
-      const shared = [
-        'react',
-        'react-native',
-        'react-native-nitro-modules',
-      ].some(name => moduleName === name || moduleName.startsWith(`${name}/`))
-      return context.resolveRequest(
-        shared ? { ...context, disableHierarchicalLookup: true } : context,
-        moduleName,
-        platform
-      )
-    },
+    // Exclude package's node_modules and build directories
     blockList: [
-      new RegExp(`${root}/node_modules/.*`),
-      new RegExp(`${root}/android/build/.*`),
-      new RegExp(`${root}/ios/build/.*`),
-    ],
+      /packages\/react-native\/node_modules\/.*/,
+      /packages\/react-native\/android\/build\/.*/,
+      /packages\/react-native\/ios\/build\/.*/,
+    ].map((re) => new RegExp(re)),
 
+    // Tell Metro where to find node_modules
     nodeModulesPaths: [
       path.resolve(__dirname, 'node_modules'),
       path.resolve(root, 'node_modules'),
     ],
+
+    // Use source code directly for @nitro-webview/react-native
+    resolveRequest: (context, moduleName, platform) => {
+      if (moduleName === '@nitro-webview/react-native') {
+        return {
+          filePath: path.join(packagePath, 'src/index.ts'),
+          type: 'sourceFile',
+        };
+      }
+
+      // Let Metro handle everything else
+      return context.resolveRequest(context, moduleName, platform);
+    },
   },
 
   transformer: {
@@ -53,6 +50,6 @@ const config = {
       },
     }),
   },
-}
+};
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config)
+module.exports = mergeConfig(getDefaultConfig(__dirname), config);

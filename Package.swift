@@ -3,7 +3,7 @@
 // Swift Package for native (Swift) unit tests of the NitroWebView library.
 //
 // The library is still shipped to React Native consumers via
-// `NitroWebview.podspec`; this manifest only exists so `swift test` can
+// the host packages in `packages/`; this manifest only exists so `swift test` can
 // exercise the iOS handlers on the macOS host. Neither `Package.swift` nor
 // `iosTests/` ships to npm consumers (see `package.json#files`).
 //
@@ -29,19 +29,10 @@ let package = Package(
     ),
     .target(
       name: "NitroWebViewSource",
-      path: "ios",
+      path: "packages/core/ios",
       exclude: [
-        // `Bridge.h` is the only non-Swift artefact in `ios/` today.
-        "Bridge.h",
-        // `HybridNitroWebView.swift` depends on Nitro-generated bridge
-        // code (`HybridNitroWebViewSpec`, `NitroModules`) that is only
-        // resolved at CocoaPods install time, so it cannot participate
-        // in this SwiftPM host harness. The binding contract it
-        // implements is covered by
-        // `HybridNitroWebViewUIDelegateBindingTests` via a structural
-        // replica.
-        "HybridNitroWebView.swift",
-        // The engine uses the same Nitro-generated payload types.
+        // The engine uses Nitro-generated payload types, which only exist
+        // inside a host package after `nitrogen` runs.
         "WebViewEngine.swift",
         "NitroWebViewDialogPresenter.swift",
       ],

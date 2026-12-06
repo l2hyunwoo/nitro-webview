@@ -1,95 +1,34 @@
 {
-  "name": "nitro-webview",
-  "version": "0.2.2",
-  "description": "nitro-webview",
-  "main": "lib/index",
-  "module": "lib/index",
-  "types": "lib/index.d.ts",
-  "react-native": "src/index",
-  "source": "src/index",
-  "files": [
-    "src",
-    "react-native.config.js",
-    "lib",
-    "nitrogen",
-    "android/build.gradle",
-    "android/gradle.properties",
-    "android/fix-prefab.gradle",
-    "android/CMakeLists.txt",
-    "android/src/main",
-    "cpp",
-    "ios/**/*.h",
-    "ios/**/*.m",
-    "ios/**/*.mm",
-    "ios/**/*.cpp",
-    "ios/**/*.swift",
-    "nitro.json",
-    "*.podspec",
-    "README.md",
-    "website/content/public/screenshots/*.png",
-    "!src/**/__tests__/**",
-    "!src/**/*.test.*",
-    "!src/**/*.type-test.*",
-    "!lib/**/__tests__/**",
-    "!lib/**/*.test.*",
-    "!lib/**/*.type-test.*",
-    "MIGRATION.md"
-  ],
+  "name": "nitro-webview-monorepo",
+  "private": true,
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\"",
-    "test:ios-native": "./iosTests/run-tests.sh",
-    "clean": "rm -rf android/build node_modules/**/android/build lib .build",
+    "typecheck": "yarn workspace @nitro-webview/react-native typecheck",
+    "test": "yarn workspace @nitro-webview/react-native test",
     "lint": "eslint \"**/*.{js,ts,tsx}\" --fix",
     "lint-ci": "eslint \"**/*.{js,ts,tsx}\" -f @jamesacarr/github-actions --max-warnings 0",
-    "lint:kotlin": "ktlint 'android/src/**/*.kt' 'example/android/app/src/**/*.kt'",
-    "format:kotlin": "ktlint --format 'android/src/**/*.kt' 'example/android/app/src/**/*.kt'",
-    "typescript": "tsc",
-    "prepare": "tsc",
-    "specs": "tsc --noEmit false && nitrogen --logLevel=\"debug\"",
-    "prepack": "tsc",
-    "check:codegen": "yarn specs && git diff --exit-code -- nitrogen/generated && test -z \"$(git ls-files --others --exclude-standard -- nitrogen/generated)\"",
-    "test:package": "yarn prepack && node scripts/check-package.mjs",
+    "lint:kotlin": "ktlint \"packages/*/android/src/**/*.kt\" \"example/android/app/src/**/*.kt\"",
+    "format:kotlin": "ktlint --format \"packages/*/android/src/**/*.kt\" \"example/android/app/src/**/*.kt\"",
+    "prepare": "yarn workspace @nitro-webview/react-native prepare",
+    "nitrogen": "yarn workspace @nitro-webview/react-native nitrogen",
+    "materialize": "node scripts/materialize.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version"
+    "version-packages": "changeset version",
+    "test:release": "node --test .github/scripts/changesets.test.mjs"
   },
-  "keywords": [
-    "react-native",
-    "nitro"
+  "workspaces": [
+    "packages/react-native",
+    "example"
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/l2hyunwoo/nitro-webview.git"
-  },
-  "author": "l2hyunwoo <l2hyunwoo@gmail.com> (https://github.com/l2hyunwoo)",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/l2hyunwoo/nitro-webview/issues"
-  },
-  "homepage": "https://github.com/l2hyunwoo/nitro-webview#readme",
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org/"
-  },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
     "@jamesacarr/eslint-formatter-github-actions": "^0.2.0",
     "@react-native/eslint-config": "0.88.0",
-    "@types/react": "^19.2.15",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
-    "nitrogen": "0.37.1",
     "prettier": "^3.8.3",
-    "react": "19.3.0",
-    "react-native": "0.88.0",
-    "react-native-nitro-modules": "0.37.1",
     "typescript": "^6.0.3",
     "yaml": "^2.9.0"
-  },
-  "peerDependencies": {
-    "react": "^19.3.0",
-    "react-native": "~0.88.0",
-    "react-native-nitro-modules": "^0.37.1"
   },
   "prettier": {
     "quoteProps": "consistent",

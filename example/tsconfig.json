@@ -1,8 +1,16 @@
 {
   "extends": "@react-native/typescript-config",
   "compilerOptions": {
-    "types": ["jest"]
+    "resolvePackageJsonImports": true,
+    "types": [],
+    "paths": {
+      "@nitro-webview/react-native": [
+        "../packages/react-native/src/index.ts"
+      ]
+    }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods"]
+  "include": [
+    "src/App.tsx",
+    "src/smoke.tsx"
+  ]
 }

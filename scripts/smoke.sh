@@ -1,167 +1,151 @@
 #!/usr/bin/env bash
-# Smoke-tests the NitroWebView component and every ref method on a simulator/emulator.
+# Usage: scripts/smoke.sh rn <ios|android>
 #
-# Usage: bash scripts/smoke.sh rn <ios|android>
+# Builds the example app with ENTRY_FILE=index.smoke.js, so the bundle registers
+# example/src/smoke.tsx instead of the demo app. No Metro is needed, and normal builds
+# (index.js) are unchanged. The smoke page is inline HTML, so no network is needed.
+# The app logs one "SMOKE rn ..." line for the initial load and one per NitroWebViewMethods
+# member, then "SMOKE DONE pass=<n> fail=<m>". Exit 0 only when fail=0 and every item reported ok.
 #
-# Builds the example Debug app and serves the smoke runner (example/src/smoke)
-# from Metro started with NITRO_SMOKE=1. Then launches the app, reads `SMOKE ...`
-# lines from the device log and exits 0 only when fail=0 and pass equals the
-# expected item count (one `load` item plus one item per NitroWebViewMethods member).
-# The page is inline HTML, so the result does not depend on the network.
-#
-# Environment:
-#   SMOKE_METRO_PORT   Metro port (default 8090)
-#   SMOKE_IOS_UDID     simulator UDID (default: first booted iPhone simulator)
-#   SMOKE_ANDROID_AVD  AVD to use (default nitro_release_verify); booted if not running
-#   SMOKE_LOG_DIR      where logs go (default $TMPDIR/nitro-webview-smoke)
+# Prerequisites: yarn install and yarn nitrogen.
+# iOS rn runs `react-native spm` first (SwiftPM integration, Nitro v1).
+# Targets: SMOKE_IOS_UDID (default: first available iPhone simulator);
+#          ANDROID_SERIAL (default: first emulator-* in adb devices).
+# Logs: SMOKE_LOG_DIR (default: build/smoke).
 set -euo pipefail
 
 [[ "${1:-}" == rn && "${2:-}" =~ ^(ios|android)$ ]] || {
-  echo "Usage: bash scripts/smoke.sh rn <ios|android>" >&2
+  echo "usage: $0 rn <ios|android>" >&2
   exit 2
 }
 host=$1
 platform=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
-app=$root/example
-ios_bundle_id=org.reactjs.native.example.example
-android_id=com.example
-port=${SMOKE_METRO_PORT:-8090}
-log_dir=${SMOKE_LOG_DIR:-${TMPDIR:-/tmp}/nitro-webview-smoke}
-mkdir -p "$log_dir"
-raw_log=$log_dir/device-$host-$platform.log
-result_log=$log_dir/smoke-$host-$platform.log
-pids=()
-restore_js_location=
-cleanup() {
-  for p in ${pids[@]+"${pids[@]}"}; do kill "$p" 2>/dev/null || true; done
-  if [[ -n $restore_js_location ]]; then $restore_js_location >/dev/null 2>&1 || true; fi
-}
-trap cleanup EXIT
-die() { echo "smoke: $*" >&2; exit 1; }
+example=$root/example
+logs=${SMOKE_LOG_DIR:-$root/build/smoke}
+timeout_s=180
+mkdir -p "$logs"
+build_log=$logs/$host-$platform-build.log
+app_log=$logs/$host-$platform.log
+: >"$app_log"
 
-expected=$(node "$root/scripts/compare-public-api.mjs" | node -e '
-  const api = JSON.parse(require("fs").readFileSync(0, "utf8"))["."];
-  console.log(Object.keys(api.NitroWebViewMethods.interface.members).length + 1);')
-echo "smoke: expecting $expected items"
+expected=$( (echo load; node "$root/scripts/compare-public-api.mjs" | node -e '
+const api = JSON.parse(require("fs").readFileSync(0, "utf8"))["."];
+console.log(Object.keys(api.NitroWebViewMethods.interface.members).join("\n"))'))
+expected_count=$(wc -l <<<"$expected" | tr -d ' ')
+echo "expected members: $expected_count"
 
-if curl -sf "http://localhost:$port/status" >/dev/null; then
-  die "port $port is already in use; stop that server or set SMOKE_METRO_PORT"
-fi
-(cd "$app" && NITRO_SMOKE=1 exec npx react-native start --port "$port" --reset-cache) \
-  >"$log_dir/metro-$platform.log" 2>&1 &
-pids+=($!)
-
-if [[ $platform == ios ]]; then
-  bundle_id=$ios_bundle_id
-  udid=${SMOKE_IOS_UDID:-$(xcrun simctl list devices booted -j | node -e '
-    const d = Object.values(JSON.parse(require("fs").readFileSync(0, "utf8")).devices).flat();
-    console.log(d.find((x) => x.name.startsWith("iPhone"))?.udid ?? "")')}
-  [[ -n $udid ]] || die "no booted iPhone simulator; boot one or set SMOKE_IOS_UDID"
-  xcrun simctl boot "$udid" 2>/dev/null || true
-  xcrun simctl bootstatus "$udid" -b >/dev/null
-  if ! cmp -s "$app/ios/Podfile.lock" "$app/ios/Pods/Manifest.lock"; then
-    echo "smoke: pod install (log: $log_dir/pods.log)"
-    (cd "$app/ios" && pod install) >"$log_dir/pods.log" 2>&1 || die "pod install failed"
-  fi
-  echo "smoke: building iOS (log: $log_dir/build-ios.log)"
-  xcodebuild -workspace "$app/ios/example.xcworkspace" \
-    -scheme example -configuration Debug -sdk iphonesimulator \
-    -destination "id=$udid" -derivedDataPath "$app/ios/build" \
-    RCT_METRO_PORT="$port" build >"$log_dir/build-ios.log" 2>&1 ||
-    die "iOS build failed"
-  xcrun simctl install "$udid" "$app/ios/build/Build/Products/Debug-iphonesimulator/example.app"
-  xcrun simctl terminate "$udid" "$bundle_id" 2>/dev/null || true
-  # The prebuilt React core ignores RCT_METRO_PORT; this user default selects the server.
-  # Restore the previous value on exit so normal debug launches use their usual server.
-  if prev_js_location=$(xcrun simctl spawn "$udid" defaults read "$bundle_id" RCT_jsLocation 2>/dev/null); then
-    restore_js_location="xcrun simctl spawn $udid defaults write $bundle_id RCT_jsLocation $prev_js_location"
-  else
-    restore_js_location="xcrun simctl spawn $udid defaults delete $bundle_id RCT_jsLocation"
-  fi
-  xcrun simctl spawn "$udid" defaults write "$bundle_id" RCT_jsLocation "localhost:$port"
-  xcrun simctl spawn "$udid" log stream --style compact --level info \
-    --predicate 'subsystem == "com.facebook.react.log"' >"$raw_log" 2>&1 &
-  pids+=($!)
-  launch() { xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" >/dev/null; }
-  alive() { xcrun simctl spawn "$udid" launchctl list | grep "$bundle_id" >/dev/null; }
-else
-  bundle_id=$android_id
-  avd=${SMOKE_ANDROID_AVD:-nitro_release_verify}
-  find_serial() {
-    for s in $(adb devices | awk '/^emulator-[0-9]+\tdevice$/ {print $1}'); do
-      [[ $(adb -s "$s" emu avd name 2>/dev/null | head -1 | tr -d '\r') == "$avd" ]] && echo "$s" && return
-    done
-    return 0
-  }
-  serial=$(find_serial)
-  if [[ -z $serial ]]; then
-    "${ANDROID_HOME:-$HOME/Library/Android/sdk}/emulator/emulator" -avd "$avd" -no-snapshot-save \
-      >"$log_dir/emulator.log" 2>&1 &
-    for _ in $(seq 120); do serial=$(find_serial); [[ -n $serial ]] && break; sleep 2; done
-    [[ -n $serial ]] || die "emulator $avd did not start"
-  fi
-  for _ in $(seq 150); do
-    [[ $(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]] && break
+# Polls until SMOKE DONE, the timeout, or the app process disappears.
+# alive() refreshes $app_log and succeeds while the app process runs.
+wait_for_done() {
+  local started=$SECONDS running
+  while ((SECONDS - started < timeout_s)); do
+    if alive; then running=1; else running=0; fi
+    grep -q 'SMOKE DONE' "$app_log" && return 0
+    if ((running == 0 && SECONDS - started > 15)); then
+      echo "app process exited before SMOKE DONE (crash?)" >&2
+      return 1
+    fi
     sleep 2
   done
-  [[ $(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]] ||
-    die "emulator $serial did not finish booting within 300s"
-  abi=$(adb -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
-  echo "smoke: building Android for $serial/$abi (log: $log_dir/build-android.log)"
-  # assemble + `adb -s` install so no other connected device is touched.
-  (cd "$app/android" && ./gradlew app:assembleDebug --console=plain \
-    -PreactNativeArchitectures="$abi" -PreactNativeDevServerPort="$port") \
-    >"$log_dir/build-android.log" 2>&1 || die "Android build failed"
-  adb -s "$serial" install -r "$app/android/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
-  adb -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null
-  adb -s "$serial" shell am force-stop "$bundle_id"
-  # A debug_http_host saved from the dev menu overrides the built-in port; point it at this
-  # Metro and restore the previous preferences on exit.
-  prefs=shared_prefs/${bundle_id}_preferences.xml
-  run_as() { adb -s "$serial" shell "run-as $bundle_id sh -c '$1'"; }
-  if run_as "cat $prefs" >"$log_dir/prefs-backup.xml" 2>/dev/null; then
-    restore_prefs() { run_as "cat > $prefs" <"$log_dir/prefs-backup.xml"; }
-  else
-    restore_prefs() { run_as "rm -f $prefs"; }
+  echo "no SMOKE DONE within ${timeout_s}s" >&2
+  return 1
+}
+
+if [[ $platform == ios ]]; then
+  udid=${SMOKE_IOS_UDID:-$(xcrun simctl list devices available -j | node -e '
+const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const d = Object.values(devices).flat().find((d) => d.name.startsWith("iPhone"));
+if (d) console.log(d.udid);')}
+  [[ -n $udid ]] || { echo "no iPhone simulator available" >&2; exit 1; }
+  echo "simulator: $udid"
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+
+  # SwiftPM integration: `react-native spm` regenerates the autolinked packages (ignored by git).
+  echo "react-native spm"
+  (cd "$example" && yarn react-native spm --yes) >"$build_log.spm" 2>&1 || { tail -20 "$build_log.spm" >&2; exit 1; }
+  echo "building (log: $build_log)"
+  dd=$root/build/smoke/ios-derived-data
+  if ! xcodebuild -project "$example/ios/NitroWebViewExample.xcodeproj" \
+    -scheme NitroWebViewExample -configuration Release -sdk iphonesimulator \
+    -destination "id=$udid" -derivedDataPath "$dd" \
+    ENTRY_FILE=index.smoke.js build >"$build_log" 2>&1; then
+    tail -20 "$build_log" >&2
+    exit 1
   fi
-  restore_js_location=restore_android_prefs
-  restore_android_prefs() { adb -s "$serial" shell am force-stop "$bundle_id"; restore_prefs; }
-  printf '<?xml version="1.0" encoding="utf-8"?><map><string name="debug_http_host">localhost:%s</string></map>\n' "$port" |
-    run_as "mkdir -p shared_prefs && cat > $prefs"
-  adb -s "$serial" logcat -c
-  adb -s "$serial" logcat -v raw -s "ReactNativeJS:I" >"$raw_log" 2>&1 &
-  pids+=($!)
-  launch() { adb -s "$serial" shell am start -n "$bundle_id/.MainActivity" >/dev/null; }
-  alive() { [[ -n $(adb -s "$serial" shell pidof "$bundle_id" | tr -d '\r') ]]; }
+  app=$dd/Build/Products/Release-iphonesimulator/NitroWebViewExample.app
+  bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+  xcrun simctl terminate "$udid" "$bundle_id" 2>/dev/null || true
+  xcrun simctl install "$udid" "$app"
+  log_subsystem=com.facebook.react.log
+
+  xcrun simctl terminate "$udid" "$bundle_id" 2>/dev/null || true
+  xcrun simctl spawn "$udid" log stream --level info --style compact \
+    --predicate "subsystem == \"$log_subsystem\" AND eventMessage CONTAINS \"SMOKE \"" \
+    >"$logs/$host-ios-raw.log" 2>&1 &
+  log_pid=$!
+  trap 'kill $log_pid 2>/dev/null || true' EXIT
+  sleep 2
+  xcrun simctl launch "$udid" "$bundle_id" >/dev/null
+  alive() {
+    grep -oE "SMOKE ($host|DONE) .*" "$logs/$host-ios-raw.log" >"$app_log" || true
+    xcrun simctl spawn "$udid" launchctl list | grep "UIKitApplication:$bundle_id" >/dev/null
+  }
+else
+  export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+  adb=$ANDROID_HOME/platform-tools/adb
+  serial=${ANDROID_SERIAL:-$("$adb" devices | awk '/^emulator-[0-9]+\tdevice$/ { print $1; exit }')}
+  [[ -n $serial ]] || { echo "no Android emulator found; set ANDROID_SERIAL" >&2; exit 1; }
+  echo "device: $serial"
+  "$adb" -s "$serial" wait-for-device
+  abi=$("$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+
+  # The Release variant fails dex merging (duplicate com.facebook.fbreact.specs classes from the
+  # library's codegen), so build Debug and make the RN plugin bundle ENTRY_FILE into it.
+  # With no Metro on 8081, the debug app falls back to the bundled JS.
+  init_script=$root/build/smoke/bundle-debug.init.gradle
+  mkdir -p "$(dirname "$init_script")"
+  cat >"$init_script" <<'GRADLE'
+allprojects {
+  plugins.withId("com.facebook.react") {
+    if (project.plugins.hasPlugin("com.android.application")) {
+      project.extensions.getByName("react").debuggableVariants.set([])
+    }
+  }
+}
+GRADLE
+  echo "building $abi (log: $build_log)"
+  if ! (cd "$example/android" && ENTRY_FILE=index.smoke.js ./gradlew :app:assembleDebug \
+    -I "$init_script" -PreactNativeArchitectures="$abi" --console=plain) >"$build_log" 2>&1; then
+    tail -20 "$build_log" >&2
+    exit 1
+  fi
+  package=nitrowebview.example
+  "$adb" -s "$serial" install -r "$example/android/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
+  log_tag=ReactNativeJS
+  "$adb" -s "$serial" shell am force-stop "$package"
+  "$adb" -s "$serial" logcat -c
+  "$adb" -s "$serial" shell am start -n "$package/.MainActivity" >/dev/null
+  alive() {
+    "$adb" -s "$serial" logcat -d -s "$log_tag:I" | grep -oE "SMOKE ($host|DONE) .*" >"$app_log" || true
+    "$adb" -s "$serial" shell pidof "$package" >/dev/null
+  }
 fi
 
-for _ in $(seq 60); do curl -sf "http://localhost:$port/status" >/dev/null && break; sleep 1; done
-curl -sf "http://localhost:$port/status" >/dev/null || die "Metro did not start (see $log_dir/metro-$platform.log)"
+wait_for_done || { cat "$app_log"; exit 1; }
+alive || true
+cat "$app_log"
 
-launch
-echo "smoke: launched; waiting up to 180s for SMOKE DONE"
-done_line=
-for i in $(seq 180); do
-  done_line=$(grep -o 'SMOKE DONE pass=[0-9]* fail=[0-9]*' "$raw_log" || true)
-  [[ -n $done_line ]] && break
-  # Give the process a few seconds to appear before treating its absence as a crash.
-  if (( i > 15 )) && ! alive; then die "app is not running (crash?); see $raw_log"; fi
-  sleep 1
-done
-[[ -n $done_line ]] || die "no SMOKE DONE within 180s; see $raw_log"
-
-# Reassemble chunked results (SMOKE+ lines) into one line per item. The iOS
-# compact log style prints a backslash as \134.
-grep -o "SMOKE[+]\{0,1\} $host .*" "$raw_log" | sed -E -e 's/[[:space:]]+$//' -e 's/\\134/\\/g' | awk -v host="$host" '
-  $1 == "SMOKE" && $2 == host { if (line) print line; line = $0; next }
-  { sub("^SMOKE[+] " host " [^ ]+ ", ""); line = line $0 }
-  END { if (line) print line }' >"$result_log"
-echo "$done_line" >>"$result_log"
-
-grep ' fail ' "$result_log" || true
+done_line=$(grep -m1 'SMOKE DONE' "$app_log")
 pass=$(sed -E 's/.*pass=([0-9]+).*/\1/' <<<"$done_line")
 fail=$(sed -E 's/.*fail=([0-9]+).*/\1/' <<<"$done_line")
-echo "smoke: $done_line expected=$expected (results: $result_log)"
-[[ $fail == 0 && $pass == "$expected" ]] || die "FAILED"
-echo "smoke: PASSED"
+missing=$(while read -r member; do
+  grep -qE "^SMOKE $host $member (sync|async) ok " "$app_log" || echo "$member"
+done <<<"$expected")
+
+echo "result: pass=$pass fail=$fail expected=$expected_count log=$app_log"
+if [[ $fail != 0 || $pass != "$expected_count" || -n $missing ]]; then
+  [[ -n $missing ]] && echo "members without an ok line: $(tr '\n' ' ' <<<"$missing")" >&2
+  exit 1
+fi

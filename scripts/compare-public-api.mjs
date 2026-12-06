@@ -1,8 +1,9 @@
-// Extracts the public API of nitro-webview from its emitted
+// Extracts the public API of a nitro-webview package from its emitted
 // .d.ts files. Prints JSON, or with `--base <git-ref>` compares against the API
-// at that ref and exits 1 on any difference.
+// at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS.
 //
-// Usage: node scripts/compare-public-api.mjs [--base <git-ref>]
+// Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]
+// The package lives in packages/<name> on v2 and at the repository root on 1.x (the usual --base).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -10,10 +11,48 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
-const pkgRel = '.'
-const ts = createRequire(path.join(repoRoot, pkgRel, 'package.json'))(
+const args = process.argv.slice(2)
+const option = (name) => {
+  const i = args.indexOf(name)
+  if (i === -1) return undefined
+  const value = args[i + 1]
+  if (!value || value.startsWith('--')) usage()
+  args.splice(i, 2)
+  return value
+}
+function usage() {
+  console.error(
+    'Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]'
+  )
+  process.exit(2)
+}
+const packageName = option('--package') ?? 'react-native'
+const baseRef = option('--base')
+if (args.length) usage()
+
+const pkgRelIn = (root) =>
+  [path.join('packages', packageName), '.'].find((rel) =>
+    fs.existsSync(path.join(root, rel, 'tsconfig.json'))
+  )
+const ts = createRequire(path.join(repoRoot, pkgRelIn(repoRoot), 'package.json'))(
   'typescript'
 )
+
+// Differences from 1.x that Nitro Modules 1.0 forces on the React Native 2.x package.
+// 1.x accepted handlers wrapped with `callback()` and typed refs with Nitro 0.x view
+// generics; 1.0 passes plain functions and generates the ref type.
+const ALLOWED_BASE_DIFFS = new Set([
+  'NitroWebViewMethods > interface > extends',
+  'NitroWebViewProps > interface > extends',
+  'NitroWebViewProps > interface > members > onShouldStartLoadWithRequest',
+  'NitroWebViewProps > interface > properties',
+  'NitroWebViewType > type',
+  'NitroWebView > value',
+  'callback > value',
+  '(referenced)',
+])
+// 1.x typed NitroWebViewType through Nitro 0.x generics, which do not resolve here, so it has no property list.
+const ALLOWED_BASE_ADDITIONS = new Set(['. > NitroWebViewType > properties'])
 
 const ENTRIES = {
   '.': 'src/index.ts',
@@ -24,7 +63,7 @@ const typeFlags =
   ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
 
 function extract(root) {
-  const pkgDir = path.join(root, pkgRel)
+  const pkgDir = path.join(root, pkgRelIn(root))
   // Inside node_modules so bare imports resolve through the package's own
   // node_modules with package.json `exports` (react-native ships types there).
   const cacheDir = path.join(pkgDir, 'node_modules', '.cache')
@@ -57,8 +96,12 @@ function extract(root) {
       )
     }
 
+    const rootDir = config.options.rootDir ?? pkgDir
     const dtsOf = (src) =>
-      path.join(outDir, src.replace(/^src\//, '').replace(/\.ts$/, '.d.ts'))
+      path.join(
+        outDir,
+        path.relative(rootDir, path.join(pkgDir, src)).replace(/\.ts$/, '.d.ts')
+      )
     const program = ts.createProgram(Object.values(ENTRIES).map(dtsOf), {
       ...config.options,
       noEmit: true,
@@ -223,11 +266,13 @@ function describe(checker, exported, file) {
     }
   } else if (sym.flags & ts.SymbolFlags.TypeAlias) {
     const decl = sym.declarations.find(ts.isTypeAliasDeclaration)
-    out.type = checker.typeToString(
-      checker.getDeclaredTypeOfSymbol(sym),
-      undefined,
-      typeFlags | ts.TypeFormatFlags.InTypeAlias
-    )
+    const declaredType = checker.getDeclaredTypeOfSymbol(sym)
+    const text = (t) =>
+      checker.typeToString(t, undefined, typeFlags | ts.TypeFormatFlags.InTypeAlias)
+    // Union member order follows type creation order, which differs between programs.
+    out.type = declaredType.isUnion()
+      ? declaredType.types.map(text).sort().join(' | ')
+      : text(declaredType)
     if (decl?.typeParameters) out.typeParameters = typeParameters(decl)
     const declared = checker.getDeclaredTypeOfSymbol(sym)
     if (isObjectLike(declared)) out.properties = properties(checker, declared)
@@ -294,9 +339,9 @@ function extractAtRef(ref) {
   git('worktree', 'add', '--detach', wt, sha)
   try {
     // A fresh worktree has no installed dependencies; borrow this checkout's.
-    for (const dir of ['']) {
+    for (const dir of ['', pkgRelIn(repoRoot)]) {
       const src = path.join(repoRoot, dir, 'node_modules')
-      if (fs.existsSync(src))
+      if (fs.existsSync(src) && fs.existsSync(path.join(wt, dir)))
         fs.symlinkSync(src, path.join(wt, dir, 'node_modules'))
     }
     return extract(wt)
@@ -305,22 +350,28 @@ function extractAtRef(ref) {
   }
 }
 
-const args = process.argv.slice(2)
-const baseIdx = args.indexOf('--base')
-if (args.length && (baseIdx !== 0 || args.length !== 2)) {
-  console.error('Usage: node scripts/compare-public-api.mjs [--base <git-ref>]')
-  process.exit(2)
-}
-
 const head = extract(repoRoot)
-if (baseIdx === -1) {
+if (baseRef === undefined) {
   console.log(JSON.stringify(head, null, 2))
 } else {
-  const ref = args[1]
-  const changes = diff(extractAtRef(ref), head)
-  if (changes.length) {
-    console.log(`Public API differs from ${ref}:\n${changes.join('\n')}`)
+  const changes = diff(extractAtRef(baseRef), head)
+  const pathOf = (line) => line.slice(2, line.indexOf(': '))
+  const removed = new Set(changes.filter((l) => l[0] === '-').map(pathOf))
+  const added = new Set(changes.filter((l) => l[0] === '+').map(pathOf))
+  // Only changed types are allowed; a prop or member that appears or disappears is not.
+  const allowed = (line) =>
+    (line[0] === '+' && ALLOWED_BASE_ADDITIONS.has(pathOf(line))) ||
+    (removed.has(pathOf(line)) === added.has(pathOf(line)) &&
+      [...ALLOWED_BASE_DIFFS].some((key) => pathOf(line).startsWith(`. > ${key}`)))
+  const unexpected = changes.filter((line) => !allowed(line))
+  if (changes.length > unexpected.length) {
+    console.log(
+      `Allowed differences from ${baseRef} (Nitro Modules 1.0):\n${changes.filter(allowed).join('\n')}`
+    )
+  }
+  if (unexpected.length) {
+    console.log(`Public API differs from ${baseRef}:\n${unexpected.join('\n')}`)
     process.exit(1)
   }
-  console.log(`Public API matches ${ref}.`)
+  console.log(`Public API matches ${baseRef}.`)
 }
