@@ -65,14 +65,22 @@ function extract(root) {
     })
     const checker = program.getTypeChecker()
 
+    const isOwn = (sym) =>
+      !!sym?.declarations?.some((d) =>
+        d.getSourceFile().fileName.startsWith(outDir)
+      )
     const api = {}
     for (const [entry, src] of Object.entries(ENTRIES)) {
       const file = program.getSourceFile(dtsOf(src))
       const moduleSymbol = checker.getSymbolAtLocation(file)
       const exports = {}
+      const exported = new Map()
       for (const sym of checker.getExportsOfModule(moduleSymbol)) {
         exports[sym.getName()] = describe(checker, sym, file)
+        exported.set(resolve(checker, sym), file)
       }
+      // Not a valid identifier, so it cannot clash with an export name.
+      exports['(referenced)'] = referenced(checker, exported, isOwn)
       api[entry] = sortKeys(exports)
     }
     return api
@@ -81,11 +89,90 @@ function extract(root) {
   }
 }
 
+const resolve = (checker, sym) =>
+  sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
+
+// Resolved property set of an object type, including inherited and mapped properties.
+function properties(checker, type) {
+  return sortKeys(
+    Object.fromEntries(
+      checker.getPropertiesOfType(type).map((p) => {
+        const readonly =
+          ts.getDeclarationModifierFlagsFromSymbol(p) &
+          ts.ModifierFlags.Readonly
+        const optional = p.flags & ts.SymbolFlags.Optional ? '?' : ''
+        const t = checker.typeToString(
+          checker.getTypeOfSymbol(p),
+          undefined,
+          typeFlags
+        )
+        return [p.getName(), `${readonly ? 'readonly ' : ''}${optional}: ${t}`]
+      })
+    )
+  )
+}
+
+const isObjectLike = (type) =>
+  type.flags & ts.TypeFlags.Object ||
+  (type.flags & ts.TypeFlags.Intersection &&
+    type.types.every((t) => t.flags & ts.TypeFlags.Object))
+
+// Package-local interfaces and aliases reachable from the exports but not exported
+// themselves: their names appear in export signatures, so their shape is public too.
+function referenced(checker, exported, isOwn) {
+  const out = {}
+  const seen = new Set()
+  const visit = (type) => {
+    if (!type || seen.has(type)) return
+    seen.add(type)
+    const alias = type.aliasSymbol
+    if (alias && isOwn(alias) && !exported.has(alias)) {
+      out[alias.getName()] = {
+        type: checker.typeToString(
+          checker.getDeclaredTypeOfSymbol(alias),
+          undefined,
+          typeFlags | ts.TypeFormatFlags.InTypeAlias
+        ),
+      }
+    }
+    type.aliasTypeArguments?.forEach(visit)
+    if (type.isUnionOrIntersection()) type.types.forEach(visit)
+    if (!(type.flags & ts.TypeFlags.Object)) return
+    if (type.objectFlags & ts.ObjectFlags.Reference) {
+      checker.getTypeArguments(type).forEach(visit)
+    }
+    const sym = type.getSymbol()
+    const named =
+      sym && sym.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class)
+    // Stop at interfaces from dependencies and the TS lib (React, Promise, Array).
+    if (named && !isOwn(sym)) return
+    if (named && !exported.has(sym)) {
+      out[sym.getName()] = { properties: properties(checker, type) }
+    }
+    for (const p of checker.getPropertiesOfType(type)) {
+      visit(checker.getTypeOfSymbol(p))
+    }
+    for (const sig of [
+      ...type.getCallSignatures(),
+      ...type.getConstructSignatures(),
+    ]) {
+      sig.parameters.forEach((p) => visit(checker.getTypeOfSymbol(p)))
+      visit(sig.getReturnType())
+    }
+  }
+  for (const [sym, file] of exported) {
+    if (sym.flags & ts.SymbolFlags.Value) {
+      visit(checker.getTypeOfSymbolAtLocation(sym, file))
+    }
+    if (sym.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+      visit(checker.getDeclaredTypeOfSymbol(sym))
+    }
+  }
+  return sortKeys(out)
+}
+
 function describe(checker, exported, file) {
-  const sym =
-    exported.flags & ts.SymbolFlags.Alias
-      ? checker.getAliasedSymbol(exported)
-      : exported
+  const sym = resolve(checker, exported)
   if (sym.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Enum)) {
     // shortcut: classes and enums are not serialized structurally; add it when the package exports one.
     throw new Error(
@@ -132,6 +219,7 @@ function describe(checker, exported, file) {
             )
         )
       ),
+      properties: properties(checker, checker.getDeclaredTypeOfSymbol(sym)),
     }
   } else if (sym.flags & ts.SymbolFlags.TypeAlias) {
     const decl = sym.declarations.find(ts.isTypeAliasDeclaration)
@@ -141,6 +229,8 @@ function describe(checker, exported, file) {
       typeFlags | ts.TypeFormatFlags.InTypeAlias
     )
     if (decl?.typeParameters) out.typeParameters = typeParameters(decl)
+    const declared = checker.getDeclaredTypeOfSymbol(sym)
+    if (isObjectLike(declared)) out.properties = properties(checker, declared)
   }
   return out
 }
