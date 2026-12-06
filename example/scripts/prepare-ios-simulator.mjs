@@ -20,7 +20,8 @@ export async function prepareSimulator(command, publish) {
   // Publish before boot so workflow cleanup also covers boot failures.
   publish(udid);
   await command(['boot', udid], 20000);
-  await command(['bootstatus', udid, '-b'], 120000);
+  // The first boot of a runtime on a fresh runner image can take several minutes.
+  await command(['bootstatus', udid, '-b'], 300000);
   return udid;
 }
 

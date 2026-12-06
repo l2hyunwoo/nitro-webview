@@ -22,7 +22,7 @@ test('prepares only its own simulator with bounded commands and no device listin
   assert.equal(calls[0][1], 20000);
   assert.deepEqual(calls.slice(1), [
     [['boot', udid], 20000],
-    [['bootstatus', udid, '-b'], 120000],
+    [['bootstatus', udid, '-b'], 300000],
   ]);
 });
 

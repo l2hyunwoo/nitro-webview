@@ -188,7 +188,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       contains(github.event.pull_request.labels.*.name, 'e2e-ios')
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.ios_profile == 'full' && 45 || 25 }}
+    timeout-minutes: ${{ inputs.ios_profile == 'full' && 50 || 35 }}
     env:
       IOS_PROFILE: ${{ inputs.ios_profile || 'ios-core' }}
       CONFIGURATION: ${{ inputs.ios_profile == 'full' && 'Debug' || 'Release' }}
@@ -303,17 +303,17 @@ jobs:
           NODE
 
       - name: Create and boot dedicated simulator
-        timeout-minutes: 4
+        timeout-minutes: 7
         run: node example/scripts/prepare-ios-simulator.mjs
 
       - name: Install app on simulator
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
           execFileSync('xcrun', ['simctl', 'install', process.env.SIM_UDID,
             `example/ios/build/Build/Products/${process.env.CONFIGURATION}-iphonesimulator/example.app`],
-            { stdio: 'inherit', timeout: 120000, killSignal: 'SIGKILL' })
+            { stdio: 'inherit', timeout: 240000, killSignal: 'SIGKILL' })
           NODE
 
       - name: Run AppRegistry regressions (iOS)
@@ -331,13 +331,13 @@ jobs:
 
       - name: Delete dedicated simulator
         if: always() && env.SIM_UDID != ''
-        timeout-minutes: 1
+        timeout-minutes: 3
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
           try {
             execFileSync('xcrun', ['simctl', 'delete', process.env.SIM_UDID],
-              { stdio: 'inherit', timeout: 20000, killSignal: 'SIGKILL' })
+              { stdio: 'inherit', timeout: 120000, killSignal: 'SIGKILL' })
           } catch (error) { console.error(error.message) }
           NODE
 
