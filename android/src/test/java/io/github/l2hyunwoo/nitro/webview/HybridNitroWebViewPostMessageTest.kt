@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 
 /**
  * JVM/Robolectric tests for the native→web `postMessage` statement builder
- * on [HybridNitroWebView.Companion] — the Kotlin mirror of the TS oracle in
+ * on [WebViewEngine.Companion] — the Kotlin mirror of the TS oracle in
  * `src/__tests__/post-message-escaping.test.ts`.
  *
  * Runs under Robolectric so `org.json.JSONObject.quote` resolves to the real
@@ -44,7 +44,7 @@ class HybridNitroWebViewPostMessageTest {
   @Test
   fun `postMessageScript dispatches message event on document for every payload`() {
     for (payload in hostile) {
-      val stmt = HybridNitroWebView.postMessageScript(payload)
+      val stmt = WebViewEngine.postMessageScript(payload)
       assertTrue(
         "statement must dispatch a `message` event on document: $stmt",
         stmt.startsWith("document.dispatchEvent(new MessageEvent('message',{data:"),
@@ -56,7 +56,7 @@ class HybridNitroWebViewPostMessageTest {
   @Test
   fun `postMessageScript never emits raw line or paragraph separators`() {
     for (payload in hostile) {
-      val stmt = HybridNitroWebView.postMessageScript(payload)
+      val stmt = WebViewEngine.postMessageScript(payload)
       assertFalse(
         "raw U+2028/U+2029 must not survive into the statement for ${payload.length} chars",
         stmt.contains(ls) || stmt.contains(ps),
@@ -67,7 +67,7 @@ class HybridNitroWebViewPostMessageTest {
   @Test
   fun `encodeJsStringLiteral round-trips every payload verbatim through JSON`() {
     for (payload in hostile) {
-      val literal = HybridNitroWebView.encodeJsStringLiteral(payload)
+      val literal = WebViewEngine.encodeJsStringLiteral(payload)
       // The post-escape of U+2028/U+2029 yields JSON-legal   /
       // escapes, so the literal is valid JSON and decodes to the payload.
       val decoded = org.json.JSONArray("[$literal]").getString(0)
@@ -81,7 +81,7 @@ class HybridNitroWebViewPostMessageTest {
 
   @Test
   fun `encodeJsStringLiteral is quoted and escapes separators`() {
-    val enc = HybridNitroWebView.encodeJsStringLiteral("a${ls}b${ps}c")
+    val enc = WebViewEngine.encodeJsStringLiteral("a${ls}b${ps}c")
     assertTrue("must be a quoted JS literal: $enc", enc.startsWith("\"") && enc.endsWith("\""))
     assertTrue("LS/PS must be escaped: $enc", enc.contains("\\u2028") && enc.contains("\\u2029"))
     assertFalse("no raw LS/PS: $enc", enc.contains(ls) || enc.contains(ps))

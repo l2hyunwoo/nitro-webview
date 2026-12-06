@@ -1,11 +1,10 @@
 package io.github.l2hyunwoo.nitro.webview
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import android.webkit.PermissionRequest
-import com.facebook.react.modules.core.PermissionAwareActivity
-import com.facebook.react.modules.core.PermissionListener
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +24,7 @@ class NitroWebViewPermissionsTest {
   private val app: Application = RuntimeEnvironment.getApplication()
   private val host = Host()
   private val handler =
-    NitroWebViewPermissions(app) { host }.apply {
+    permissions(host).apply {
       mediaOrigins = arrayOf("https://trusted.test")
       locationOrigins = arrayOf("https://trusted.test")
     }
@@ -50,35 +49,29 @@ class NitroWebViewPermissionsTest {
     }
   }
 
-  private class Host : PermissionAwareActivity {
-    var listener: PermissionListener? = null
+  private class Host {
+    val activity = Activity()
+    var listener: (() -> Unit)? = null
     var requested = emptyArray<String>()
-    var code = 0
 
-    override fun checkPermission(
-      permission: String,
-      pid: Int,
-      uid: Int,
-    ) = -1
-
-    override fun checkSelfPermission(permission: String) = -1
-
-    override fun shouldShowRequestPermissionRationale(permission: String) = false
-
-    override fun requestPermissions(
+    fun request(
       permissions: Array<String>,
-      requestCode: Int,
-      listener: PermissionListener?,
-    ) {
+      onResult: () -> Unit,
+    ): Boolean {
       requested = permissions
-      code = requestCode
-      this.listener = listener
+      listener = onResult
+      return true
     }
 
     fun finish() {
-      listener!!.onRequestPermissionsResult(code, requested, IntArray(requested.size) { -1 })
+      listener!!()
     }
   }
+
+  private fun permissions(host: Host?) =
+    NitroWebViewPermissions(app, { host?.activity }) { _, permissions, _, onResult ->
+      host!!.request(permissions, onResult)
+    }
 
   @Test
   fun `origin policy rejects lookalikes wildcard paths and opaque origins`() {
@@ -125,7 +118,7 @@ class NitroWebViewPermissionsTest {
 
   @Test
   fun `missing host denies missing runtime permission`() {
-    val noHost = NitroWebViewPermissions(app) { null }.apply { mediaOrigins = handler.mediaOrigins }
+    val noHost = permissions(null).apply { mediaOrigins = handler.mediaOrigins }
     val request = Request("https://trusted.test", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
     noHost.requestMedia(request)
     assertTrue(request.denied)
@@ -136,7 +129,7 @@ class NitroWebViewPermissionsTest {
     val first = Request("https://trusted.test", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
     handler.requestMedia(first)
     val listener = host.listener
-    val secondHandler = NitroWebViewPermissions(app) { host }.apply { mediaOrigins = handler.mediaOrigins }
+    val secondHandler = permissions(host).apply { mediaOrigins = handler.mediaOrigins }
     val second = Request("https://trusted.test", PermissionRequest.RESOURCE_AUDIO_CAPTURE)
     secondHandler.requestMedia(second)
     assertTrue(second.denied)

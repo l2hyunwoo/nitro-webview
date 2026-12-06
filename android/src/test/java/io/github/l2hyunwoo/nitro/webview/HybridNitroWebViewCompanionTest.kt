@@ -13,7 +13,7 @@ import kotlin.reflect.jvm.javaField
 
 /**
  * JUnit tests for the pure-Kotlin helper functions on
- * [HybridNitroWebView.Companion]:
+ * [WebViewEngine.Companion]:
  *
  *   - `mergeHeaders` — default + per-request header merging (per-request wins)
  *   - `parseCookieHeader` — `name=value; name2=value2` round-trip
@@ -29,10 +29,10 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `cookie URLs require an absolute HTTP origin`() {
     for (url in listOf("https://example.com", "HTTP://example.com/a", "http://localhost:8080")) {
-      assertTrue(url, HybridNitroWebView.validCookieUrl(url))
+      assertTrue(url, WebViewEngine.validCookieUrl(url))
     }
     for (url in listOf("", "garbage", "file:///private", "about:blank", "wss://example.com", "https://", "https:///path")) {
-      assertFalse(url, HybridNitroWebView.validCookieUrl(url))
+      assertFalse(url, WebViewEngine.validCookieUrl(url))
     }
   }
 
@@ -40,7 +40,7 @@ class HybridNitroWebViewCompanionTest {
 
   @Test
   fun `mergeHeaders_returnsEmptyMap_whenBothInputsAreNull`() {
-    val merged = HybridNitroWebView.mergeHeaders(null, null)
+    val merged = WebViewEngine.mergeHeaders(null, null)
     assertTrue(
       "neither defaults nor per-request headers should yield an empty map",
       merged.isEmpty(),
@@ -51,8 +51,8 @@ class HybridNitroWebViewCompanionTest {
   fun `mergeHeaders_returnsDefaults_whenPerRequestIsNullOrEmpty`() {
     val defaults = mapOf("X-App" to "nitro", "Authorization" to "Bearer t")
 
-    val mergedNull = HybridNitroWebView.mergeHeaders(defaults, null)
-    val mergedEmpty = HybridNitroWebView.mergeHeaders(defaults, emptyMap())
+    val mergedNull = WebViewEngine.mergeHeaders(defaults, null)
+    val mergedEmpty = WebViewEngine.mergeHeaders(defaults, emptyMap())
 
     assertEquals(defaults, mergedNull)
     assertEquals(defaults, mergedEmpty)
@@ -62,8 +62,8 @@ class HybridNitroWebViewCompanionTest {
   fun `mergeHeaders_returnsPerRequest_whenDefaultsAreNullOrEmpty`() {
     val per = mapOf("Authorization" to "Bearer u")
 
-    val a = HybridNitroWebView.mergeHeaders(null, per)
-    val b = HybridNitroWebView.mergeHeaders(emptyMap(), per)
+    val a = WebViewEngine.mergeHeaders(null, per)
+    val b = WebViewEngine.mergeHeaders(emptyMap(), per)
 
     assertEquals(per, a)
     assertEquals(per, b)
@@ -78,7 +78,7 @@ class HybridNitroWebViewCompanionTest {
       )
     val per = mapOf("Authorization" to "Bearer override")
 
-    val merged = HybridNitroWebView.mergeHeaders(defaults, per)
+    val merged = WebViewEngine.mergeHeaders(defaults, per)
 
     assertEquals(
       "per-request entries must win on key conflict",
@@ -98,7 +98,7 @@ class HybridNitroWebViewCompanionTest {
     val defaults = mapOf("X-App" to "nitro", "X-Region" to "kr")
     val per = mapOf("Authorization" to "Bearer t", "X-Trace" to "abc")
 
-    val merged = HybridNitroWebView.mergeHeaders(defaults, per)
+    val merged = WebViewEngine.mergeHeaders(defaults, per)
 
     assertEquals(4, merged.size)
     assertEquals("nitro", merged["X-App"])
@@ -111,14 +111,14 @@ class HybridNitroWebViewCompanionTest {
 
   @Test
   fun `parseCookieHeader_returnsEmptyArray_forNullOrBlankInput`() {
-    assertEquals(0, HybridNitroWebView.parseCookieHeader(null).size)
-    assertEquals(0, HybridNitroWebView.parseCookieHeader("").size)
-    assertEquals(0, HybridNitroWebView.parseCookieHeader("   ").size)
+    assertEquals(0, WebViewEngine.parseCookieHeader(null).size)
+    assertEquals(0, WebViewEngine.parseCookieHeader("").size)
+    assertEquals(0, WebViewEngine.parseCookieHeader("   ").size)
   }
 
   @Test
   fun `parseCookieHeader_singlePair`() {
-    val cookies = HybridNitroWebView.parseCookieHeader("foo=bar")
+    val cookies = WebViewEngine.parseCookieHeader("foo=bar")
 
     assertEquals(1, cookies.size)
     assertEquals("foo", cookies[0].name)
@@ -128,7 +128,7 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `parseCookieHeader_multiplePairs_areAllReturned_inOrder`() {
     val cookies =
-      HybridNitroWebView.parseCookieHeader(
+      WebViewEngine.parseCookieHeader(
         "session=abc; theme=dark; locale=ko-KR",
       )
 
@@ -145,7 +145,7 @@ class HybridNitroWebViewCompanionTest {
   fun `parseCookieHeader_skipsMalformedPairs`() {
     // Missing-name, missing-`=`, and pure-blank segments must be dropped.
     val cookies =
-      HybridNitroWebView.parseCookieHeader(
+      WebViewEngine.parseCookieHeader(
         "foo=bar; =onlyvalue; baz; ; qux=quux",
       )
 
@@ -159,7 +159,7 @@ class HybridNitroWebViewCompanionTest {
 
   @Test
   fun `parseCookieHeader_trimsWhitespaceAroundNameAndValue`() {
-    val cookies = HybridNitroWebView.parseCookieHeader("  a = 1 ;  b = 2 ")
+    val cookies = WebViewEngine.parseCookieHeader("  a = 1 ;  b = 2 ")
 
     assertEquals(2, cookies.size)
     assertEquals("a", cookies[0].name)
@@ -173,7 +173,7 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `serializeCookie_minimalNameValue`() {
     val serialized =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(name = "foo", value = "bar", domain = null, path = null, expires = null, secure = null, httpOnly = null),
       )
 
@@ -183,7 +183,7 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `serializeCookie_includesDomainAndPath_whenProvided`() {
     val serialized =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(
           name = "session",
           value = "abc",
@@ -204,7 +204,7 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `serializeCookie_appendsSecureAndHttpOnly_flags_whenTrue`() {
     val serialized =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(
           name = "session",
           value = "abc",
@@ -229,11 +229,11 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `serializeCookie_omitsSecureAndHttpOnly_whenFalseOrNull`() {
     val omittedAll =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(name = "x", value = "y", domain = null, path = null, expires = null, secure = null, httpOnly = null),
       )
     val falseAll =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(name = "x", value = "y", domain = null, path = null, expires = null, secure = false, httpOnly = false),
       )
 
@@ -249,7 +249,7 @@ class HybridNitroWebViewCompanionTest {
   fun `serializeCookie_expires_isEmittedAsMaxAge`() {
     val futureMs = System.currentTimeMillis() + 60_000L // ~60s ahead
     val serialized =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(name = "x", value = "y", domain = null, path = null, expires = futureMs.toDouble(), secure = null, httpOnly = null),
       )
 
@@ -263,7 +263,7 @@ class HybridNitroWebViewCompanionTest {
   fun `serializeCookie_pastExpires_clampsMaxAgeToZero_nonNegative`() {
     val past = System.currentTimeMillis() - 60_000L
     val serialized =
-      HybridNitroWebView.serializeCookie(
+      WebViewEngine.serializeCookie(
         Cookie(name = "x", value = "y", domain = null, path = null, expires = past.toDouble(), secure = null, httpOnly = null),
       )
 
@@ -278,10 +278,10 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `parseCookieHeader_then_serializeCookie_isLossless_forNameValuePair`() {
     val raw = "session=abc"
-    val parsed = HybridNitroWebView.parseCookieHeader(raw)
+    val parsed = WebViewEngine.parseCookieHeader(raw)
     assertEquals(1, parsed.size)
 
-    val reserialized = HybridNitroWebView.serializeCookie(parsed[0])
+    val reserialized = WebViewEngine.serializeCookie(parsed[0])
     assertEquals(
       "name=value cookies must round-trip exactly through parse + serialize",
       "session=abc",
@@ -306,7 +306,7 @@ class HybridNitroWebViewCompanionTest {
   // region: NitroWebChromeClient wiring
 
   /**
-   * `HybridNitroWebView` exposes a `webChromeClient` member typed
+   * `WebViewEngine` exposes a `webChromeClient` member typed
    * [NitroWebChromeClient]. The Android WebView's `setWebChromeClient(...)`
    * accepts any [android.webkit.WebChromeClient] subclass, so the only
    * way to keep the chooser bridge wired at the type level is to declare
@@ -319,12 +319,12 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `hybridNitroWebView_declaresWebChromeClientField_typedAsNitroWebChromeClient`() {
     val prop =
-      HybridNitroWebView::class
+      WebViewEngine::class
         .declaredMemberProperties
         .firstOrNull { it.name == "webChromeClient" }
 
     assertNotNull(
-      "HybridNitroWebView must declare a `webChromeClient` property so the chooser " +
+      "WebViewEngine must declare a `webChromeClient` property so the chooser " +
         "bridge can be installed onto the underlying android.webkit.WebView",
       prop,
     )
@@ -349,17 +349,17 @@ class HybridNitroWebViewCompanionTest {
    * so Kotlin's null-safety guarantees the field holds a non-null
    * [NitroWebChromeClient] from the moment construction completes —
    * `webView.webChromeClient` is a non-null `NitroWebChromeClient`
-   * instance after `HybridNitroWebView` setup. We pin both facts via
+   * instance after `WebViewEngine` setup. We pin both facts via
    * reflection so a refactor that loosens the field's nullability or
    * downgrades its declared type fails immediately.
    */
   @Test
   fun `hybridNitroWebView_webChromeClient_isNonNullable_andTypedAsNitroWebChromeClient`() {
     val prop =
-      HybridNitroWebView::class
+      WebViewEngine::class
         .declaredMemberProperties
         .firstOrNull { it.name == "webChromeClient" }
-        ?: error("HybridNitroWebView.webChromeClient property is missing")
+        ?: error("WebViewEngine.webChromeClient property is missing")
 
     assertFalse(
       "`webChromeClient` must be declared non-nullable so the WebView is wired " +
@@ -377,7 +377,7 @@ class HybridNitroWebViewCompanionTest {
   // region: setCookie pipeline (string format + CookieManager call)
 
   /**
-   * In-memory [HybridNitroWebView.CookieWriter] for unit-testing the
+   * In-memory [WebViewEngine.CookieWriter] for unit-testing the
    * `setCookie(url, cookie)` invocation path. Records every
    * `setCookie(url, value, callback)` call so the assembled Set-Cookie
    * string AND the URL forwarded to the writer can both be asserted, and
@@ -385,7 +385,7 @@ class HybridNitroWebViewCompanionTest {
    * synchronously with `true`, mirroring `CookieManager`'s real-world
    * behavior on success.
    */
-  private class RecordingCookieWriter : HybridNitroWebView.CookieWriter {
+  private class RecordingCookieWriter : WebViewEngine.CookieWriter {
     data class Call(
       val url: String,
       val value: String,
@@ -441,7 +441,7 @@ class HybridNitroWebViewCompanionTest {
       )
 
     var resolved = false
-    HybridNitroWebView.assembleAndWriteCookie(
+    WebViewEngine.assembleAndWriteCookie(
       url = "https://example.com/app",
       cookie = cookie,
       writer = writer,
@@ -461,7 +461,7 @@ class HybridNitroWebViewCompanionTest {
     )
     assertEquals(
       "the writer must receive the exact Set-Cookie–style string assembled by serializeCookie",
-      HybridNitroWebView.serializeCookie(cookie),
+      WebViewEngine.serializeCookie(cookie),
       writer.calls[0].value,
     )
     assertEquals(
@@ -485,7 +485,7 @@ class HybridNitroWebViewCompanionTest {
     val writer = RecordingCookieWriter()
     val cookie = Cookie(name = "foo", value = "bar", domain = null, path = null, expires = null, secure = null, httpOnly = null)
 
-    HybridNitroWebView.assembleAndWriteCookie(
+    WebViewEngine.assembleAndWriteCookie(
       url = "https://example.com",
       cookie = cookie,
       writer = writer,
@@ -508,7 +508,7 @@ class HybridNitroWebViewCompanionTest {
     // asynchronously off the calling thread, so flush() must wait.
     var deferred: (() -> Unit)? = null
     val writer =
-      object : HybridNitroWebView.CookieWriter {
+      object : WebViewEngine.CookieWriter {
         var flushCount = 0
         val calls = mutableListOf<RecordingCookieWriter.Call>()
 
@@ -531,7 +531,7 @@ class HybridNitroWebViewCompanionTest {
       }
 
     var resolved = false
-    HybridNitroWebView.assembleAndWriteCookie(
+    WebViewEngine.assembleAndWriteCookie(
       url = "https://example.com",
       cookie = Cookie(name = "x", value = "y", domain = null, path = null, expires = null, secure = null, httpOnly = null),
       writer = writer,
@@ -564,7 +564,7 @@ class HybridNitroWebViewCompanionTest {
     val writer = RecordingCookieWriter()
     val before = writer.calls.toList()
 
-    HybridNitroWebView.assembleAndWriteCookie(
+    WebViewEngine.assembleAndWriteCookie(
       url = "https://example.com",
       cookie = Cookie(name = "a", value = "1", domain = null, path = null, expires = null, secure = null, httpOnly = null),
       writer = writer,
@@ -583,7 +583,7 @@ class HybridNitroWebViewCompanionTest {
   }
 
   /**
-   * The `cookieWriter` field on `HybridNitroWebView` is the seam unit
+   * The `cookieWriter` field on `WebViewEngine` is the seam unit
    * tests use to inject a [RecordingCookieWriter]. Pin its declared type
    * via reflection so a refactor that loosens it (e.g. drops the
    * interface, swaps it for `Any`, or hard-codes CookieManager) fails
@@ -592,12 +592,12 @@ class HybridNitroWebViewCompanionTest {
   @Test
   fun `hybridNitroWebView_exposesCookieWriterSeam_typedAsCookieWriter`() {
     val prop =
-      HybridNitroWebView::class
+      WebViewEngine::class
         .declaredMemberProperties
         .firstOrNull { it.name == "cookieWriter" }
 
     assertNotNull(
-      "HybridNitroWebView must expose a `cookieWriter` seam so unit " +
+      "WebViewEngine must expose a `cookieWriter` seam so unit " +
         "tests can verify the assembled Set-Cookie string AND the underlying " +
         "CookieManager invocation without Robolectric",
       prop,
@@ -609,9 +609,9 @@ class HybridNitroWebViewCompanionTest {
       field,
     )
     assertEquals(
-      "`cookieWriter` must be typed exactly HybridNitroWebView.CookieWriter — the " +
+      "`cookieWriter` must be typed exactly WebViewEngine.CookieWriter — the " +
         "seam that bridges to CookieManager",
-      HybridNitroWebView.CookieWriter::class.java,
+      WebViewEngine.CookieWriter::class.java,
       field!!.type,
     )
   }
@@ -659,7 +659,7 @@ class HybridNitroWebViewCompanionTest {
     val writer = RecordingCookieWriter()
     var resolved = false
 
-    HybridNitroWebView.clearAllCookies(writer) { resolved = true }
+    WebViewEngine.clearAllCookies(writer) { resolved = true }
 
     assertEquals(
       "clearCookies must invoke CookieManager.removeAllCookies exactly once",
@@ -690,7 +690,7 @@ class HybridNitroWebViewCompanionTest {
     // calling thread, so flush() AND the promise resolution must wait.
     var deferred: (() -> Unit)? = null
     val writer =
-      object : HybridNitroWebView.CookieWriter {
+      object : WebViewEngine.CookieWriter {
         var flushCount = 0
         var removeAllCount = 0
 
@@ -713,7 +713,7 @@ class HybridNitroWebViewCompanionTest {
       }
 
     var resolved = false
-    HybridNitroWebView.clearAllCookies(writer) { resolved = true }
+    WebViewEngine.clearAllCookies(writer) { resolved = true }
 
     assertEquals(
       "removeAllCookies must be invoked synchronously even when the callback is deferred",
@@ -752,7 +752,7 @@ class HybridNitroWebViewCompanionTest {
     // the synchronous success path so the callback fires inline.
     val writer = RecordingCookieWriter()
     var resolved = false
-    HybridNitroWebView.clearAllCookies(writer) { resolved = true }
+    WebViewEngine.clearAllCookies(writer) { resolved = true }
     assertTrue(
       "clearAllCookies(writer, onComplete) must be exposed as a companion symbol so " +
         "the per-instance clearCookies() path is covered by JVM unit tests without Robolectric",

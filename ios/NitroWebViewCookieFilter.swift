@@ -1,8 +1,8 @@
 import Foundation
 
-/// Cookie filtering helpers extracted from `HybridNitroWebView` so they can
+/// Cookie filtering helpers extracted from `WebViewEngine` so they can
 /// be exercised by `swift test` on the macOS host. The production
-/// `HybridNitroWebView` cannot itself be linked into the SwiftPM harness
+/// `WebViewEngine` cannot itself be linked into the SwiftPM harness
 /// because it depends on Nitro-generated bridge code that only resolves at
 /// CocoaPods install time. By living in this independent file the filter
 /// rules are testable with real `HTTPCookie` instances rather than via a
@@ -20,7 +20,7 @@ import Foundation
 ///
 /// Helpers are namespaced under an enum so they can be invoked without
 /// instantiating any type and remain trivially equivalent to the static
-/// methods callers expect on `HybridNitroWebView`.
+/// methods callers expect on `WebViewEngine`.
 public enum NitroWebViewCookieFilter {
 
   /// Decomposed URL pieces the filter rules operate on. Built once per

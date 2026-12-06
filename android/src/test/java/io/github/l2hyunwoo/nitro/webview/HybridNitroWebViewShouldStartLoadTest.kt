@@ -18,7 +18,7 @@ class HybridNitroWebViewShouldStartLoadTest {
     var duringWait: ((Long) -> Unit)? = null
 
     fun await(subscribe: (onResolve: (Boolean) -> Unit, onReject: (Throwable) -> Unit) -> Unit): Boolean =
-      HybridNitroWebView.awaitBooleanWithTimeout(
+      WebViewEngine.awaitBooleanWithTimeout(
         timeoutMs = 250L,
         nanoTime = {
           reads += 1
@@ -35,7 +35,7 @@ class HybridNitroWebViewShouldStartLoadTest {
 
   @Test
   fun `nominal timeout remains 250ms`() {
-    assertEquals(250L, HybridNitroWebView.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS)
+    assertEquals(250L, WebViewEngine.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS)
   }
 
   @Test
@@ -135,8 +135,8 @@ class HybridNitroWebViewShouldStartLoadTest {
         true,
       )
     assertTrue(
-      HybridNitroWebView.awaitShouldStart(
-        hook = { throw IllegalStateException("callback failed") },
+      WebViewEngine.awaitShouldStart(
+        hook = { _, _ -> throw IllegalStateException("callback failed") },
         payload = payload,
       ),
     )
@@ -211,7 +211,7 @@ class HybridNitroWebViewShouldStartLoadTest {
     val executor = Executors.newSingleThreadScheduledExecutor()
     try {
       assertFalse(
-        HybridNitroWebView.awaitBooleanWithTimeout(
+        WebViewEngine.awaitBooleanWithTimeout(
           timeoutMs = 1000L,
           subscribe = { resolve, _ ->
             executor.schedule({ resolve(false) }, 10L, TimeUnit.MILLISECONDS)

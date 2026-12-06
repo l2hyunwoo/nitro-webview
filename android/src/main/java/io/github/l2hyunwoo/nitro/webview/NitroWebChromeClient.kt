@@ -90,6 +90,7 @@ open class NitroWebChromeClient(
     }
   },
   private val webViewProvider: () -> View? = { null },
+  permissionRequest: RuntimePermissionRequest = { _, _, _, _ -> false },
 ) : WebChromeClient() {
   private var disposed = false
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -129,9 +130,7 @@ open class NitroWebChromeClient(
   var hostActivity: Activity? = null
 
   internal val permissions =
-    NitroWebViewPermissions(context) {
-      currentHostActivity() as? com.facebook.react.modules.core.PermissionAwareActivity
-    }
+    NitroWebViewPermissions(context, { currentHostActivity() }, permissionRequest)
 
   override fun onPermissionRequest(request: android.webkit.PermissionRequest) = permissions.requestMedia(request)
 

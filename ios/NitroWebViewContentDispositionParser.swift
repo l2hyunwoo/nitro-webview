@@ -14,12 +14,12 @@ import Foundation
 /// this implementation follows that rule.
 ///
 /// Why this lives in a standalone file:
-///   * The production `HybridNitroWebView` class transitively depends on
+///   * The production `WebViewEngine` class transitively depends on
 ///     Nitro-generated bridge symbols (`HybridNitroWebViewSpec`,
 ///     `NitroModules`) that are only resolved at CocoaPods install time, so
 ///     it cannot be linked into the `swift test` macOS host harness.
 ///   * Extracting the filename parser keeps the rule set callable by both
-///     the production code path (`HybridNitroWebView` — see
+///     the production code path (`WebViewEngine` — see
 ///     `fileDownload(from:contentDisposition:)`) and a host-side XCTest.
 ///
 /// Reference grammar (RFC 6266 §4.1, RFC 5987 §3.2.1):
