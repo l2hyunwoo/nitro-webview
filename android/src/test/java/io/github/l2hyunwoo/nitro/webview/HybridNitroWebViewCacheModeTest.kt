@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Robolectric test for [HybridNitroWebView.cacheModeFor], the helper that
+ * Robolectric test for [WebViewEngine.cacheModeFor], the helper that
  * maps the `cacheEnabled` settings prop to a `WebSettings.cacheMode`
  * constant.
  *
@@ -25,7 +25,7 @@ class HybridNitroWebViewCacheModeTest {
   fun `cacheModeFor_true_isLoadDefault`() {
     assertEquals(
       WebSettings.LOAD_DEFAULT,
-      HybridNitroWebView.cacheModeFor(true),
+      WebViewEngine.cacheModeFor(true),
     )
   }
 
@@ -33,7 +33,7 @@ class HybridNitroWebViewCacheModeTest {
   fun `cacheModeFor_false_isLoadNoCache`() {
     assertEquals(
       WebSettings.LOAD_NO_CACHE,
-      HybridNitroWebView.cacheModeFor(false),
+      WebViewEngine.cacheModeFor(false),
     )
   }
 }

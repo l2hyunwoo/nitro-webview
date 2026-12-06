@@ -7,28 +7,28 @@ import org.junit.Test
 
 /**
  * JUnit tests for the two companion-object helpers extracted from
- * [HybridNitroWebView] to make the URI-source apply path and the download
+ * [WebViewEngine] to make the URI-source apply path and the download
  * file-name derivation testable without a real `android.webkit.WebView`:
  *
- *   - [HybridNitroWebView.applyUriSource] — merges default + per-request
- *     headers and forwards them to [HybridNitroWebView.UrlLoader].
- *   - [HybridNitroWebView.deriveDownloadFileName] — URL-decodes the
+ *   - [WebViewEngine.applyUriSource] — merges default + per-request
+ *     headers and forwards them to [WebViewEngine.UrlLoader].
+ *   - [WebViewEngine.deriveDownloadFileName] — URL-decodes the
  *     Content-Disposition header, delegates to `DownloadUtils.guessFileName`
  *     as primary, and falls back to `URLUtil.guessFileName` on any exception.
  *
  * `android.webkit.WebView` is unavailable in plain JVM unit tests, so the
- * tests use a fake [HybridNitroWebView.UrlLoader] that records the last
- * invocation and inject lambda seams into [HybridNitroWebView.deriveDownloadFileName]
+ * tests use a fake [WebViewEngine.UrlLoader] that records the last
+ * invocation and inject lambda seams into [WebViewEngine.deriveDownloadFileName]
  * to control both branches without static mocking.
  */
 class HybridNitroWebViewApplySourceTest {
   // region: applyUriSource
 
   /**
-   * Fake [HybridNitroWebView.UrlLoader] that records the most-recent
+   * Fake [WebViewEngine.UrlLoader] that records the most-recent
    * `loadUrl` call so tests can assert on both the URL and the header map.
    */
-  private class RecordingUrlLoader : HybridNitroWebView.UrlLoader {
+  private class RecordingUrlLoader : WebViewEngine.UrlLoader {
     data class Call(
       val url: String,
       val headers: Map<String, String>,
@@ -66,7 +66,7 @@ class HybridNitroWebViewApplySourceTest {
       )
     val defaults = mapOf("X-App" to "nitro", "X-Per-Request" to "default-value")
 
-    HybridNitroWebView.applyUriSource(uriSource, defaults, loader)
+    WebViewEngine.applyUriSource(uriSource, defaults, loader)
 
     val call = loader.lastCall
     assertEquals(
@@ -105,7 +105,7 @@ class HybridNitroWebViewApplySourceTest {
       )
     val defaults = mapOf("Authorization" to "Bearer default")
 
-    HybridNitroWebView.applyUriSource(uriSource, defaults, loader)
+    WebViewEngine.applyUriSource(uriSource, defaults, loader)
 
     val headers = loader.lastCall?.headers
     assertEquals(
@@ -131,7 +131,7 @@ class HybridNitroWebViewApplySourceTest {
         headers = null,
       )
 
-    HybridNitroWebView.applyUriSource(uriSource, null, loader)
+    WebViewEngine.applyUriSource(uriSource, null, loader)
 
     val call = loader.lastCall
     assertEquals(
@@ -152,7 +152,7 @@ class HybridNitroWebViewApplySourceTest {
     val uri = "https://subdomain.example.com/path?query=1&foo=bar#anchor"
     val uriSource = UriSource(uri = uri, headers = null, method = null, body = null)
 
-    HybridNitroWebView.applyUriSource(uriSource, null, loader)
+    WebViewEngine.applyUriSource(uriSource, null, loader)
 
     assertEquals(
       "the URI must be forwarded to loadUrl exactly as supplied, without modification",
@@ -171,7 +171,7 @@ class HybridNitroWebViewApplySourceTest {
         com.margelo.nitro.nitrowebview.WebViewSourceMethod.POST,
         "name=한글",
       )
-    HybridNitroWebView.applyUriSource(source, null, loader)
+    WebViewEngine.applyUriSource(source, null, loader)
     assertNull(loader.lastCall)
     assertEquals("name=한글", loader.postedBody?.toString(Charsets.UTF_8))
   }
@@ -185,14 +185,14 @@ class HybridNitroWebViewApplySourceTest {
         com.margelo.nitro.nitrowebview.WebViewSourceMethod.POST,
         null,
       )
-    HybridNitroWebView.applyUriSource(source, mapOf("X-App" to "test"), RecordingUrlLoader())
+    WebViewEngine.applyUriSource(source, mapOf("X-App" to "test"), RecordingUrlLoader())
   }
 
   @Test
   fun `case insensitive header override reaches the loader once`() {
     val loader = RecordingUrlLoader()
     val source = UriSource("https://example.com", mapOf("authorization" to "request"), null, null)
-    HybridNitroWebView.applyUriSource(source, mapOf("Authorization" to "default"), loader)
+    WebViewEngine.applyUriSource(source, mapOf("Authorization" to "default"), loader)
     assertEquals(mapOf("authorization" to "request"), loader.lastCall?.headers)
   }
 
@@ -203,7 +203,7 @@ class HybridNitroWebViewApplySourceTest {
       val loader = RecordingUrlLoader()
       val source = UriSource("https://example.com", headers, null, null)
       org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-        HybridNitroWebView.applyUriSource(source, defaults, loader)
+        WebViewEngine.applyUriSource(source, defaults, loader)
       }
       assertNull(loader.lastCall)
       assertNull(loader.postedBody)
@@ -219,7 +219,7 @@ class HybridNitroWebViewApplySourceTest {
     var primaryReceivedUrl: String? = null
 
     val result =
-      HybridNitroWebView.deriveDownloadFileName(
+      WebViewEngine.deriveDownloadFileName(
         url = "https://example.com/file",
         contentDisposition = "attachment%3B%20filename%3Dreport.pdf",
         mimetype = "application/pdf",
@@ -260,7 +260,7 @@ class HybridNitroWebViewApplySourceTest {
     var fallbackReceivedCd: String? = "NOT_SET"
 
     val result =
-      HybridNitroWebView.deriveDownloadFileName(
+      WebViewEngine.deriveDownloadFileName(
         url = "https://example.com/download",
         contentDisposition = "malformed%XX",
         mimetype = "application/octet-stream",
@@ -300,7 +300,7 @@ class HybridNitroWebViewApplySourceTest {
     var primaryReceivedCd: String? = "SENTINEL"
 
     val result =
-      HybridNitroWebView.deriveDownloadFileName(
+      WebViewEngine.deriveDownloadFileName(
         url = "https://example.com/nocd",
         contentDisposition = null,
         mimetype = null,
@@ -338,7 +338,7 @@ class HybridNitroWebViewApplySourceTest {
     var fallbackInvoked = false
 
     val result =
-      HybridNitroWebView.deriveDownloadFileName(
+      WebViewEngine.deriveDownloadFileName(
         url = "https://example.com/file2",
         contentDisposition = "attachment; filename=doc.pdf",
         mimetype = "application/pdf",

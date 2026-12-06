@@ -41,6 +41,8 @@ let package = Package(
         // `HybridNitroWebViewUIDelegateBindingTests` via a structural
         // replica.
         "HybridNitroWebView.swift",
+        // The engine uses the same Nitro-generated payload types.
+        "WebViewEngine.swift",
         "NitroWebViewDialogPresenter.swift",
       ],
       sources: [

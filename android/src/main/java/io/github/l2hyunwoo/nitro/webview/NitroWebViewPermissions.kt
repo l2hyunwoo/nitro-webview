@@ -1,20 +1,21 @@
 package io.github.l2hyunwoo.nitro.webview
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import androidx.core.content.ContextCompat
-import com.facebook.react.modules.core.PermissionAwareActivity
-import com.facebook.react.modules.core.PermissionListener
 import java.net.URI
 import java.util.WeakHashMap
 
 /** Web-origin consent is separate from the application's Android permission. UI-thread only. */
 internal class NitroWebViewPermissions(
   private val context: Context,
-  private val activity: () -> PermissionAwareActivity?,
+  private val activity: () -> Activity?,
+  /** Starts a runtime permission request on the activity; see [RuntimePermissionRequest]. */
+  private val request: RuntimePermissionRequest,
 ) {
   var mediaOrigins: Array<String>? = null
   var locationOrigins: Array<String>? = null
@@ -111,32 +112,23 @@ internal class NitroWebViewPermissions(
       complete()
       return
     }
-    // ReactActivity owns one PermissionListener. Do not overwrite another WebView's request.
+    // A host Activity can own one permission listener. Do not overwrite another WebView's request.
     val permissionRequestToken = Any()
     busy[host] = permissionRequestToken
-    try {
-      host.requestPermissions(
-        missing.toTypedArray(),
-        REQUEST_CODE,
-        PermissionListener { code, _, _ ->
-          if (code != REQUEST_CODE) {
-            false
-          } else {
-            if (busy[host] === permissionRequestToken) busy.remove(host)
-            complete()
-            true
-          }
-        },
-      )
-    } catch (_: RuntimeException) {
+    val settle = {
       if (busy[host] === permissionRequestToken) busy.remove(host)
       complete()
+    }
+    try {
+      if (!request(host, missing.toTypedArray(), REQUEST_CODE, settle)) settle()
+    } catch (_: RuntimeException) {
+      settle()
     }
   }
 
   companion object {
     private const val REQUEST_CODE = 0x4E58
-    private val busy = WeakHashMap<PermissionAwareActivity, Any>()
+    private val busy = WeakHashMap<Activity, Any>()
 
     private fun permissionFor(resource: String): String? =
       when (resource) {
@@ -177,3 +169,15 @@ internal class NitroWebViewPermissions(
       }
   }
 }
+
+/**
+ * Asks [Activity] for runtime permissions with a request code. Calls the
+ * result callback once after the user answers. Returns false when the
+ * activity cannot request permissions.
+ */
+typealias RuntimePermissionRequest = (
+  activity: Activity,
+  permissions: Array<String>,
+  requestCode: Int,
+  onResult: () -> Unit,
+) -> Boolean
