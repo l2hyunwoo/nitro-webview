@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [v2]
+    branches: [next]
   pull_request:
-    branches: [v2]
+    branches: [next]
 
 permissions:
   contents: read
@@ -75,7 +75,7 @@ jobs:
       - name: Build package
         run: yarn prepare
 
-  # 2.x keeps the 1.x public API, except that `callback` becomes a deprecated identity function.
+  # 1.x keeps the `nitro-webview` 0.x public API, except that `callback` becomes a deprecated identity function.
   public-api:
     name: Public API matches main
     runs-on: ubuntu-latest
