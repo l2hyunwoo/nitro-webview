@@ -30,6 +30,7 @@ module.exports = [
       '**/lib/',
       '**/nitrogen/',
       'example/',
+      'example-nitro-ui/',
       'build/',
       'website/.vitepress/dist/',
       'website/.vitepress/cache/',
