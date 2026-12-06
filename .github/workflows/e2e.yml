@@ -282,7 +282,8 @@ jobs:
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
             build
 
-      # Runner images ship different runtimes than Xcode's own; use the newest one installed.
+      # Runner images ship different runtimes than Xcode's own; use the newest one that can
+      # run the device type in prepare-ios-simulator.mjs (device-specific betas cannot).
       - name: Select iOS simulator runtime
         timeout-minutes: 1
         run: |
@@ -292,10 +293,11 @@ jobs:
           const { runtimes } = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'runtimes', '-j'],
             { encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL' }))
           const runtime = runtimes
-            .filter(r => r.platform === 'iOS' && r.isAvailable)
+            .filter(r => r.platform === 'iOS' && r.isAvailable && r.supportedDeviceTypes
+              ?.some(d => d.identifier === 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro'))
             .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
             .at(-1)
-          if (!runtime) throw new Error('No available iOS simulator runtime')
+          if (!runtime) throw new Error('No available iOS runtime supports iPhone 17 Pro')
           console.log(`Using ${runtime.name} (${runtime.identifier})`)
           appendFileSync(process.env.GITHUB_ENV, `SIM_RUNTIME=${runtime.identifier}\n`)
           NODE
