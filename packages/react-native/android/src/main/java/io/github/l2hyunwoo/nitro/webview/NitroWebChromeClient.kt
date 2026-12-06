@@ -115,7 +115,7 @@ open class NitroWebChromeClient(
       callback.onCustomViewHidden()
       return
     }
-    fullscreenVideo.show(hostActivity ?: activityResolver.resolveActivity(), webViewProvider(), view, callback)
+    fullscreenVideo.show(currentHostActivity(), webViewProvider(), view, callback)
   }
 
   override fun onHideCustomView() = fullscreenVideo.hide()

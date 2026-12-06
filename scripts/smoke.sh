@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Usage: scripts/smoke.sh rn <ios|android>
+# Usage: scripts/smoke.sh <rn|nitro-ui> <ios|android>
 #
-# Builds the example app with ENTRY_FILE=index.smoke.js, so the bundle registers
+# rn: builds the example app with ENTRY_FILE=index.smoke.js, so the bundle registers
 # example/src/smoke.tsx instead of the demo app. No Metro is needed, and normal builds
-# (index.js) are unchanged. The smoke page is inline HTML, so no network is needed.
-# The app logs one "SMOKE rn ..." line for the initial load and one per NitroWebViewMethods
+# (index.js) are unchanged.
+# nitro-ui: builds example-nitro-ui in Release with the NitroUI CLI (Bun).
+# The smoke page is inline HTML, so no network is needed.
+# The app logs one "SMOKE <host> ..." line for the initial load and one per NitroWebViewMethods
 # member, then "SMOKE DONE pass=<n> fail=<m>". Exit 0 only when fail=0 and every item reported ok.
 #
-# Prerequisites: yarn install and yarn nitrogen.
+# Prerequisites: yarn install and yarn nitrogen (rn), bun install (nitro-ui).
 # iOS rn runs `react-native spm` first (SwiftPM integration, Nitro v1).
 # Targets: SMOKE_IOS_UDID (default: first available iPhone simulator);
 #          ANDROID_SERIAL (default: first emulator-* in adb devices).
 # Logs: SMOKE_LOG_DIR (default: build/smoke).
 set -euo pipefail
 
-[[ "${1:-}" == rn && "${2:-}" =~ ^(ios|android)$ ]] || {
-  echo "usage: $0 rn <ios|android>" >&2
+[[ "${1:-}" =~ ^(rn|nitro-ui)$ && "${2:-}" =~ ^(ios|android)$ ]] || {
+  echo "usage: $0 <rn|nitro-ui> <ios|android>" >&2
   exit 2
 }
 host=$1
@@ -62,6 +64,17 @@ if (d) console.log(d.udid);')}
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null
 
+  if [[ $host == nitro-ui ]]; then
+    echo "building (log: $build_log)"
+    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare && bun run ios --device "$udid" --release) \
+      >"$build_log" 2>&1; then
+      tail -20 "$build_log" >&2
+      exit 1
+    fi
+    # The CLI installs and launches; relaunch below with the log stream attached.
+    bundle_id=io.github.l2hyunwoo.nitrowebviewexample
+    log_subsystem=$bundle_id
+  else
   # SwiftPM integration: `react-native spm` regenerates the autolinked packages (ignored by git).
   echo "react-native spm"
   (cd "$example" && yarn react-native spm --yes) >"$build_log.spm" 2>&1 || { tail -20 "$build_log.spm" >&2; exit 1; }
@@ -79,6 +92,7 @@ if (d) console.log(d.udid);')}
   xcrun simctl terminate "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app"
   log_subsystem=com.facebook.react.log
+  fi
 
   xcrun simctl terminate "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl spawn "$udid" log stream --level info --style compact \
@@ -100,6 +114,17 @@ else
   echo "device: $serial"
   "$adb" -s "$serial" wait-for-device
   abi=$("$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+
+  if [[ $host == nitro-ui ]]; then
+    echo "building (log: $build_log)"
+    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare && bun run android --device "$serial" --release) \
+      >"$build_log" 2>&1; then
+      tail -20 "$build_log" >&2
+      exit 1
+    fi
+    package=io.github.l2hyunwoo.nitrowebviewexample
+    log_tag=NitroUI
+  else
 
   # The Release variant fails dex merging (duplicate com.facebook.fbreact.specs classes from the
   # library's codegen), so build Debug and make the RN plugin bundle ENTRY_FILE into it.
@@ -124,6 +149,7 @@ GRADLE
   package=nitrowebview.example
   "$adb" -s "$serial" install -r "$example/android/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
   log_tag=ReactNativeJS
+  fi
   "$adb" -s "$serial" shell am force-stop "$package"
   "$adb" -s "$serial" logcat -c
   "$adb" -s "$serial" shell am start -n "$package/.MainActivity" >/dev/null

@@ -1,0 +1,67 @@
+{
+  "name": "@nitro-webview/nitro-ui",
+  "version": "1.0.0-next.0",
+  "description": "A WebView component for NitroUI apps, built with Nitro",
+  "license": "MIT",
+  "type": "module",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "ios",
+    "android/src",
+    "android/nitro-ui.gradle",
+    "nitrogen",
+    "nitro.json",
+    "Package.swift"
+  ],
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "peerDependencies": {
+    "nitro-ui-core": ">=0.3.0",
+    "nitro-ui-renderer": ">=0.3.0",
+    "react": "*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "nitro-ui-core": "0.3.0",
+    "nitro-ui-renderer": "0.3.0",
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "react": "19.3.0",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "specs": "nitrogen",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "nitro-ui",
+    "webview",
+    "nitro"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/l2hyunwoo/nitro-webview.git",
+    "directory": "packages/nitro-ui"
+  },
+  "author": "l2hyunwoo (https://github.com/l2hyunwoo)",
+  "bugs": {
+    "url": "https://github.com/l2hyunwoo/nitro-webview/issues"
+  },
+  "homepage": "https://github.com/l2hyunwoo/nitro-webview#readme",
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  }
+}

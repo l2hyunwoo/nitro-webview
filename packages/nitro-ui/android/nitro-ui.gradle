@@ -1,0 +1,6 @@
+// Applied by the NitroUI runtime, which compiles this module's Kotlin sources.
+// The app must add https://maven.mozilla.org/maven2 to its repositories for support-utils.
+dependencies {
+  implementation "androidx.webkit:webkit:1.14.0"
+  implementation "org.mozilla.components:support-utils:127.0.2"
+}
