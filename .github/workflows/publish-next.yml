@@ -1,17 +1,17 @@
-name: Publish 2.x
+name: Publish next
 
-# v2 is the 2.x prerelease line, published under the `next` dist-tag.
-# Pushes to v2 open or update the Version PR from pending changesets.
-# When no changesets are pending and npm lacks the version on v2 (the Version PR
+# next is the 1.x prerelease line of the scoped packages, published under the `next` dist-tag.
+# Pushes to next open or update the Version PR from pending changesets.
+# When no changesets are pending and npm lacks the version on next (the Version PR
 # was merged), the same push publishes the package.
-# Pull requests to v2 run the publish job as a dry run: they version pending
+# Pull requests to next run the publish job as a dry run: they version pending
 # changesets locally, build and pack the package, and print the publish commands.
-# The 1.x release workflow runs only on main.
+# The `nitro-webview` 0.x release workflow runs only on main.
 on:
   push:
-    branches: [v2]
+    branches: [next]
   pull_request:
-    branches: [v2]
+    branches: [next]
 
 permissions:
   contents: read
@@ -56,8 +56,8 @@ jobs:
         with:
           github-token: ${{ github.token }}
           version-script: yarn version-packages
-          commit-message: 'chore(release): version 2.x packages'
-          pr-title: 'chore(release): version 2.x packages'
+          commit-message: 'chore(release): version packages'
+          pr-title: 'chore(release): version packages'
           create-github-releases: false
           push-git-tags: false
 
@@ -81,9 +81,9 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name == 'pull_request' ||
-      (github.ref == 'refs/heads/v2' && needs.version.outputs.release == 'true'))
+      (github.ref == 'refs/heads/next' && needs.version.outputs.release == 'true'))
     runs-on: ubuntu-latest
-    # Only a v2 push publishes; the npm environment admits only v2, so pull request dry runs skip it.
+    # Only a next push publishes; the npm environment admits only next, so pull request dry runs skip it.
     environment: ${{ github.event_name == 'push' && 'npm' || '' }}
     permissions:
       contents: write
@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           NITRO_VERSION=$(node -p "require('./packages/react-native/package.json').peerDependencies['react-native-nitro-modules']")
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v2.*' --exclude="v$VERSION" 2>/dev/null || echo "")
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v1.*' --exclude="v$VERSION" 2>/dev/null || echo "")
           {
             echo "## What's Changed"
             echo ""
@@ -212,7 +212,7 @@ jobs:
           fi
 
       # Tag only after npm accepts the package so a failed publish can be retried.
-      # GITHUB_TOKEN cannot create a tag on v2: its workflow files differ from the default branch.
+      # GITHUB_TOKEN cannot create a tag on next: its workflow files differ from the default branch.
       - name: Create tag
         if: steps.version.outputs.tagged != 'true'
         env:

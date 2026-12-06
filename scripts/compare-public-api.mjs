@@ -3,7 +3,7 @@
 // at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS.
 //
 // Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]
-// The package lives in packages/<name> on v2 and at the repository root on 1.x (the usual --base).
+// The package lives in packages/<name> on next and at the repository root on main (the usual --base).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -38,8 +38,8 @@ const ts = createRequire(path.join(repoRoot, pkgRelIn(repoRoot), 'package.json')
   'typescript'
 )
 
-// Differences from 1.x that Nitro Modules 1.0 forces on the React Native 2.x package.
-// 1.x accepted handlers wrapped with `callback()` and typed refs with Nitro 0.x view
+// Differences from `nitro-webview` 0.x that Nitro Modules 1.0 forces on the React Native package.
+// 0.x accepted handlers wrapped with `callback()` and typed refs with Nitro 0.x view
 // generics; 1.0 passes plain functions and generates the ref type.
 const ALLOWED_BASE_DIFFS = new Set([
   'NitroWebViewMethods > interface > extends',
@@ -51,7 +51,7 @@ const ALLOWED_BASE_DIFFS = new Set([
   'callback > value',
   '(referenced)',
 ])
-// 1.x typed NitroWebViewType through Nitro 0.x generics, which do not resolve here, so it has no property list.
+// 0.x typed NitroWebViewType through Nitro 0.x generics, which do not resolve here, so it has no property list.
 const ALLOWED_BASE_ADDITIONS = new Set(['. > NitroWebViewType > properties'])
 
 const ENTRIES = {

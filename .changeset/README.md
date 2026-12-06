@@ -4,11 +4,11 @@ Run `yarn changeset` from the repository root for changes that need a package re
 Select `@nitro-webview/react-native`, choose patch, minor, or major, and describe the change.
 Commit the generated file with your change. Documentation and CI-only changes do not need a release.
 
-This branch is in prerelease mode with the `next` tag, so versions are `2.0.0-next.N`.
-Run `yarn changeset status --since origin/v2` to review pending releases.
+This branch is in prerelease mode with the `next` tag, so versions are `1.0.0-next.N`.
+Run `yarn changeset status --since origin/next` to review pending releases.
 The private example app is not versioned or published.
 
-Pushes to `v2` open or update the version pull request, which consumes changesets and generates `packages/react-native/CHANGELOG.md`.
+Pushes to `next` open or update the version pull request, which consumes changesets and generates `packages/react-native/CHANGELOG.md`.
 Merging it publishes the package to npm under `next` and creates the tag and GitHub prerelease.
 `yarn version-packages` changes local files for inspection. Do not commit that preview.
-Do not run `changeset publish`; the Publish 2.x workflow builds and verifies the package before publication.
+Do not run `changeset publish`; the Publish next workflow builds and verifies the package before publication.

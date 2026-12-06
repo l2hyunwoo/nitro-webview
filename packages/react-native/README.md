@@ -2,7 +2,7 @@
 
 A React Native WebView powered by [Nitro Modules](https://nitro.margelo.com) 1.0.
 
-This is the 2.x prerelease line of [`nitro-webview`](https://www.npmjs.com/package/nitro-webview). It is published under the `next` dist-tag.
+This is the 1.x prerelease line that follows [`nitro-webview`](https://www.npmjs.com/package/nitro-webview) 0.x. It is published under the `next` dist-tag.
 
 ## Installation
 
@@ -30,7 +30,7 @@ export function Page() {
 }
 ```
 
-## Migrating from 1.x
+## Migrating from `nitro-webview` 0.x
 
 Replace the `nitro-webview` import with `@nitro-webview/react-native`. The props, events, and methods are the same.
 
