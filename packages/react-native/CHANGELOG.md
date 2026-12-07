@@ -1,5 +1,11 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.2
+
+### Patch Changes
+
+- 2eaaf09: `@nitro-webview/nitro-ui`: on Android, a file input now offers to take a photo. The package adds its `FileProvider` and capture queries to the NitroUI runtime library, so the app merges them without extra setup.
+
 ## 1.0.0-next.1
 
 ### Minor Changes
