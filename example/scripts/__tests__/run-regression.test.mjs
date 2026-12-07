@@ -158,6 +158,47 @@ test('Android retains native label lookup when WebView links are omitted', async
   ]);
 });
 
+test('Android native label lookup resets the snapshot helper between bounded retries', async () => {
+  const calls = [];
+  let finds = 0;
+  await tapRegressionControl(
+    async args => {
+      calls.push(args);
+      if (args[0] === 'find' && ++finds < 3)
+        throw new Error('find did not match any element');
+      return '@e1 [webview]';
+    },
+    'Navigate',
+    'android',
+    async () => calls.push(['reset']),
+  );
+  assert.deepEqual(calls, [
+    ['snapshot', '-i'],
+    ['find', 'Navigate', 'click', '--first'],
+    ['reset'],
+    ['find', 'Navigate', 'click', '--first'],
+    ['reset'],
+    ['find', 'Navigate', 'click', '--first'],
+  ]);
+
+  calls.length = 0;
+  await assert.rejects(
+    tapRegressionControl(
+      async args => {
+        calls.push(args);
+        if (args[0] === 'find') throw new Error('find did not match any element');
+        return '@e1 [webview]';
+      },
+      'Navigate',
+      'android',
+      async () => calls.push(['reset']),
+    ),
+    /find did not match any element/,
+  );
+  assert.equal(calls.filter(args => args[0] === 'find').length, 3);
+  assert.equal(calls.filter(args => args[0] === 'reset').length, 2);
+});
+
 test('control snapshots allow iOS diagnostics to finish and retain Android deadlines', async () => {
   for (const platform of ['ios', 'android']) {
     for (const tap of [
@@ -1362,21 +1403,42 @@ test('Android falls back to native label lookup when helper recovery still omits
   ]);
 });
 
-test('helper recovery happens at most once and native lookup still rejects a missing control', async t => {
+test('helper recovery is bounded and native lookup still rejects a missing control', async t => {
   const clock = [0, 5000, 15000];
   t.mock.method(Date, 'now', () => clock.shift() ?? 15000);
   const context = nativeContext();
+  let finds = 0;
   context.agent = async args => {
-    if (args[0] === 'find') throw new Error('Location control was not observed');
+    if (args[0] === 'find') {
+      finds++;
+      throw new Error('Location control was not observed');
+    }
     return '@e4 [webview] "fixture"';
   };
   await assert.rejects(
     performNativeInteraction({ id: 'missing', label: 'Location' }, context),
     /Location control was not observed/,
   );
-  assert.equal(context.calls.length, 1);
-  assert.deepEqual(context.calls[0], [
-    'adb', '-s', context.device, 'shell', 'am', 'force-stop',
-    'com.callstack.agentdevice.snapshothelper',
-  ]);
+  assert.equal(finds, 3);
+  assert.equal(context.calls.length, 3);
+  for (const call of context.calls)
+    assert.deepEqual(call, [
+      'adb', '-s', context.device, 'shell', 'am', 'force-stop',
+      'com.callstack.agentdevice.snapshothelper',
+    ]);
+});
+
+test('a stale Android file input tree resets the helper again before the deadline', async t => {
+  const clock = [0, 5000, 10000, 15000];
+  t.mock.method(Date, 'now', () => clock.shift() ?? 15000);
+  const context = nativeContext();
+  context.agent = async args => {
+    if (args[0] === 'find') throw new Error('file inputs must not use find');
+    return '@e4 [webview] "fixture"';
+  };
+  await assert.rejects(
+    performNativeInteraction({ id: 'upload', label: 'Upload fixture' }, context),
+    /Upload fixture file input button was not observed/,
+  );
+  assert.equal(context.calls.length, 2);
 });

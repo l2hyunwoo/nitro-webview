@@ -126,7 +126,34 @@ export function runLoggedCommand(
 const captureSnapshot = (agent, platform) =>
   agent(['snapshot', '-i'], platform === 'ios' ? 120000 : 30000);
 
-export async function tapRegressionControl(agent, label, platform = 'ios') {
+const resetSnapshotHelper = (command, device) =>
+  command('adb', [
+    '-s',
+    device,
+    'shell',
+    'am',
+    'force-stop',
+    'com.callstack.agentdevice.snapshothelper',
+  ]);
+
+// A stale UiAutomation tree can hide WebView children; reset between bounded retries.
+async function findWithHelperRecovery(agent, label, resetHelper) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await agent(['find', label, 'click', '--first'], 30000);
+    } catch (error) {
+      if (!resetHelper || attempt >= 3) throw error;
+      await resetHelper();
+    }
+  }
+}
+
+export async function tapRegressionControl(
+  agent,
+  label,
+  platform = 'ios',
+  resetHelper,
+) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const snapshot = await captureSnapshot(agent, platform);
     if (snapshot.includes('Open debugger to view warnings.')) {
@@ -135,7 +162,7 @@ export async function tapRegressionControl(agent, label, platform = 'ios') {
     }
     // Android snapshots can omit WebView links; retain its native label lookup.
     if (platform === 'android') {
-      await agent(['find', label, 'click', '--first'], 30000);
+      await findWithHelperRecovery(agent, label, resetHelper);
       return;
     }
     const target = snapshot
@@ -240,6 +267,7 @@ export async function performNativeInteraction(value, context) {
   const { platform, device, bundleID, agent, command, uploadFile } = context;
   const action = interaction.action ?? 'tap';
   const adb = args => command('adb', ['-s', device, ...args]);
+  const resetHelper = () => resetSnapshotHelper(command, device);
   const foreground = async () => {
     const activity = await adb(['shell', 'dumpsys', 'activity', 'activities']);
     return (activity.match(
@@ -252,7 +280,7 @@ export async function performNativeInteraction(value, context) {
   const tap = async label => {
     const fileInput = label === 'Upload fixture' || label === 'Capture fixture';
     const deadline = Date.now() + 15000;
-    let snapshotHelperReset = false;
+    let nextHelperReset = deadline - 10000;
     while (true) {
       const snapshot = await captureSnapshot(agent, platform);
       if (snapshot.includes('Open debugger to view warnings.')) {
@@ -298,33 +326,29 @@ export async function performNativeInteraction(value, context) {
         )
       )
         return agent(['find', label, 'click', '--first'], 30000);
+      const now = Date.now();
       if (
         platform === 'android' &&
-        !snapshotHelperReset &&
         snapshot.includes('[webview]') &&
-        Date.now() >= deadline - 10000
+        now >= nextHelperReset &&
+        now < deadline
       ) {
         // Recover stale UiAutomation trees without relaunching the tested app.
-        await adb([
-          'shell',
-          'am',
-          'force-stop',
-          'com.callstack.agentdevice.snapshothelper',
-        ]);
-        snapshotHelperReset = true;
+        await resetHelper();
+        nextHelperReset = now + 5000;
         continue;
       }
-      if (Date.now() >= deadline) {
+      if (now >= deadline) {
         if (
           platform === 'android' &&
           !fileInput &&
           snapshot.includes('[webview]')
         )
-          return agent(['find', label, 'click', '--first'], 30000);
+          return findWithHelperRecovery(agent, label, resetHelper);
         const kind = fileInput ? 'file input button' : 'control';
         throw new Error(`${label} ${kind} was not observed`);
       }
-      await sleep(Math.min(250, deadline - Date.now()));
+      await sleep(Math.min(250, deadline - now));
     }
   };
   const appVisible = async () => {
@@ -798,13 +822,20 @@ async function run(platform, device, profile = 'full') {
       );
       await agent(['snapshot', '-i'], platform === 'ios' ? 120000 : 90000);
       await agent(['wait', 'text', 'Open native regression checks', '60000']);
+      const resetHelper = () => resetSnapshotHelper(command, device);
       await tapRegressionControl(
         agent,
         'Open native regression checks',
         platform,
+        resetHelper,
       );
       await agent(['wait', 'text', 'Run regression', '60000']);
-      await tapRegressionControl(agent, 'Run regression', platform);
+      await tapRegressionControl(
+        agent,
+        'Run regression',
+        platform,
+        resetHelper,
+      );
     }
     const deadline = Date.now() + (core ? 180000 : 600000);
     const printed = new Set();
