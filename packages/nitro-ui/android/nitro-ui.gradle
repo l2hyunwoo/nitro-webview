@@ -4,3 +4,13 @@ dependencies {
   implementation "androidx.webkit:webkit:1.14.0"
   implementation "org.mozilla.components:support-utils:127.0.2"
 }
+
+// NitroUI compiles only Kotlin sources, so add the FileProvider manifest and its paths
+// resource to the runtime library; the app merges them like any library manifest.
+def nitroWebViewAndroid = buildscript.sourceFile.parentFile
+android.sourceSets.main.res.srcDir(new File(nitroWebViewAndroid, "src/main/res"))
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    variant.sources.manifests.addStaticManifestFile(new File(nitroWebViewAndroid, "src/main/AndroidManifest.xml").absolutePath)
+  }
+}

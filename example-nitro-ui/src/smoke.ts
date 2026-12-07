@@ -8,14 +8,15 @@ export const LOAD_TIMEOUT_MS = 20000
 // Keeps each log line below the iOS unified-log and logcat truncation limits.
 const CHUNK = 800
 // Inline HTML with a base URL: nothing is fetched, so results do not depend on the network.
-// The file input is for the manual file chooser check; the smoke does not touch it.
+// The file inputs are for the manual file chooser and camera checks; the smoke does not touch them.
 const BASE_URL = 'https://example.com/'
+const ON_PICK =
+  "window.ReactNativeWebView.postMessage('picked:' + this.files[0].name + ' ' + this.files[0].size)"
 export const SOURCE = {
   html:
     '<!doctype html><html><head><title>smoke</title><meta name="viewport" content="width=device-width"></head>' +
-    '<body><p>smoke</p><input id="file" type="file" onchange="' +
-    "window.ReactNativeWebView.postMessage('picked:' + this.files[0].name)" +
-    '"></body></html>',
+    `<body><p>smoke</p><input id="file" type="file" onchange="${ON_PICK}">` +
+    `<p><input id="photo" type="file" accept="image/*" capture onchange="${ON_PICK}"></p></body></html>`,
   baseUrl: BASE_URL,
 }
 const COOKIE: Cookie = { name: 'smoke', value: '1', path: '/' }
