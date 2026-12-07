@@ -25,6 +25,8 @@ dependencyResolutionManagement {
 }
 ```
 
+On Android, the package adds a `FileProvider` with the authority `<applicationId>.nitrowebview.fileprovider` and capture `<queries>` to your app manifest, so a file input can offer the camera. You do not need to declare them.
+
 ## Usage
 
 ```tsx
@@ -53,7 +55,6 @@ Differences from `@nitro-webview/react-native`:
 - The ref is the native view. It has the same methods (`reload()`, `injectJavaScript()`, `getCookies()`, and the others) and also the NitroUI view API.
 - There is no `callback()`. Pass event handlers directly.
 - The component releases the native WebView when it unmounts.
-- On Android, a file input does not offer to take a photo. NitroUI does not merge a library manifest, so the package cannot declare the `FileProvider` that photo capture needs. Picking an existing file works.
 
 ## Documentation
 

@@ -1,0 +1,29 @@
+<!-- nitro-ui.gradle adds this manifest to the NitroUI runtime library, which the app merges. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- Android 11+ filters resolveActivity unless capture handlers are queryable. -->
+  <queries>
+    <intent>
+      <action android:name="android.media.action.IMAGE_CAPTURE" />
+    </intent>
+    <intent>
+      <action android:name="android.media.action.VIDEO_CAPTURE" />
+    </intent>
+    <intent>
+      <action android:name="android.provider.MediaStore.RECORD_SOUND" />
+    </intent>
+  </queries>
+
+  <application>
+    <!-- Camera output for `<input type="file" capture>`. Same authority as the React Native host. -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.nitrowebview.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/nitrowebview_file_provider_paths" />
+    </provider>
+  </application>
+</manifest>
