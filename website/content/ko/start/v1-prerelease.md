@@ -16,12 +16,19 @@ New Architecture를 사용하는 React Native 0.88 이상, iOS 16 이상, Androi
 npm view @nitro-webview/react-native@next peerDependencies
 ```
 
-확인한 버전으로 세 패키지를 함께 설치하고 iOS를 연결합니다.
+확인한 버전으로 세 패키지를 함께 설치합니다.
 
 ```sh
 npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
-npx react-native spm
 ```
+
+iOS는 CocoaPods가 아니라 Swift Package Manager로 연결합니다. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환하세요.
+
+```sh
+npx react-native spm add --deintegrate
+```
+
+이 명령은 `pod deintegrate`를 실행하고 `Podfile`에서 React Native 관련 줄을 지웁니다. `Podfile`을 고치지 않고 git에 커밋해 둔 새 앱이라면 `npx react-native spm`만 실행하면 됩니다.
 
 그런 다음 두 플랫폼의 네이티브 앱을 다시 빌드하세요. NitroUI 앱이라면 대신 [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)를 따르세요.
 
@@ -31,7 +38,7 @@ Prop, 메서드, 이벤트, payload의 이름과 타입은 그대로입니다. �
 
 - 패키지 이름이 `@nitro-webview/react-native`로 바뀌었습니다. import를 모두 바꾸세요.
 - Nitro Modules peer가 1.0 사전 배포 버전 하나로 고정되고 `nitro-core`가 새로 필요합니다. 함께 쓰는 다른 Nitro 라이브러리도 Nitro Modules 1.0을 지원해야 합니다.
-- iOS에서는 `pod install` 대신 `npx react-native spm`으로 연결합니다. 최소 버전은 iOS 16입니다.
+- iOS에서는 CocoaPods 대신 Swift Package Manager로 연결합니다. 최소 버전은 iOS 16입니다.
 - `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 일반 함수를 전달하세요. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
 

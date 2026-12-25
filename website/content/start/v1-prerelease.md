@@ -16,12 +16,19 @@ Find the exact Nitro version that the package needs:
 npm view @nitro-webview/react-native@next peerDependencies
 ```
 
-Install all three packages with that version, then link iOS:
+Install all three packages with that version:
 
 ```sh
 npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
-npx react-native spm
 ```
+
+iOS links through Swift Package Manager, not CocoaPods. To convert an app that uses CocoaPods, commit your changes, then run:
+
+```sh
+npx react-native spm add --deintegrate
+```
+
+This runs `pod deintegrate` and removes the React Native lines from your `Podfile`. A new app with an unchanged `Podfile`, committed to git, needs only `npx react-native spm`.
 
 Rebuild both native apps. For a NitroUI app, follow the [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md) instead.
 
@@ -31,7 +38,7 @@ Props, methods, events, and payloads keep their names and types. These points ch
 
 - The package name is `@nitro-webview/react-native`. Update every import.
 - The Nitro Modules peer is an exact 1.0 prerelease, and `nitro-core` is a new peer. Your other Nitro libraries must support Nitro Modules 1.0 too.
-- iOS links with `npx react-native spm` instead of `pod install`. The minimum is iOS 16.
+- iOS links through Swift Package Manager instead of CocoaPods. The minimum is iOS 16.
 - `callback()` is deprecated and returns its argument. Pass plain functions. Event props no longer accept the `{ f }` object from Nitro Modules 0.x.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
 
