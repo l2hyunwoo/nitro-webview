@@ -2,38 +2,48 @@
 
 라이브러리와 Nitro 런타임을 설치한 뒤 네이티브 앱을 다시 빌드합니다.
 
-::: info 버전 0.2.2
-이 문서는 `0.2.2`을 설명합니다. 설치한 패키지 버전과 문서를 맞추고 업그레이드 전에 [마이그레이션](../guides/migration.md)을 확인하세요.
+::: info 1.0 사전 배포 버전
+이 문서는 `@nitro-webview/react-native`의 `1.0.0-next` 버전을 설명합니다. `nitro-webview` 0.x를 쓰고 있다면 [달라진 점](../guides/migration.md#from-0-x-to-1-0)부터 확인하세요.
 :::
 
 ## 요구 사항 {#requirements}
 
-개발 기준은 New Architecture를 사용하는 React Native **0.85.3**, React **19.2.3**, Nitro Modules **0.35.9**입니다. 0.2.2의 peer 범위는 RN `~0.85.3`, React `19.2.3`, Nitro `^0.35.9`입니다.
+- New Architecture를 사용하는 React Native **0.88** 이상
+- 패키지의 `peerDependencies`에 적힌 것과 똑같은 버전의 `react-native-nitro-modules`와 `nitro-core`
+- iOS **16** 이상, Android API **24** 이상
 
-React Native 0.85.3의 최소 배포 버전은 Android API **24**, iOS **15.1**입니다. 모든 OS·기기 조합을 검증했다는 뜻은 아닙니다. [플랫폼 지원](../reference/platforms.md)을 확인하세요.
+필요한 최소 조건일 뿐, 모든 조합을 테스트했다는 뜻은 아닙니다. [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
 ## 패키지 설치 {#add-the-packages}
 
+설치할 버전에 맞는 Nitro 버전을 먼저 확인합니다.
+
+```sh
+npm view @nitro-webview/react-native@next peerDependencies
+```
+
+확인한 버전으로 세 패키지를 함께 설치합니다.
+
 ::: code-group
 ```sh [npm]
-npm install nitro-webview@0.2.2 react-native-nitro-modules
+npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 ```sh [yarn]
-yarn add nitro-webview@0.2.2 react-native-nitro-modules
+yarn add @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 :::
 
-설치한 라이브러리와 호환되는 Nitro 런타임을 선택하세요. 네이티브 바이너리와 JavaScript 패키지의 버전을 맞춰야 합니다.
+NitroUI 앱에서는 `@nitro-webview/nitro-ui`를 사용합니다. 설정 방법은 [README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)에 있습니다. Prop, 메서드, 이벤트는 같습니다.
 
 ## iOS {#ios}
 
-앱의 `ios` 디렉터리에서 실행합니다.
+Nitro Modules 1.0은 Swift Package Manager로 연결합니다. `pod install` 대신 앱에서 다음 명령을 실행하세요.
 
 ```sh
-bundle exec pod install
+npx react-native spm
 ```
 
-앱을 다시 빌드하고 실행합니다. Metro 새로고침만으로 네이티브 바인딩을 설치할 수는 없습니다.
+앱을 다시 빌드하고 실행합니다. Metro 새로고침만으로는 네이티브 바인딩이 설치되지 않습니다.
 
 ## Android {#android}
 

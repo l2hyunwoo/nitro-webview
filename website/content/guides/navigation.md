@@ -6,17 +6,17 @@ Use `source` for app-initiated loads. Use the navigation callback for requests d
 
 ```tsx
 import {
-  NitroWebView, callback, createOriginWhitelistGuard,
-} from 'nitro-webview'
+  NitroWebView, createOriginWhitelistGuard,
+} from '@nitro-webview/react-native'
 
 export default function Browser() {
   return (
     <NitroWebView
       style={{ flex: 1 }}
       source={{ uri: 'https://app.example.com' }}
-      onShouldStartLoadWithRequest={callback(
-        createOriginWhitelistGuard(['https://app.example.com'])
-      )}
+      onShouldStartLoadWithRequest={createOriginWhitelistGuard([
+        'https://app.example.com',
+      ])}
     />
   )
 }

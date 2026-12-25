@@ -34,6 +34,7 @@ const groups = [
       ['Types', 'Types', 'reference/types'],
       ['Utilities', '유틸리티', 'reference/utilities'],
       ['Platform support', '플랫폼 지원', 'reference/platforms'],
+      ['Stability', '안정성', 'reference/stability'],
     ],
   ],
 ] as const

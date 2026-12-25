@@ -1,12 +1,12 @@
 # Methods
 
-Call these methods on the `NitroWebViewType` received through `hybridRef={handler}`. Plain handlers are available in version 0.2.2; version 0.2.1 requires `hybridRef={callback(handler)}`, which remains supported.
+Call these methods on the `NitroWebViewType` received through `hybridRef={handler}`. In `@nitro-webview/nitro-ui`, `ref` gives you the same methods.
 
 | Method | Return | Behavior |
 | --- | --- | --- |
 | `goBack()` | `void` | Go back in history. |
 | `goForward()` | `void` | Go forward in history. |
-| `reload()` | `void` | Reload the current page. |
+| `reload()` | `void` | Reload the current page. For inline HTML, iOS loads `baseUrl` from the network; Android shows the same HTML again. |
 | `stopLoading()` | `void` | Stop loading; iOS also cancels pending navigation decisions and a source waiting for shared-cookie import. |
 | `evaluateJavaScript(code: string)` | `Promise<string>` | JSON text. Parse once. iOS rejects evaluation/serialization errors; Android page exceptions can look like null. |
 | `injectJavaScript(code: string)` | `void` | Side effect only. No result or completion signal. |

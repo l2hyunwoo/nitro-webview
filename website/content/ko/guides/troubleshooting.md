@@ -4,11 +4,11 @@
 
 ## 네이티브 뷰·바인딩을 찾지 못함 {#native-view-or-bindings-are-missing}
 
-두 패키지와 iOS pods를 설치하고 네이티브 앱을 다시 빌드하세요. New Architecture 활성화 여부도 확인합니다. Expo Go에서는 이 뷰를 사용할 수 없습니다. 런타임과 생성 바인딩의 버전을 맞추세요.
+[필요한 패키지](../start/installation.md#add-the-packages)를 모두 설치하고, iOS는 `npx react-native spm`을 실행한 뒤 네이티브 앱을 다시 빌드하세요. New Architecture 활성화 여부도 확인합니다. Expo Go에서는 이 뷰를 사용할 수 없습니다. 런타임과 생성 바인딩의 버전을 맞추세요.
 
 ## 렌더링 중 이벤트 콜백 오류 {#an-event-callback-fails-at-render-time}
 
-0.2.1에서는 이벤트·`hybridRef`·탐색 콜백을 `nitro-webview` 또는 `react-native-nitro-modules`의 `callback`으로 감싸세요. 0.2.2는 일반 함수를 내부에서 감싸고 기존 wrapper도 받습니다. 핸들러가 함수 또는 `undefined`인지 확인하세요.
+함수나 `undefined`를 전달하세요. Nitro Modules 0.x의 `callback`이 만드는 `{ f }` 객체는 더 이상 쓸 수 없습니다. [마이그레이션](./migration.md#from-0-x-to-1-0)을 참고하세요.
 
 ## 취소하려던 탐색이 로드됨 {#a-navigation-unexpectedly-loads}
 

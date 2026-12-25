@@ -7,13 +7,25 @@ Nitro WebView shares familiar WebView concepts, but migration requires API and b
 | Existing pattern | Nitro WebView |
 | --- | --- |
 | `WebView` import | Named `NitroWebView` export |
-| Raw event functions | Plain functions in version 0.2.2; `callback(handler)` on 0.2.1 |
-| WebView methods on React `ref` | `hybridRef={handler}` in version 0.2.2; `hybridRef={callback(handler)}` on 0.2.1 |
+| Raw event functions | Plain functions |
+| WebView methods on React `ref` | `hybridRef={handler}` |
 | `originWhitelist` prop | `createOriginWhitelistGuard` in the navigation callback |
 | Synchronous interception assumptions | Public `boolean \| Promise<boolean>` with platform-specific timing |
 | Page `ReactNativeWebView.postMessage` | Same string contract |
 
 Only documented props are implemented. There is no automatic equivalent for every react-native-webview prop. Check [props](../reference/props.md) and [platform support](../reference/platforms.md).
+
+## From 0.x to 1.0 {#from-0-x-to-1-0}
+
+Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, events, and payloads keep their names and types. These points change:
+
+- Install `@nitro-webview/react-native` instead of `nitro-webview`, and update every import.
+- The Nitro Modules peer is an exact 1.0 prerelease, and `nitro-core` is a new peer. Your other Nitro libraries must support Nitro Modules 1.0 too.
+- On iOS, link with `npx react-native spm` instead of `pod install`. The minimum is iOS 16.
+- `callback()` is deprecated and returns its argument. Event props no longer accept the `{ f }` object from Nitro Modules 0.x. Nitro Modules 1.0 has no `callback`, so remove that import from `react-native-nitro-modules`.
+- `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
+
+`nitro-webview` 0.x stays available on its own release line.
 
 ## From 0.2.1 to 0.2.2 {#from-0-2-1-to-0-2-2}
 

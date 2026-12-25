@@ -89,14 +89,6 @@ See the [example app and native regression checks](example/README.md) and [docum
 
 For changes that need a release, include a [changeset](.changeset/README.md) with your pull request.
 
-CI fails when the public API changes. If you change it on purpose, update the snapshot of each package you changed, then review [API.md](API.md). A new export is stable unless you list it there.
-
-```sh
-node scripts/compare-public-api.mjs --package react-native --snapshot write
-node scripts/compare-public-api.mjs --package nitro-ui --snapshot write
-node scripts/check-api-doc.mjs
-```
-
 ## License
 
 [MIT](LICENSE).

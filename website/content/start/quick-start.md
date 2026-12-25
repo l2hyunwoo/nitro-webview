@@ -4,10 +4,10 @@ Render a page, receive its messages, and capture the native controls.
 
 ## Render a page
 
-Give the WebView a size and a `source`. The examples below use plain callbacks, available in version 0.2.2. On version 0.2.1, wrap event and `hybridRef` callbacks with `callback`; that form remains supported.
+Give the WebView a size and a `source`. Pass event handlers as plain functions.
 
 ```tsx
-import { NitroWebView } from 'nitro-webview'
+import { NitroWebView } from '@nitro-webview/react-native'
 
 export default function Screen() {
   return (
@@ -47,7 +47,7 @@ import { Button, View } from 'react-native'
 import {
   NitroWebView,
   type NitroWebViewType,
-} from 'nitro-webview'
+} from '@nitro-webview/react-native'
 
 export default function Browser() {
   const webview = useRef<NitroWebViewType | null>(null)

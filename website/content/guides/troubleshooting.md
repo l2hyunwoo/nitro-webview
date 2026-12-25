@@ -4,11 +4,11 @@ Start with the installed package version, native binary, and mounted view's life
 
 ## Native view or bindings are missing
 
-Install both packages, install iOS pods, and rebuild the native app. Confirm the New Architecture is enabled. Expo Go cannot load this view. Keep the runtime and generated bindings aligned.
+Install all [required packages](../start/installation.md#add-the-packages), run `npx react-native spm` for iOS, and rebuild the native app. Confirm the New Architecture is enabled. Expo Go cannot load this view. Keep the runtime and generated bindings aligned.
 
 ## An event callback fails at render time
 
-Version 0.2.1 requires `callback` from `nitro-webview` or `react-native-nitro-modules` for events, `hybridRef`, and navigation callbacks. Version 0.2.2 wraps plain functions internally and also accepts existing wrappers. Confirm that each handler is a function or `undefined`.
+Pass a function or `undefined`. A `{ f }` object made by `callback` from Nitro Modules 0.x no longer works. See [migration](./migration.md#from-0-x-to-1-0).
 
 ## A navigation unexpectedly loads
 

@@ -6,17 +6,17 @@
 
 ```tsx
 import {
-  NitroWebView, callback, createOriginWhitelistGuard,
-} from 'nitro-webview'
+  NitroWebView, createOriginWhitelistGuard,
+} from '@nitro-webview/react-native'
 
 export default function Browser() {
   return (
     <NitroWebView
       style={{ flex: 1 }}
       source={{ uri: 'https://app.example.com' }}
-      onShouldStartLoadWithRequest={callback(
-        createOriginWhitelistGuard(['https://app.example.com'])
-      )}
+      onShouldStartLoadWithRequest={createOriginWhitelistGuard([
+        'https://app.example.com',
+      ])}
     />
   )
 }

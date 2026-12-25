@@ -17,7 +17,7 @@ const copy = computed(() =>
         section: 'WEB → REACT NATIVE',
         heading: '첫 화면부터 연결까지.',
         detail:
-          'WebView를 렌더링하고 페이지의 메시지를 받으세요. 콜백은 callback()으로 감쌉니다.',
+          'WebView를 렌더링하고 페이지의 메시지를 받으세요.',
         guide: '첫 WebView 만들기',
         index: 'DOCUMENTATION',
         indexTitle: '만들려는 기능부터 시작하세요.',
@@ -60,7 +60,7 @@ const copy = computed(() =>
         section: 'WEB → REACT NATIVE',
         heading: 'From a page to your app.',
         detail:
-          'Render a WebView and receive a message from the page. Wrap event handlers with callback().',
+          'Render a WebView and receive a message from the page.',
         guide: 'Build your first WebView',
         index: 'DOCUMENTATION',
         indexTitle: 'Start with what you want to build.',

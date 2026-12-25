@@ -7,13 +7,25 @@
 | 기존 패턴 | Nitro WebView |
 | --- | --- |
 | `WebView` import | Named export인 `NitroWebView` |
-| 일반 이벤트 함수 | 0.2.2는 일반 함수, 0.2.1은 `callback(handler)` |
-| React `ref`의 WebView 메서드 | 0.2.2는 `hybridRef={handler}`, 0.2.1은 `hybridRef={callback(handler)}` |
+| 일반 이벤트 함수 | 일반 함수 |
+| React `ref`의 WebView 메서드 | `hybridRef={handler}` |
 | `originWhitelist` prop | 탐색 콜백에 `createOriginWhitelistGuard` 적용 |
 | 동기 가로채기 가정 | 공개 `boolean \| Promise<boolean>`과 플랫폼별 대기 동작 |
 | 페이지의 `ReactNativeWebView.postMessage` | 같은 문자열 계약 |
 
 문서에 있는 prop만 구현합니다. react-native-webview의 모든 prop에 대응하는 기능이 있는 것은 아닙니다. [Props](../reference/props.md)와 [플랫폼 지원](../reference/platforms.md)을 확인하세요.
+
+## 0.x에서 1.0으로 전환 {#from-0-x-to-1-0}
+
+1.0은 패키지 이름이 바뀌고 Nitro Modules 1.0을 사용합니다. Prop, 메서드, 이벤트, payload의 이름과 타입은 그대로입니다. 달라지는 점은 다음과 같습니다.
+
+- `nitro-webview` 대신 `@nitro-webview/react-native`를 설치하고 import를 모두 바꿉니다.
+- Nitro Modules peer가 1.0 사전 배포 버전 하나로 고정되고 `nitro-core`가 새로 필요합니다. 함께 쓰는 다른 Nitro 라이브러리도 Nitro Modules 1.0을 지원해야 합니다.
+- iOS에서는 `pod install` 대신 `npx react-native spm`으로 연결합니다. 최소 버전은 iOS 16입니다.
+- `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다. Nitro Modules 1.0에는 `callback`이 없으니 `react-native-nitro-modules`에서 가져오던 코드는 지우세요.
+- `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
+
+`nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
 
 ## 0.2.1에서 0.2.2로 전환 {#from-0-2-1-to-0-2-2}
 

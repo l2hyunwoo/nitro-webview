@@ -1,12 +1,12 @@
 # Props
 
-`NitroWebView` accepts React Native view layout props and the WebView props below. Version 0.2.2 accepts plain functions for event props and `hybridRef`; existing `callback(fn)` wrappers remain supported. Version 0.2.1 requires wrappers.
+`NitroWebView` accepts React Native view layout props and the WebView props below. Pass plain functions to event props and `hybridRef`. In `@nitro-webview/nitro-ui`, use the NitroUI `layout` prop for layout and `ref` instead of `hybridRef`.
 
 ## Content and settings
 
 | Prop | Type | Behavior |
 | --- | --- | --- |
-| `source` | `WebViewSource` | URI or inline HTML. Required. |
+| `source` | `WebViewSource` | URI or inline HTML. Required. Android POST rejects custom headers. |
 | `defaultHeaders` | `Record<string, string>` | Source-initiated headers; source headers win case-insensitively. |
 | `userAgent` | `string` | Overrides the UA for all WebView requests. Empty restores the default. |
 | `javaScriptEnabled` | `boolean` | Default true. Android mutable; iOS initial-only. |

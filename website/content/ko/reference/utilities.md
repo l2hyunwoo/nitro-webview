@@ -1,12 +1,12 @@
 # 유틸리티
 
-Package root는 컴포넌트와 함께 helper를 내보냅니다. 일반 앱에서는 주로 `NitroWebView`, `callback`, 탐색 helper를 사용합니다.
+Package root는 컴포넌트와 함께 helper를 내보냅니다. 일반 앱에서는 주로 `NitroWebView`와 탐색 helper를 사용합니다. 아래 helper 중 일부는 내부용이라 어느 버전에서든 바뀔 수 있습니다. [안정성](./stability.md)을 확인하세요.
 
 ## 콜백과 탐색 {#callbacks-and-navigation}
 
 | Export | 용도 |
 | --- | --- |
-| `callback` | `react-native-nitro-modules`에서 다시 내보낸 Nitro 콜백 wrapper |
+| `callback` | Deprecated. 받은 인자를 그대로 반환하므로 함수를 바로 전달하세요. `@nitro-webview/nitro-ui`에는 없음 |
 | `DEFAULT_ORIGIN_WHITELIST` | 고정 HTTP/HTTPS 패턴 `['http://*', 'https://*']` |
 | `originMatches(url, patterns)` | 절대 URL의 origin을 대소문자 구분 없는 `*` 패턴으로 비교 |
 | `createOriginWhitelistGuard(patterns, handler?)` | Origin이 일치할 때 선택적인 핸들러 결정도 적용 |

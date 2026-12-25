@@ -1,12 +1,12 @@
 # Props
 
-`NitroWebView`는 React Native 뷰의 레이아웃 prop과 아래 WebView prop을 받습니다. 0.2.2부터 이벤트와 `hybridRef`에 일반 함수를 전달할 수 있습니다. 기존 `callback(fn)`도 지원합니다. 0.2.1에서는 wrapper가 필요합니다.
+`NitroWebView`는 React Native 뷰의 레이아웃 prop과 아래 WebView prop을 받습니다. 이벤트 prop과 `hybridRef`에는 일반 함수를 전달합니다. `@nitro-webview/nitro-ui`에서는 레이아웃에 NitroUI의 `layout` prop을, `hybridRef` 대신 `ref`를 사용합니다.
 
 ## 콘텐츠와 설정 {#content-and-settings}
 
 | Prop | Type | 동작 |
 | --- | --- | --- |
-| `source` | `WebViewSource` | URI 또는 HTML. 필수. |
+| `source` | `WebViewSource` | URI 또는 HTML. 필수. Android POST는 사용자 지정 헤더를 거부. |
 | `defaultHeaders` | `Record<string, string>` | Source 로드의 기본 헤더. Source 헤더가 대소문자 구분 없이 우선. |
 | `userAgent` | `string` | 모든 WebView 요청의 UA 변경. 빈 문자열은 기본값 복원. |
 | `javaScriptEnabled` | `boolean` | 기본 true. Android 변경 가능, iOS 초기 설정. |
