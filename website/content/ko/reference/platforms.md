@@ -6,6 +6,18 @@ Android와 iOS 네이티브 뷰를 지원합니다. Web·macOS·Windows·visionO
 
 New Architecture가 필요합니다. React Native의 peer 범위는 `>=0.88.0`이고, Nitro peer는 특정 Nitro Modules 1.0 사전 배포 버전 하나로 고정돼 있습니다. 범위 안이라도 이후에 나온 React Native 버전은 따로 확인해야 합니다.
 
+| 앱 | React | Nitro Modules | iOS | Android |
+| --- | --- | --- | --- | --- |
+| React Native 0.88.0 | 19.3.0 | `1.0.0-nightly.145` | 확인 | 확인 |
+| React Native 0.88.2 | 19.3.1 | `1.0.0-nightly.145` | 확인 | 확인 |
+| React Native 0.89.1 | 19.3.1 | `1.0.0-nightly.145` | 확인 | 확인. [임시 Gradle 설정](../start/installation.md#react-native-0-89-on-android) 필요 |
+| NitroUI 0.3.0 | 19.3.0 | `1.0.0-alpha.nightly.137` | 확인 | 확인 |
+| NitroUI 0.8.0 | 19.3.0 | `1.0.0-alpha.nightly.137` | 확인 | 확인 |
+
+"확인"은 npm 패키지를 설치한 새 앱이 iOS 시뮬레이터 또는 Android 에뮬레이터에서 저장소의 스모크 테스트를 통과했다는 뜻입니다.
+
+NitroUI 앱에는 NitroUI가 고정한 React 19.3.0을 설치하세요. 다른 버전을 쓰면 앱에 React가 두 개 설치됩니다.
+
 앱의 최소 배포 버전은 iOS 16, Android API 24입니다. NitroUI 앱은 Android API 26부터 지원합니다. 최소 버전이라고 해서 해당 기기에서 검증했다는 뜻은 아닙니다.
 
 ## 동작 차이 {#behavior-differences}
