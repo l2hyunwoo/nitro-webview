@@ -37,14 +37,58 @@ permissions:
 
 concurrency:
   group: e2e-${{ inputs.ref || github.ref }}-${{ inputs.packed && 'packed' || 'linked' }}
-  cancel-in-progress: ${{ !inputs.packed }}
+  # On a branch push, finish the running full check and let the newest pending run cover the merges after it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CANDIDATE_DIR: ${{ github.workspace }}-release-candidate
 
 jobs:
+  # Pull requests run the jobs they can affect; every other event runs all jobs.
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Each filter lists what cannot affect the jobs, so an unknown path runs them.
+      - name: Filter paths
+        id: filter
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
+        with:
+          predicate-quantifier: every
+          filters: |
+            android:
+              - '**'
+              - '!**/*.md'
+              - '!LICENSE'
+              - '!website/**'
+              - '!.changeset/**'
+              - '!src/__tests__/**'
+              - '!type-tests/**'
+              - '!scripts/**'
+              - '!eslint.config.js'
+              - '!example/docs/**'
+              - '!example/__tests__/**'
+              - '!.github/workflows/{ci,documentation,release}.yml'
+              - '!ios/**'
+              - '!iosTests/**'
+              - '!Package.swift'
+              - '!*.podspec'
+              - '!example/ios/**'
+              - '!nitrogen/generated/ios/**'
+
   e2e-android:
     name: E2E Android (emulator)
+    needs: changes
+    if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -323,6 +367,20 @@ jobs:
               { stdio: 'inherit', timeout: 120000, killSignal: 'SIGKILL' })
           } catch (error) { console.error(error.message) }
           NODE
+
+  # The only check to mark as required: a skipped job reports success, so this job reads the results itself.
+  # Keep always(): with !cancelled() a cancelled run would skip this job and count as passed.
+  e2e-gate:
+    name: E2E gate
+    if: ${{ always() }}
+    needs: [changes, e2e-android, e2e-ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass or be out of scope
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
   packed-release-gate:
     name: Require complete packed regressions

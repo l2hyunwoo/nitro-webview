@@ -11,39 +11,71 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # On a branch push, finish the running full check and let the newest pending run cover the merges after it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Pull requests run the jobs they can affect; every other event runs all jobs.
   changes:
     name: Detect changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      native: ${{ steps.filter.outputs.native }}
+      ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
+      android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
+      # Each filter lists what cannot affect the jobs, so an unknown path runs them.
       - name: Filter paths
         id: filter
+        if: ${{ github.event_name == 'pull_request' }}
         uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
         with:
+          predicate-quantifier: every
           filters: |
-            native:
-              - 'src/**'
-              - 'cpp/**'
-              - 'ios/**'
-              - 'android/**'
-              - 'nitrogen/**'
-              - 'nitro.json'
-              - 'example/**'
-              - 'package.json'
-              - 'yarn.lock'
-              - 'scripts/check-package.mjs'
-              - 'type-tests/**'
-              - '.github/workflows/ci.yml'
+            ios:
+              - '**'
+              - '!**/*.md'
+              - '!LICENSE'
+              - '!website/**'
+              - '!.changeset/**'
+              - '!src/__tests__/**'
+              - '!type-tests/**'
+              - '!scripts/**'
+              - '!eslint.config.js'
+              - '!example/docs/**'
+              - '!example/scripts/**'
+              - '!example/__tests__/**'
+              - '!example/src/__tests__/**'
+              - '!.github/workflows/{documentation,e2e,release}.yml'
+              - '!android/**'
+              - '!example/android/**'
+              - '!nitrogen/generated/android/**'
+            android:
+              - '**'
+              - '!**/*.md'
+              - '!LICENSE'
+              - '!website/**'
+              - '!.changeset/**'
+              - '!src/__tests__/**'
+              - '!type-tests/**'
+              - '!scripts/**'
+              - '!eslint.config.js'
+              - '!example/docs/**'
+              - '!example/scripts/**'
+              - '!example/__tests__/**'
+              - '!example/src/__tests__/**'
+              - '!.github/workflows/{documentation,e2e,release}.yml'
+              - '!ios/**'
+              - '!iosTests/**'
+              - '!Package.swift'
+              - '!*.podspec'
+              - '!example/ios/**'
+              - '!nitrogen/generated/ios/**'
 
   validate:
     name: Validate (lint, typecheck, codegen, TS tests)
@@ -164,7 +196,7 @@ jobs:
   swift-test:
     name: Swift tests (XCTest)
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: ${{ needs.changes.outputs.ios == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -195,7 +227,7 @@ jobs:
   robolectric:
     name: Android unit tests (Robolectric)
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -251,7 +283,7 @@ jobs:
   build-android:
     name: Example app compile (Android assembleDebug)
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -307,7 +339,7 @@ jobs:
   build-ios:
     name: Example app compile (iOS simulator)
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: ${{ needs.changes.outputs.ios == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
@@ -368,3 +400,17 @@ jobs:
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  # The only check to mark as required: a skipped job reports success, so this job reads the results itself.
+  # Keep always(): with !cancelled() a cancelled run would skip this job and count as passed.
+  ci-gate:
+    name: CI gate
+    if: ${{ always() }}
+    needs: [changes, validate, package-smoke, swift-test, robolectric, build-android, build-ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass or be out of scope
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
