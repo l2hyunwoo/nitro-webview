@@ -160,11 +160,11 @@ jobs:
           - label: lower
             react: 19.3.0
             rn: 0.88.0
-            nitro: 0.37.1
+            nitro: 0.37.2
           - label: upper
             react: 19.3.1
-            rn: 0.88.0
-            nitro: 0.37.1
+            rn: 0.89.1
+            nitro: 0.37.2
     env:
       PACKAGE_REACT_VERSION: ${{ matrix.react }}
       PACKAGE_RN_VERSION: ${{ matrix.rn }}
