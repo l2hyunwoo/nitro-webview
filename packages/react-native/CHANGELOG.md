@@ -1,5 +1,17 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.3
+
+### Minor Changes
+
+- 8c49932: On Android, `onShouldStartLoadWithRequest` now also blocks a navigation when the answer comes late. Before, a handler that waited for `setTimeout`, `fetch`, or native code always allowed the navigation after 250 ms, even when it returned `false`. Now the WebView cancels the navigation first and opens the URL again when the answer is `true`. A Promise that never settles keeps the page closed. A late answer for an iframe request blocks it. A `boolean` and an already settled Promise work as before.
+
+### Patch Changes
+
+- a12dd40: `@nitro-webview/nitro-ui`: on Android, `onShouldStartLoadWithRequest` and `createOriginWhitelistGuard` now block navigations. The WebView no longer stops the main thread for 250 ms per navigation. If the answer comes later, the WebView cancels the navigation and opens the URL again when the answer is `true`.
+- 25a7ade: Parse navigation origins strictly in the origin whitelist helpers.
+- a7a53ee: On iOS, move the UI delegate out of the engine so that unit tests run the library's own page dialog and new-window code. Behavior does not change. This also applies to `@nitro-webview/nitro-ui`.
+
 ## 1.0.0-next.2
 
 ### Patch Changes
