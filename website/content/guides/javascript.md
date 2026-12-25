@@ -40,7 +40,7 @@ This method returns `void`. It does not report the result, errors, or completion
 />
 ```
 
-iOS uses a document-start `WKUserScript`. Android uses `DOCUMENT_START_SCRIPT` when available. Older Android WebViews fall back to `onPageStarted`, which **does not guarantee** execution before the first inline script.
+iOS uses a document-start `WKUserScript`. Android uses `DOCUMENT_START_SCRIPT` when available. Older Android WebViews run it once per page while the page loads, which **does not guarantee** execution before the first inline script.
 
 Changing the script prop applies to the next navigation. It does not rerun it in the current page.
 
