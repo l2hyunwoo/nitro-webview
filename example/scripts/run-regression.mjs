@@ -300,13 +300,24 @@ export async function performNativeInteraction(value, context) {
           (label === 'nitro-regression.txt' &&
             match[3].startsWith(`${label}, `)),
       );
-      const target = nodes.find(
-        match =>
-          match[2] === 'button' ||
-          (platform === 'ios' &&
-            (match[2] === 'link' ||
-              (label === 'Media' && match[2] === 'other'))),
-      );
+      // Newer Android WebViews leave the label out of the button name.
+      // The label is then the text directly before the button.
+      const unlabeledButton =
+        fileInput &&
+        observed.find(
+          (match, index) =>
+            match[2] === 'button' &&
+            match[3] === 'No file chosen' &&
+            observed[index - 1]?.[3] === label,
+        );
+      const target =
+        nodes.find(
+          match =>
+            match[2] === 'button' ||
+            (platform === 'ios' &&
+              (match[2] === 'link' ||
+                (label === 'Media' && match[2] === 'other'))),
+        ) ?? unlabeledButton;
       if (target) {
         // A short XCTest press avoids the synthesized tap path for iOS links.
         const hold =

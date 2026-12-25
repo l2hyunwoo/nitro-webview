@@ -1,5 +1,5 @@
 // Keeps the package version and peer ranges in the docs equal to package.json.
-// Checks by default; --write updates the docs.
+// Checks by default; --write updates the docs. Also checks the "lower" row in ci.yml.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +55,24 @@ for (const [file, requiredPeers] of Object.entries(files)) {
         `${file}:${index + 1}\n  - ${line.trim()}\n  + ${expectedLines[index].trim()}`
       )
   })
+}
+
+// CI must test the oldest version in each peer range.
+const lower = readFileSync(
+  new URL('.github/workflows/ci.yml', root),
+  'utf8'
+).match(/- label: lower\n((?: {12}\S.*\n)+)/)?.[1]
+assert(lower, 'ci.yml must have a "lower" row')
+for (const [key, name] of [
+  ['rn', 'react-native'],
+  ['react', 'react'],
+  ['nitro', 'react-native-nitro-modules'],
+]) {
+  const minimum = peerDependencies[name].match(/\d+\.\d+\.\d+/)[0]
+  assert(
+    lower.includes(` ${key}: ${minimum}\n`),
+    `The "lower" row in ci.yml must have "${key}: ${minimum}", the oldest ${name} in the peer range`
+  )
 }
 
 if (stale) {

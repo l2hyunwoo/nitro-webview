@@ -6,6 +6,15 @@ Android와 iOS 네이티브 뷰를 지원합니다. Web·macOS·Windows·visionO
 
 지원하는 React Native·React·Nitro Modules 버전과 Android·iOS 최소 버전은 [설치 요구 사항](../start/installation.md#requirements)을 확인하세요.
 
+| React Native | React | Nitro Modules | iOS | Android |
+| --- | --- | --- | --- | --- |
+| 0.88.0 | 19.3.0 | 0.37.2 | 확인 | 확인 |
+| 0.88.2 | 19.3.1 | 0.37.2 | 확인 | 확인 |
+| 0.89.0 | 19.3.0 | 0.37.2 | 타입만 | 타입만 |
+| 0.89.1 | 19.3.1 | 0.37.2 | 확인 | 확인 |
+
+"확인"은 npm 패키지를 설치한 새 앱이 iOS 시뮬레이터 또는 Android 에뮬레이터에서 저장소의 스모크 테스트를 통과했다는 뜻입니다. "타입만"은 패키지 설치와 TypeScript 타입 검사만 통과했고 앱은 실행하지 않았다는 뜻입니다.
+
 API 최소 버전은 기기 검증 결과가 아닙니다. Peer 범위 안의 이후 버전도 별도 검증이 필요합니다.
 
 ## 동작 차이 {#behavior-differences}
