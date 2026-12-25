@@ -1,5 +1,12 @@
 # nitro-webview
 
+## 0.3.1
+
+### Patch Changes
+
+- 36bb1ce: On Android, when `source` changes while a page loads, the new page now emits `onLoadStart`, `onLoad`, and `onLoadEnd` once each, in this order. The interrupted page's events no longer use the new page's URL.
+- 637d6ed: Parse navigation origins strictly in the origin whitelist helpers.
+
 ## 0.3.0
 
 ### Minor Changes

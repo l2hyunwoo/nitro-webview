@@ -2,13 +2,13 @@
 
 Install the library and its Nitro runtime, then rebuild your native app.
 
-::: info Version 0.3.0
-These pages describe `0.3.0`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
+::: info Version 0.3.1
+These pages describe `0.3.1`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
 :::
 
 ## Requirements
 
-Version 0.3.0 requires the New Architecture, React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`.
+Version 0.3.1 requires the New Architecture, React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`.
 
 This React Native version requires Android API **24+** and iOS **15.1+**. These are deployment requirements, not a claim that every OS/device combination was tested. See [platform support](../reference/platforms.md).
 
@@ -16,10 +16,10 @@ This React Native version requires Android API **24+** and iOS **15.1+**. These 
 
 ::: code-group
 ```sh [npm]
-npm install nitro-webview@0.3.0 react-native-nitro-modules
+npm install nitro-webview@0.3.1 react-native-nitro-modules
 ```
 ```sh [yarn]
-yarn add nitro-webview@0.3.0 react-native-nitro-modules
+yarn add nitro-webview@0.3.1 react-native-nitro-modules
 ```
 :::
 
