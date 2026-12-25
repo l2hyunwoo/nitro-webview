@@ -130,6 +130,8 @@ else
   abi=$("$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
 
   if [[ $host == nitro-ui ]]; then
+    # Gradle does not track the JavaScript outside example-nitro-ui/, so always bundle again.
+    rm -rf "$root/example-nitro-ui/.nitro/android/runtime-build/generated/nitroUI/assets"
     echo "building (log: $build_log)"
     # The CLI's own launch step uses a `cmd package` option that API 26 does not have.
     if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare &&

@@ -16,10 +16,6 @@ For inline HTML, the event `url` is `baseUrl` on iOS and `about:blank` on Androi
 
 When a new load interrupts the current one, iOS emits `onError` with domain `NSURLErrorDomain` and code `-999`. Android emits no error.
 
-::: warning Known problems on Android
-In `@nitro-webview/nitro-ui`, `onShouldStartLoadWithRequest` cannot block a navigation. JavaScript runs on the thread that waits for the answer, so the wait always ends after 250 ms and the page loads.
-:::
-
 ## Navigation state
 
 `WebViewNavigationState` contains `url`, `title`, `loading`, `canGoBack`, and `canGoForward`. Navigation changes include SPA history updates.

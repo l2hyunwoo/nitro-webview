@@ -28,14 +28,25 @@ The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promi
 
 | Platform | Behavior |
 | --- | --- |
-| Android | Nominal 250 ms monotonic wait budget. Timeout, rejection, interruption, and recoverable callback failures allow the request. Late results are ignored. |
+| Android | A late answer cancels the navigation first and opens it again after `true`. See [late answers on Android](#late-answers). |
 | iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, view removal, or content-process termination cancel pending decisions. |
 
-Android cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise.
+### Late answers on Android {#late-answers}
+
+Android applies a `boolean` immediately. The same is true for a Promise that does not wait for a timer, the network, or native code, such as the one from `createOriginWhitelistGuard`.
+
+React Native runs JavaScript on another thread, so the main thread waits while your handler runs. The wait ends after about 250 ms. An answer after that, for example because JavaScript is busy, is a late answer. Keep the handler fast.
+
+For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. Exceptions and rejections allow the request. Without an answer, the page does not open.
+
+- A new navigation, a `source` change, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, or view removal discards the pending answer.
+- The page opens the URL again with `location.href`. The user gesture is lost, and `location.replace()` adds a history entry.
+- If the app's own `source` load was redirected, or `javaScriptEnabled` is `false`, the app loads the URL instead. The request then has no `Referer` or `source` headers, and it can include `SameSite=Strict` cookies.
+- An iframe cannot be opened again. With `interceptSubframeNavigation`, a late answer always blocks the iframe request.
+
+Return a `boolean` when you can.
 
 ### Coverage
-
-In `@nitro-webview/nitro-ui`, this hook cannot block navigation on Android yet. See [known problems](../reference/events.md#load-lifecycle).
 
 Android app-initiated `source` loads and POST requests do not enter this hook. Subresources are outside its contract. Android iframe interception is opt-in with `interceptSubframeNavigation`; iOS delivers iframe requests without this flag.
 
