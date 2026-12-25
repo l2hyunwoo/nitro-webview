@@ -59,8 +59,8 @@ export const DEFAULT_ORIGIN_WHITELIST: readonly string[] = Object.freeze([
  *
  *   1. The URL is normalised to its origin BEFORE matching. The path,
  *      query string, fragment, and userinfo are stripped. The default
- *      port is removed by the URL parser (HTTP 80, HTTPS 443). Non-default
- *      ports remain. Patterns are compared as written, apart from case.
+ *      port is removed (HTTP 80, HTTPS 443). Non-default ports remain.
+ *      Patterns are compared as written, apart from case.
  *   2. Each pattern is a glob where `*` matches any run of characters
  *      (including the empty string) but NEVER spans across what a real
  *      URL parser would consider an origin boundary — i.e. `*` is
@@ -95,22 +95,32 @@ export function originMatches(
 /**
  * Extracts the `scheme://host[:port]` prefix of an absolute URL.
  *
- * Returns `null` for inputs that cannot be parsed as an absolute URL
- * with a scheme (e.g. `''`, `'/relative'`, `'not a url'`). We use the
- * platform `URL` constructor — available in every modern JS engine
- * React Native targets — to avoid hand-rolling RFC 3986.
+ * Returns `null` for inputs that are not an absolute URL with a scheme
+ * (e.g. `''`, `'/relative'`, `'not a url'`), and for authorities a browser
+ * could read differently (backslash, whitespace, control characters).
+ *
+ * This does not use the global `URL`, because its parsing depends on the
+ * JavaScript runtime.
  */
 function extractOrigin(url: string): string | null {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return null
-  }
-  // `URL.protocol` includes the trailing colon (`'https:'`); `URL.host`
-  // already contains `host[:port]` when a non-default port is present.
-  // Keep scheme-only matching for URLs whose `URL.origin` is opaque.
-  return `${parsed.protocol}//${parsed.host}`
+  const match = /^([a-z][a-z\d+.-]*):(?:\/\/([^/?#]*))?/i.exec(url)
+  if (match === null) return null
+  const scheme = match[1]!.toLowerCase()
+  const authority = match[2] ?? ''
+  // Allows every character except controls, space, backslash, and DEL.
+  if (!/^[!-[\]-~\u0080-\uffff]*$/.test(authority)) return null
+
+  const hostAndPort = authority.slice(authority.lastIndexOf('@') + 1)
+  const parts = /^(\[[\da-f:.]+\]|[^:[\]]*)(?::(\d*))?$/i.exec(hostAndPort)
+  if (parts === null) return null
+  const host = parts[1]!
+  const defaultPort =
+    scheme === 'http' ? 80 : scheme === 'https' ? 443 : undefined
+  if (defaultPort !== undefined && host === '') return null
+  const port = parts[2] ? Number(parts[2]) : defaultPort
+  return port === undefined || port === defaultPort
+    ? `${scheme}://${host}`
+    : `${scheme}://${host}:${port}`
 }
 
 /**
