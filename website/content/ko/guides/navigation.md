@@ -28,15 +28,14 @@ export default function Browser() {
 
 | 플랫폼 | 동작 |
 | --- | --- |
-| Android, `@nitro-webview/react-native` | 단조 시간 기준 250ms 대기 예산을 사용합니다. 시간 초과·거부·인터럽트·복구 가능한 콜백 실패 시 허용합니다. 늦은 응답은 무시합니다. |
-| Android, `@nitro-webview/nitro-ui` | 기다리지 않으며 라이브러리의 시간 제한도 없습니다. [NitroUI의 늦은 응답](#late-answers-in-nitroui)을 확인하세요. |
+| Android | 응답이 늦으면 먼저 탐색을 취소하고, `true`가 오면 다시 엽니다. [Android의 늦은 응답](#late-answers)을 확인하세요. |
 | iOS | 라이브러리의 시간 제한이 없습니다. 미완료 Promise는 탐색을 계속 대기시킬 수 있습니다. `stopLoading()`, 뷰 제거, 콘텐츠 프로세스 종료 시 대기 결정을 취소합니다. |
 
-Android의 `@nitro-webview/react-native`는 콜백 실행이나 OS 스케줄링을 강제로 중단하지 못합니다. **250ms는 UI 지연의 상한이 아닙니다.** 콜백을 짧게 유지하고 모든 Promise를 완료하세요. 기다리는 동안 메인 스레드가 멈추는데, React Native 타이머도 이 스레드에서 실행됩니다. 그래서 `setTimeout`이나 `fetch`를 기다리는 Promise는 항상 250ms를 넘기고 요청이 허용됩니다.
+### Android의 늦은 응답 {#late-answers}
 
-### NitroUI의 늦은 응답 {#late-answers-in-nitroui}
+Android는 `boolean` 응답을 바로 적용합니다. `createOriginWhitelistGuard`처럼 타이머·네트워크·네이티브 코드를 기다리지 않는 Promise도 바로 적용합니다.
 
-Android의 `@nitro-webview/nitro-ui`는 `boolean` 응답을 바로 적용합니다. `createOriginWhitelistGuard`처럼 타이머·네트워크·네이티브 코드를 기다리지 않는 Promise도 바로 적용합니다.
+React Native는 JavaScript를 다른 스레드에서 실행하므로 핸들러가 실행되는 동안 메인 스레드가 기다립니다. 이 대기는 약 250ms 뒤에 끝납니다. JavaScript가 바빠서 응답이 그보다 늦으면 늦은 응답으로 처리합니다. 핸들러를 짧게 유지하세요.
 
 응답이 더 늦으면 WebView가 먼저 탐색을 취소합니다. `true`가 오면 같은 URL을 다시 열고, `false`면 아무것도 하지 않습니다. 예외나 거부된 Promise는 요청을 허용합니다. 응답이 오지 않으면 페이지는 열리지 않습니다.
 

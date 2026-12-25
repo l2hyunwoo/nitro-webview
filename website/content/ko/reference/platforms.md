@@ -14,7 +14,7 @@ New Architecture를 사용하는 React Native 0.88, React 19.3, 그리고 특정
 | --- | --- | --- |
 | 비공개 세션 | 마운트별 비영구 store | `incognito=true` 설정 거부 |
 | 공유 쿠키 | 선택적으로 앱 쿠키를 한 번 가져옴 | 프로세스 전체 CookieManager |
-| 탐색 대기 | 비동기, 라이브러리 시간 제한 없음 | React Native: 250ms 대기 예산, 실패 시 허용. NitroUI: 대기 없음, 늦은 `true`는 URL을 다시 엶 |
+| 탐색 대기 | 비동기, 라이브러리 시간 제한 없음 | 라이브러리 시간 제한 없음, 늦은 `true`는 URL을 다시 엶 |
 | Source·POST 가로채기 | 플랫폼 탐색 정책 | Source·POST는 override 훅 우회 |
 | Iframe 가로채기 | 별도 활성화 없이 전달 | `interceptSubframeNavigation`으로 활성화 |
 | 초기 스크립트 | Document-start user script | 지원 기능에 따라 다름. 이전 WebView는 대체 시점 사용. |
