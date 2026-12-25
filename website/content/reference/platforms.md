@@ -35,4 +35,6 @@ Remount to change `incognito`, `sharedCookiesEnabled`, `javaScriptEnabled`, `med
 
 The installed System WebView version matters separately from Android API level. Check `WEB_MESSAGE_LISTENER` and `DOCUMENT_START_SCRIPT` behavior on your supported devices. Unsupported configured message policy fails closed; early injection has a timing fallback.
 
+The repository's smoke run triggers every event and calls every method on an iOS simulator and an Android emulator. It does not check the effect of `requestFocus()`, or props other than `source` and event props.
+
 Use the repository playground for real device checks. Host/unit tests alone do not prove browser behavior or hardware access.

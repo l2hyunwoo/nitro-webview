@@ -35,4 +35,6 @@ New Architecture를 사용하는 React Native 0.88, React 19.3, 그리고 특정
 
 설치된 System WebView 버전은 Android API 수준과 별개입니다. 지원 기기에서 `WEB_MESSAGE_LISTENER`, `DOCUMENT_START_SCRIPT`의 동작을 확인하세요. 미지원 환경에 메시지 정책을 지정하면 차단합니다. 초기 주입에는 대체 시점이 있습니다.
 
+저장소의 스모크 테스트는 iOS 시뮬레이터와 Android 에뮬레이터에서 모든 이벤트를 발생시키고 모든 메서드를 호출합니다. `requestFocus()`의 효과와, `source`·이벤트를 뺀 나머지 prop은 확인하지 않습니다.
+
 실제 기기 검증에는 저장소의 playground를 사용하세요. 호스트·단위 테스트만으로 브라우저 동작이나 하드웨어 접근을 검증할 수는 없습니다.
