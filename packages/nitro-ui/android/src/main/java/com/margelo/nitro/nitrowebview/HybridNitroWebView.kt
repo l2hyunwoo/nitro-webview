@@ -6,6 +6,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.callSync
 import com.margelo.nitro.core.invoke
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.NativeView
@@ -34,6 +35,7 @@ class HybridNitroWebView private constructor(
    */
   private class Host : WebViewEngineHost {
     val engine = WebViewEngine(AndroidHost.context, this)
+    override val runsJavaScriptOnMainThread get() = true
     private val launchers = mutableListOf<ActivityResultLauncher<*>>()
 
     override fun currentActivity(): Activity? = runCatching { AndroidHost.activity }.getOrNull()
@@ -272,8 +274,11 @@ class HybridNitroWebView private constructor(
   >? = null
     set(value) {
       field = value
+      // callSync also runs the microtasks, so a settled Promise answers before it returns.
       engine.onShouldStartLoadWithRequest =
-        value?.let { hook -> { request, resolve -> hook(request, ShouldStartLoadDecision(Callback.native(resolve))) } }
+        value?.let { hook ->
+          { request, resolve -> hook.callSync(request, ShouldStartLoadDecision(Callback.native(resolve))) }
+        }
     }
 
   override fun goBack() = engine.goBack()
