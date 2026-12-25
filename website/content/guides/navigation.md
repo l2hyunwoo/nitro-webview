@@ -35,6 +35,8 @@ Android cannot preempt callback execution or OS scheduling. **250 ms is not a ma
 
 ### Coverage
 
+In `@nitro-webview/nitro-ui`, this hook cannot block navigation on Android yet. See [known problems](../reference/events.md#load-lifecycle).
+
 Android app-initiated `source` loads and POST requests do not enter this hook. Subresources are outside its contract. Android iframe interception is opt-in with `interceptSubframeNavigation`; iOS delivers iframe requests without this flag.
 
 Navigation helpers are not a complete network security boundary. Configure message and media-origin policies separately.

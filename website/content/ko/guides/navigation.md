@@ -35,6 +35,8 @@ Android는 콜백 실행이나 OS 스케줄링을 강제로 중단하지 못합�
 
 ### 적용 범위 {#coverage}
 
+`@nitro-webview/nitro-ui`에서는 아직 Android에서 이 훅으로 탐색을 막을 수 없습니다. [알려진 문제](../reference/events.md#load-lifecycle)를 확인하세요.
+
 Android의 앱 주도 `source` 로드와 POST 요청에는 이 훅이 호출되지 않습니다. 하위 리소스 요청도 적용 대상이 아닙니다. Android iframe은 `interceptSubframeNavigation`으로 활성화하며, iOS는 이 설정 없이도 iframe 요청을 전달합니다.
 
 탐색 유틸리티는 전체 네트워크 보안 경계가 아닙니다. 메시지·미디어 origin 정책을 별도로 설정하세요.
