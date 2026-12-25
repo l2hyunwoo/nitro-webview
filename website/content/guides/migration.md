@@ -28,6 +28,12 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 
 `nitro-webview` 0.x stays available on its own release line.
 
+## From 0.2.2 to 0.3.0 {#from-0-2-2-to-0-3-0}
+
+Version 0.3.0 changes the peer ranges to React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`. Upgrade these dependencies together, then rebuild both native apps. If your app must stay on React Native 0.85, keep `nitro-webview@0.2.2`.
+
+Props, methods, events, and their behavior are unchanged. In TypeScript, the normal React `ref` is now typed as React Native's `HostInstance`. Android apps that use the Kotlin support built into Android Gradle Plugin 9 can build the library.
+
 ## From 0.2.1 to 0.2.2 {#from-0-2-1-to-0-2-2}
 
 Event props and `hybridRef` accept plain functions. Existing `callback(fn)` values remain supported, including asynchronous navigation handlers. Remove a handler by passing `undefined`. The component handles the native callback envelope; the native event payloads and navigation timing are unchanged. Normal React `ref` still exposes the host view, not WebView methods.

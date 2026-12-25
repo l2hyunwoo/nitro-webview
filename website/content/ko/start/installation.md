@@ -37,13 +37,20 @@ NitroUI 앱에서는 `@nitro-webview/nitro-ui`를 사용합니다. 설정 방법
 
 ## iOS {#ios}
 
-Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager로 연결합니다. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 앱에서 다음 명령으로 전환하세요.
+Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager(SPM)로 연결합니다. 앱의 모든 네이티브 의존성에 `Package.swift`가 있어야 합니다.
 
-```sh
-npx react-native spm add --deintegrate
-```
+1. 앱의 iOS 배포 대상을 16.0 이상으로 설정합니다. SPM 설정이 이 값을 복사하므로 가장 먼저 바꿔야 합니다.
+2. React Native 0.89로 만든 새 앱처럼 이미 SPM을 쓰는 앱이라면 다음 명령을 실행합니다.
 
-이 명령은 `pod deintegrate`를 실행하고 `Podfile`에서 React Native 관련 줄을 지웁니다. 전환한 뒤 패키지를 갱신할 때는 `npx react-native spm`을 실행합니다. `Podfile`을 고치지 않고 git에 커밋해 둔 새 앱이라면 처음부터 `npx react-native spm`만 실행하면 됩니다.
+   ```sh
+   npx react-native spm update
+   ```
+
+   CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환합니다. 이 명령은 `pod deintegrate`도 실행합니다.
+
+   ```sh
+   npx react-native spm add --deintegrate
+   ```
 
 앱을 다시 빌드하고 실행합니다. Metro 새로고침만으로는 네이티브 바인딩이 설치되지 않습니다.
 
@@ -53,8 +60,44 @@ Autolinking으로 라이브러리를 등록합니다. 라이브러리나 Nitro �
 
 카메라·마이크·위치·파일 입력을 사용한다면 필요한 권한만 설정합니다. [미디어와 권한](../guides/permissions.md), [다운로드와 업로드](../guides/downloads.md)를 참고하세요.
 
-라이브러리는 `org.mozilla.components:support-utils`를 위해 Mozilla Maven 저장소를 선언합니다.
-앱에서 의존성 저장소를 중앙 관리한다면 해당 목록에 `maven { url "https://maven.mozilla.org/maven2" }`을 추가하세요.
+라이브러리가 쓰는 `org.mozilla.components:support-utils`는 Mozilla Maven 저장소에만 있습니다. 앱의 `android/build.gradle` 끝에 저장소를 추가하세요.
+
+```groovy
+allprojects {
+    repositories {
+        maven { url "https://maven.mozilla.org/maven2" }
+    }
+}
+```
+
+앱이 저장소를 `settings.gradle`에서 선언한다면 `maven` 줄을 그곳에 추가합니다. 저장소가 없으면 빌드가 `Could not find org.mozilla.components:support-utils`로 실패합니다.
+
+### React Native 0.89의 Android {#react-native-0-89-on-android}
+
+Nitro Modules 1.0 사전 배포 버전은 React Native 0.89에 필요한 C++ 플래그를 아직 설정하지 않습니다. 플래그가 없으면 `react-native-nitro-modules` 빌드가 `'folly/folly-config.h' file not found`로 실패합니다. 이 문제를 고친 Nitro가 나올 때까지 앱의 `android/build.gradle` 끝에 다음 코드를 추가하세요.
+
+```groovy
+// Remove this block when a react-native-nitro-modules release sets these flags itself.
+subprojects { subproject ->
+    if (subproject.name == "react-native-nitro-modules") {
+        subproject.plugins.withId("com.android.library") {
+            subproject.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+                "-DRN_SERIALIZABLE_STATE",
+                "-DFOLLY_NO_CONFIG=1",
+                "-DFOLLY_HAVE_CLOCK_GETTIME=1",
+                "-DFOLLY_USE_LIBCPP=1",
+                "-DFOLLY_CFG_NO_COROUTINES=1",
+                "-DFOLLY_MOBILE=1",
+                "-DFOLLY_HAVE_RECVMMSG=1",
+                "-DFOLLY_HAVE_PTHREAD=1",
+                "-DFOLLY_HAVE_XSI_STRERROR_R=1"
+            )
+        }
+    }
+}
+```
+
+React Native 0.88, iOS, NitroUI 앱에는 필요 없습니다.
 
 ## Expo {#expo}
 

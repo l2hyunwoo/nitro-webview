@@ -9,15 +9,15 @@
       },
       "devDependencies": {
         "@types/react": "19.3.0",
-        "nitro-ui-core": "0.3.0",
-        "nitro-ui-renderer": "0.3.0",
+        "nitro-ui-core": "0.8.0",
+        "nitro-ui-renderer": "0.8.0",
         "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
         "react": "19.3.0",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
-        "nitro-ui-core": ">=0.3.0",
-        "nitro-ui-renderer": ">=0.3.0",
+        "nitro-ui-core": ">=0.3.0 <0.9.0",
+        "nitro-ui-renderer": ">=0.3.0 <0.9.0",
         "react": "*",
       },
     },
@@ -63,15 +63,15 @@
 
     "nitro-core": ["nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8", "", {}, "sha512-9qahcBuzPx+yhhtL4whV798AQ3XtaI5aFUPGE59dNHIT6UDHxGb2jq1BhVNPIGP8wFKd724nIL8KW5fAmWb/jA=="],
 
-    "nitro-networking": ["nitro-networking@0.3.0", "", { "dependencies": { "event-target-shim": "5.0.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "web-streams-polyfill": "4.2.0" } }, "sha512-sdSaHV0ey6v80WbwilxNxSdt5YtLErzzInOTjvyA0c5SXU2JJ7aG5oqTiYkz1xoDNZhxYpfYwW1RoH1jSxmVyQ=="],
+    "nitro-networking": ["nitro-networking@0.8.0", "", { "dependencies": { "event-target-shim": "5.0.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "web-streams-polyfill": "4.2.0" } }, "sha512-p7mruj1gaoOLOQm2wpWVEhCdTchdUHd0QHbh41ko75JRv1WFU0WUlItM0XQ9FpEwOvbH8nFiW5yyaXIfTjx37Q=="],
 
-    "nitro-ui-core": ["nitro-ui-core@0.3.0", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8" } }, "sha512-YYS5Y/zgC9geXHI299I6QhCCleMZvNg/L2DJT7kSeSSLfIuWttqwqnVLFyz81HRgGdUKuEcMoJ13ES+oghDwbw=="],
+    "nitro-ui-core": ["nitro-ui-core@0.8.0", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8" } }, "sha512-a+5oKN2YZkVwGRI1L6/Tw8Olo4GfmpH7ZHQdTfb0qMlqpsZVRquM4g7u1mFO0gW7mizwb8H4KmwxXhjWOLg0gA=="],
 
-    "nitro-ui-layout": ["nitro-ui-layout@0.3.0", "", {}, "sha512-zKSXK8Svb97YZS8yFdueKotVzE4cUe0thzGr31/ZS5jdu39bf41QzwV56M+z8YRZPphbNiFxvC+zvOsnSe4Kfw=="],
+    "nitro-ui-layout": ["nitro-ui-layout@0.8.0", "", {}, "sha512-S0rclGvqlb86uIFbx/tTphc+RQazZcP/sBlWwb9Gr5XLwUtT+b0qYBH3xff3yjrfFSHA1odQVXgGhn7RHGrtgQ=="],
 
-    "nitro-ui-renderer": ["nitro-ui-renderer@0.3.0", "", { "dependencies": { "@types/react-reconciler": "0.34.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "nitro-ui-layout": "0.3.0", "nitro-ui-runtime": "0.3.0", "react": "19.3.0", "react-reconciler": "0.34.0" } }, "sha512-12FmDUAehxJqRpDS/GedThOEi7bPbEHWjJ6Lt/BpFXnBPid69xrjPyf04W1c1FohUvnYdCoKHaNsvdF3Comvjg=="],
+    "nitro-ui-renderer": ["nitro-ui-renderer@0.8.0", "", { "dependencies": { "@types/react-reconciler": "0.34.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "nitro-ui-core": "0.8.0", "nitro-ui-layout": "0.8.0", "nitro-ui-runtime": "0.8.0", "react": "19.3.0", "react-reconciler": "0.34.0", "sf-symbols-typescript": "2.2.0" } }, "sha512-iL0h7xx6sugLx+qnN7eo5BNc2E9rB9dYtao/VYoamEC+RVF7osnfADGhD0jdTDRbb8Btnc8kT4OmtF9sI3MTxQ=="],
 
-    "nitro-ui-runtime": ["nitro-ui-runtime@0.3.0", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "nitro-networking": "0.3.0", "nitro-ui-core": "0.3.0" } }, "sha512-+Sz0dsM21m+blTlVXQ9ccrFWt8S67CLLhcgXs6DXPlsLR+I+eFSukKx4UpmCXRKUctrfMdDXbRsOhwkaFROPvA=="],
+    "nitro-ui-runtime": ["nitro-ui-runtime@0.8.0", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "nitro-networking": "0.8.0", "nitro-ui-core": "0.8.0" } }, "sha512-PRAkfKtD0/N1y+X5MTFrQYQ9cpDJfit0ee+OiWdFZv8IdgNNfphg6uXFwKWx1NdG88ojhtja1gCXMCuIh0khcQ=="],
 
     "nitrogen": ["nitrogen@1.0.0-alpha.nightly.137.gd4793c40b8b8", "", { "dependencies": { "chalk": "^5.3.0", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "ts-morph": "^28.0.0", "yargs": "^18.1.0", "zod": "^4.4.3" }, "bin": { "nitrogen": "bin/nitrogen.js" } }, "sha512-U+/MugSAIfM55gzXCFyND9vb2c4FCOWROr/TlYEHE3Bt+55lXmxEFsmK/ohdGL3n7jiDrrWcR2gf7uf55C9eHw=="],
 
@@ -84,6 +84,8 @@
     "react-reconciler": ["react-reconciler@0.34.0", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.0" } }, "sha512-eVibvB1fc9j5Qf1KRkiM3GzRPBdjg2P6G6QV2f3P6Eb3OGMxRBhdg2rrUwjbV5JrQaJj8nOa8uajmmJA5tJWjQ=="],
 
     "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
+
+    "sf-symbols-typescript": ["sf-symbols-typescript@2.2.0", "", {}, "sha512-TPbeg0b7ylrswdGCji8FRGFAKuqbpQlLbL8SOle3j1iHSs5Ob5mhvMAxWN2UItOjgALAB5Zp3fmMfj8mbWvXKw=="],
 
     "string-width": ["string-width@8.3.0", "", { "dependencies": { "get-east-asian-width": "^1.5.0", "strip-ansi": "^7.1.2" } }, "sha512-ZbmZM0JCihQN91dWnxoipT2KOEyHqEyfRXUyjuRhW8b/xnqPDoq4gWEVApTVa9db2wN8mmoikgFBbjh71+cGeQ=="],
 

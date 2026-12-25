@@ -47,7 +47,7 @@ for (const [file, entries] of Object.entries(facts)) {
   for (const [sentence, value] of entries) {
     const [before, after] = sentence.split('{}')
     const pattern = new RegExp(
-      `(?<=${escape(before)})[\\w.^~<>=*-]+(?=${escape(after)})`
+      `(?<=${escape(before)})[\\w.^~<>=* -]+(?=${escape(after)})`
     )
     const found = text.match(pattern)?.[0]
     assert(found, `${file} must contain: ${sentence}`)
