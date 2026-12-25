@@ -66,7 +66,7 @@ function locale(korean: boolean): DefaultTheme.Config {
       level: [2, 3],
     },
     editLink: {
-      pattern: `${repository}/edit/main/website/content/:path`,
+      pattern: `${repository}/edit/next/website/content/:path`,
       text: korean ? 'GitHub에서 수정' : 'Edit this page on GitHub',
     },
     docFooter: {

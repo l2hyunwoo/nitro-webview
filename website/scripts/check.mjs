@@ -51,8 +51,14 @@ const rows = (markdown) =>
   markdown
     .split('\n')
     .filter((line) => line.startsWith('| `'))
-    .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
-const codes = (cell) => [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1])
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim())
+    )
+const codes = (cell) =>
+  [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1])
 
 for (const prefix of ['', 'ko/']) {
   const read = (page) =>
