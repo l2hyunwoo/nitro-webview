@@ -25,4 +25,4 @@ After changing public types, run `npm run reference:generate` and review both ge
 
 The Documentation workflow installs only this package and uploads a site artifact on pull requests. To publish after merge, enable GitHub Pages with the **GitHub Actions** source, then dispatch the workflow on `main` with `deploy=true`. Pull requests and ordinary pushes do not publish.
 
-On `next`, the docs describe the 1.0 prerelease. The site is published only from `main`. Keep the version banner, installation requirements, and migration guide aligned with the package release.
+On `next`, the docs describe the 1.0 prerelease. The site is published only from `main`. After changing peer ranges, run `node scripts/doc-versions.mjs --write` from the repository root. It copies versions from the package manifests to the package READMEs and the installation and platform pages; CI fails when they differ. `yarn version-packages` runs it for a release. Update the version banner and migration guide by hand.
