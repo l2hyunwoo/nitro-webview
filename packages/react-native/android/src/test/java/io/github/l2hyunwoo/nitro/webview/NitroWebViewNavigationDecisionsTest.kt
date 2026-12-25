@@ -18,14 +18,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
-/** Drives [WebViewEngine] with a host that runs JavaScript on the main thread. */
+/** Drives [WebViewEngine] with a hook that finishes before it answers. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @LooperMode(LooperMode.Mode.PAUSED)
 class NitroWebViewNavigationDecisionsTest {
   private class Host : WebViewEngineHost {
-    override val runsJavaScriptOnMainThread = true
-
     override fun currentActivity() = null
 
     override fun startActivityForResult(
@@ -79,13 +77,16 @@ class NitroWebViewNavigationDecisionsTest {
   fun setUp() {
     view.loadUrl(PAGE)
     shadow.pushEntryToHistory(PAGE)
-    engine.onShouldStartLoadWithRequest = { _, resolve -> answers += resolve }
+    engine.onShouldStartLoadWithRequest = { _, resolve, finish ->
+      answers += resolve
+      finish()
+    }
   }
 
   @Test
   fun `an immediate answer decides without a second request`() {
     for ((answer, allowed) in listOf(true to true, false to false, null to true)) {
-      engine.onShouldStartLoadWithRequest = { _, resolve -> resolve(answer) }
+      engine.onShouldStartLoadWithRequest = { _, resolve, _ -> resolve(answer) }
       assertEquals(allowed, navigate(NEXT))
     }
     assertNull(reopened())
@@ -94,7 +95,7 @@ class NitroWebViewNavigationDecisionsTest {
 
   @Test
   fun `a failing hook allows the navigation`() {
-    engine.onShouldStartLoadWithRequest = { _, _ -> throw IllegalStateException("no runtime") }
+    engine.onShouldStartLoadWithRequest = { _, _, _ -> throw IllegalStateException("no runtime") }
     assertTrue(navigate(NEXT))
   }
 
@@ -103,6 +104,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     assertNull(reopened())
     answers.single()(true)
+    idle()
     assertEquals(REOPEN, reopened())
     assertEquals(PAGE, shadow.lastLoadedUrl)
     assertTrue(navigate(NEXT))
@@ -116,9 +118,11 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     answers[0](false)
     answers[0](true)
+    idle()
     assertNull(reopened())
     assertFalse(navigate(NEXT))
     answers[1](null)
+    idle()
     assertEquals(REOPEN, reopened())
   }
 
@@ -126,6 +130,7 @@ class NitroWebViewNavigationDecisionsTest {
   fun `an approval does not cover another URL`() {
     assertFalse(navigate(NEXT))
     answers[0](true)
+    idle()
     assertFalse(navigate(OTHER))
     assertFalse(navigate(NEXT))
     assertEquals(3, answers.size)
@@ -157,6 +162,7 @@ class NitroWebViewNavigationDecisionsTest {
       replace()
       val before = reopened()
       answers.first()(true)
+      idle()
       assertEquals(name, before, reopened())
       assertFalse(name, NEXT == shadow.lastLoadedUrl)
     }
@@ -167,6 +173,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     view.webViewClient.onPageStarted(view, PAGE, null)
     answers.single()(true)
+    idle()
     assertEquals(REOPEN, reopened())
   }
 
@@ -176,8 +183,10 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     assertFalse(navigate("app://frame", mainFrame = false))
     answers[1](true)
+    idle()
     assertNull(reopened())
     answers[0](true)
+    idle()
     assertEquals(REOPEN, reopened())
   }
 
@@ -186,6 +195,7 @@ class NitroWebViewNavigationDecisionsTest {
     view.settings.javaScriptEnabled = false
     assertFalse(navigate(NEXT))
     answers.single()(true)
+    idle()
     assertNull(reopened())
     assertEquals(NEXT, shadow.lastLoadedUrl)
     assertFalse("loadUrl does not leave an approval", navigate(NEXT))
@@ -195,12 +205,15 @@ class NitroWebViewNavigationDecisionsTest {
   fun `a redirect reopens from whoever started it`() {
     assertFalse(navigate(NEXT, redirect = true))
     answers[0](true)
+    idle()
     assertEquals("started by the page", REOPEN, reopened())
     engine.stopLoading()
+    idle()
 
     view.loadUrl(OTHER)
     assertFalse(navigate(NEXT, redirect = true))
     answers[1](true)
+    idle()
     assertEquals("started by the app", NEXT, shadow.lastLoadedUrl)
   }
 
