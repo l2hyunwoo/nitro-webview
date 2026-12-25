@@ -60,8 +60,17 @@ Autolinking registers the library. Rebuild and install your Android app after ad
 
 For camera, microphone, location, and file inputs, configure only the permissions your app uses. See [media and permissions](../guides/permissions.md) and [downloads and uploads](../guides/downloads.md).
 
-The library declares Mozilla's Maven repository for `org.mozilla.components:support-utils`.
-If your app manages dependency repositories centrally, include `maven { url "https://maven.mozilla.org/maven2" }` in that repository list.
+The library uses `org.mozilla.components:support-utils`, which is only on Mozilla's Maven repository. Add the repository to the end of your app's `android/build.gradle`:
+
+```groovy
+allprojects {
+    repositories {
+        maven { url "https://maven.mozilla.org/maven2" }
+    }
+}
+```
+
+If your app declares its repositories in `settings.gradle`, add the `maven` line there instead. Without the repository, the build fails with `Could not find org.mozilla.components:support-utils`.
 
 ### React Native 0.89 on Android
 

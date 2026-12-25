@@ -17,7 +17,8 @@ Use the exact `react-native-nitro-modules` and `nitro-core` version from `peerDe
 Nitro Modules 1.0 needs extra setup. The [installation guide](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/start/installation.md) has the details:
 
 - **iOS:** the package links through Swift Package Manager, not CocoaPods. Set the deployment target to 16.0 or later first. Then run `npx react-native spm update`, or `npx react-native spm add --deintegrate` in an app that uses CocoaPods.
-- **Android with React Native 0.89:** add a [temporary block](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/start/installation.md#react-native-089-on-android) to `android/build.gradle`.
+- **Android:** add [Mozilla's Maven repository](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/start/installation.md#android) to your app.
+- **Android with React Native 0.89:** also add a [temporary block](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/start/installation.md#react-native-089-on-android) to `android/build.gradle`.
 
 ## Usage
 
