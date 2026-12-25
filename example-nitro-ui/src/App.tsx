@@ -76,7 +76,8 @@ export function App() {
   const onMessage = (event: WebViewMessageEvent) => {
     eventProps.onMessage(event)
     console.info(`NITROUI_MESSAGE ${event.nativeEvent.data}`)
-    setStatus(event.nativeEvent.data)
+    // A long label would push the WebView away from the tap that smoke.sh sends.
+    setStatus(event.nativeEvent.data.slice(0, 80))
   }
 
   return (
