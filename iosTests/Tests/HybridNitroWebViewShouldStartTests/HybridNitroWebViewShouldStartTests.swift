@@ -5,109 +5,43 @@ import XCTest
   import WebKit
 #endif
 
-/// Tests for the iOS-side `onShouldStartLoadWithRequest` plumbing in
-/// `ios/HybridNitroWebView.swift`.
-///
-/// The production hybrid class cannot be linked into this SwiftPM macOS
-/// host harness because it depends on Nitro-generated bridge code
-/// (`HybridNitroWebViewSpec`, `NitroModules`, `Promise`) that only
-/// resolves at CocoaPods install time. Following the pre-existing pattern
-/// used by `HybridNitroWebViewAttachmentDetectionTests`, the test
-/// exercises two `Probe` types whose implementations mirror the
-/// production helpers byte-for-byte:
-///
-///   - `NavigationTypeMapProbe.navigationType(from:)` mirrors
-///     `HybridNitroWebView.navigationType(from:)` (raw → spec string).
-///   - `ShouldStartPayloadProbe.payload(...)` mirrors
-///     `HybridNitroWebView.shouldStartPayload(for:)` (builds the
-///     cross-platform `ShouldStartLoadRequest` from the raw fields a
-///     `WKNavigationAction` would surface).
-///
-/// Decision lifetime tests call the production Nitro-free manager used by
-/// NavigationDelegate. Only payload/type mapping above still uses probes.
-
+/// Tests for the production helpers behind `onShouldStartLoadWithRequest`:
+/// the request payload, the navigation-type names, and pending decisions.
 #if canImport(WebKit)
 
-  // MARK: - Production-mirror probes
+  final class HybridNitroWebViewShouldStartTests: XCTestCase {
 
-  /// Faithful mirror of
-  /// `HybridNitroWebView.navigationType(from:)`. Any divergence in the
-  /// production helper must be ported here.
-  fileprivate enum NavigationTypeMapProbe {
-    /// Maps a `WKNavigationType` raw value to the cross-platform spec
-    /// token. The integer raw values mirror Apple's documented enum:
-    ///   0 -> linkActivated   -> "click"
-    ///   1 -> formSubmitted   -> "formsubmit"
-    ///   2 -> backForward     -> "backforward"
-    ///   3 -> reload          -> "reload"
-    ///   4 -> formResubmitted -> "formresubmit"
-    ///   -1 / any other       -> "other"
-    static func navigationType(fromRaw raw: Int) -> String {
-      switch raw {
-      case 0: return "click"
-      case 1: return "formsubmit"
-      case 2: return "backforward"
-      case 3: return "reload"
-      case 4: return "formresubmit"
-      default: return "other"
-      }
+    private func navigationType(fromRaw raw: Int) -> String? {
+      WKNavigationType(rawValue: raw).map(NitroWebViewNavigationRequest.navigationType(from:))
     }
-  }
 
-  /// Local mirror of the `ShouldStartLoadRequest` Nitro payload — the
-  /// real type is only available at CocoaPods install time. Field order
-  /// and types match the spec under `src/specs/NitroWebView.nitro.ts`
-  /// and the Nitro-generated Kotlin/Swift struct.
-  fileprivate struct ShouldStartProbeRequest: Equatable {
-    let url: String
-    let navigationType: String
-    let mainDocumentURL: String?
-    let isTopFrame: Bool?
-    let hasTargetFrame: Bool?
-  }
-
-  /// Mirror of
-  /// `HybridNitroWebView.shouldStartPayload(for:)`. Accepts the raw fields
-  /// a `WKNavigationAction` would surface so the helper can be exercised
-  /// without instantiating a real `WKWebView` / `WKNavigationAction`.
-  fileprivate enum ShouldStartPayloadProbe {
-    static func payload(
-      url: URL?,
-      mainDocumentURL: URL?,
-      navigationTypeRaw: Int,
-      targetFrameIsMainFrame: Bool?
-    ) -> ShouldStartProbeRequest {
-      return ShouldStartProbeRequest(
-        url: url?.absoluteString ?? "",
-        navigationType: NavigationTypeMapProbe.navigationType(
-          fromRaw: navigationTypeRaw
-        ),
-        mainDocumentURL: mainDocumentURL?.absoluteString,
-        isTopFrame: targetFrameIsMainFrame,
-        hasTargetFrame: targetFrameIsMainFrame != nil
+    private func payload(
+      url: URL?, mainDocumentURL: URL?, navigationTypeRaw: Int, targetFrameIsMainFrame: Bool?
+    ) -> NitroWebViewNavigationRequest {
+      NitroWebViewNavigationRequest(
+        url: url, mainDocumentURL: mainDocumentURL,
+        navigationType: WKNavigationType(rawValue: navigationTypeRaw)!,
+        targetFrameIsMainFrame: targetFrameIsMainFrame
       )
     }
-  }
-
-  final class HybridNitroWebViewShouldStartTests: XCTestCase {
 
     // MARK: - Test 1: navigation-type mapping
 
     /// All six WKNavigationType raw values map to the spec token RNW
     /// exposes. Mirrors the table in `WebViewNavigationType`.
     func test_navigationTypeMapping_coversAllFiveRawValues() {
-      XCTAssertEqual(NavigationTypeMapProbe.navigationType(fromRaw: 0), "click")
+      XCTAssertEqual(navigationType(fromRaw: 0), "click")
       XCTAssertEqual(
-        NavigationTypeMapProbe.navigationType(fromRaw: 1),
+        navigationType(fromRaw: 1),
         "formsubmit"
       )
       XCTAssertEqual(
-        NavigationTypeMapProbe.navigationType(fromRaw: 2),
+        navigationType(fromRaw: 2),
         "backforward"
       )
-      XCTAssertEqual(NavigationTypeMapProbe.navigationType(fromRaw: 3), "reload")
+      XCTAssertEqual(navigationType(fromRaw: 3), "reload")
       XCTAssertEqual(
-        NavigationTypeMapProbe.navigationType(fromRaw: 4),
+        navigationType(fromRaw: 4),
         "formresubmit"
       )
     }
@@ -116,11 +50,11 @@ import XCTest
     /// `"other"` so additions to Apple's enum don't crash the bridge.
     func test_navigationTypeMapping_unknownRawValueFallsThroughToOther() {
       XCTAssertEqual(
-        NavigationTypeMapProbe.navigationType(fromRaw: -1),
+        navigationType(fromRaw: -1),
         "other"
       )
       XCTAssertEqual(
-        NavigationTypeMapProbe.navigationType(fromRaw: 99),
+        navigationType(fromRaw: 99),
         "other"
       )
     }
@@ -133,7 +67,7 @@ import XCTest
       let url = URL(string: "https://example.com/page")!
       let mainDoc = URL(string: "https://example.com/")!
 
-      let payload = ShouldStartPayloadProbe.payload(
+      let payload = self.payload(
         url: url,
         mainDocumentURL: mainDoc,
         navigationTypeRaw: 0, // linkActivated
@@ -153,7 +87,7 @@ import XCTest
     func test_payloadBuilder_newWindow_hasTargetFrameFalse() {
       let url = URL(string: "https://example.com/popup")!
 
-      let payload = ShouldStartPayloadProbe.payload(
+      let payload = self.payload(
         url: url,
         mainDocumentURL: nil,
         navigationTypeRaw: 0,

@@ -16,10 +16,6 @@ HTML source를 로드하면 이벤트의 `url`은 iOS에서 `baseUrl`, Android�
 
 로드 중에 새 로드가 시작되면 iOS는 domain `NSURLErrorDomain`, code `-999`로 `onError`를 보냅니다. Android는 오류를 보내지 않습니다.
 
-::: warning Android의 알려진 문제
-다른 페이지를 로드하는 도중에 `source`를 바꾸면 새 페이지의 `onLoad`와 `onLoadEnd`가 오지 않을 수 있습니다.
-:::
-
 ## 탐색 상태 {#navigation-state}
 
 `WebViewNavigationState`는 `url`, `title`, `loading`, `canGoBack`, `canGoForward`를 담습니다. SPA 히스토리 변경도 상태에 반영합니다.

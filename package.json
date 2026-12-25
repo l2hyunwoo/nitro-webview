@@ -12,7 +12,7 @@
     "nitrogen": "yarn workspace @nitro-webview/react-native nitrogen",
     "materialize": "node scripts/materialize.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version && node scripts/sync-nitro-ui-version.mjs",
+    "version-packages": "changeset version && node scripts/sync-nitro-ui-version.mjs && node scripts/doc-versions.mjs --write",
     "test:release": "node --test .github/scripts/changesets.test.mjs"
   },
   "workspaces": [
@@ -38,5 +38,9 @@
     "useTabs": false,
     "semi": false
   },
-  "packageManager": "yarn@4.15.0"
+  "packageManager": "yarn@4.15.0",
+  "resolutions": {
+    "@actions/http-client@npm:^2.0.1": "^3.0.2",
+    "glob@npm:^13.0.6": "^14.0.9"
+  }
 }

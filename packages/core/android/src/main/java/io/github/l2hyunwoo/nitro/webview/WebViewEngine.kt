@@ -361,6 +361,8 @@ class WebViewEngine(
   private var loadFailed = false
   private var pendingHttpErrorUrl: String? = null
   private var loadUrl: String? = null
+  private var loadEventUrl = ""
+  private var loadProgress = 0
   var onLoad: ((event: WebViewLoadEvent) -> Unit)? = null
   var onLoadProgress: ((event: WebViewLoadProgressEvent) -> Unit)? = null
   var onLoadEnd: ((event: WebViewLoadEvent) -> Unit)? = null
@@ -426,6 +428,7 @@ class WebViewEngine(
 
   private fun bindLoadProgressEvents() {
     webChromeClient.onLoadProgress = { progress ->
+      loadProgress = progress
       if (loadActive) {
         val state = snapshotNavigationState()
         onLoadProgress?.invoke(
@@ -863,13 +866,15 @@ class WebViewEngine(
   }
 
   private fun emitLoadStart() {
-    onLoadStart?.invoke(WebViewLoadEvent(snapshotNavigationState()))
+    val state = snapshotNavigationState()
+    loadEventUrl = state.url
+    onLoadStart?.invoke(WebViewLoadEvent(state))
   }
 
-  private fun emitLoadEnd() {
+  private fun emitLoadEnd(url: String = view.url ?: "") {
     if (!loadActive) return
     loadActive = false
-    val event = WebViewLoadEvent(snapshotNavigationState().copy(loading = false))
+    val event = WebViewLoadEvent(snapshotNavigationState().copy(url = url, loading = false))
     if (!loadFailed) onLoad?.invoke(event)
     onLoadEnd?.invoke(event)
   }
@@ -943,6 +948,7 @@ class WebViewEngine(
       navigationDecisions.onPageStarted(::committedPage)
       cancelBlobDownload("abort")
       loadUrl = url
+      loadProgress = 0
       loadActive = true
       // Chromium can report the response error before onPageStarted.
       loadFailed = pendingHttpErrorUrl == url
@@ -972,12 +978,16 @@ class WebViewEngine(
       view: WebView,
       url: String?,
     ) {
-      if (destroyed || !loadActive || url != loadUrl) return
+      // After an interrupted HTML load, WebView reports that page's base URL when the next page
+      // finishes. Progress is 100 only when the started page is done, so trust it over the URL.
+      val completed = loadProgress == 100
+      if (destroyed || !loadActive || (!completed && url != loadUrl)) return
       val script = injectedJavaScript
       if (!script.isNullOrEmpty()) {
         view.evaluateJavascript(script, null)
       }
-      emitLoadEnd()
+      // For an interrupted page, view.url is already the URL of the next page.
+      if (completed) emitLoadEnd() else emitLoadEnd(loadEventUrl)
       emitNavigationState()
     }
 
@@ -1521,20 +1531,6 @@ class WebViewEngine(
       }
       return out.toTypedArray()
     }
-
-    /** Internal builders retained as test seams; a native request ID is mandatory. */
-    @JvmStatic
-    internal fun buildBlobReaderScript(
-      blobUrl: String,
-      suggestedName: String,
-      requestId: String,
-    ): String = NitroWebViewBlobDownloads.readerScript(NitroWebViewBlobDownloads.Request(requestId, blobUrl, suggestedName))
-
-    @JvmStatic
-    internal fun parseBlobEnvelope(
-      raw: String?,
-      request: NitroWebViewBlobDownloads.Request,
-    ): NitroWebViewBlobDownloads.Result? = NitroWebViewBlobDownloads.parse(raw, request)
 
     /**
      * Pipeline that mirrors the per-instance [setCookie] body 1:1 but

@@ -26,7 +26,7 @@ class NitroWebViewMessagePolicyTest {
   fun `omitted policy preserves legacy delivery while opt in requires native identity`() {
     assertTrue(NitroWebViewMessagePolicy.allows(null, null, false))
     assertFalse(NitroWebViewMessagePolicy.allows(arrayOf("https://trusted.test"), null, false))
-    assertNotNull(NitroWebViewMessagePolicy.configurationError(emptyArray(), false))
+    assertNotNull(NitroWebViewMessagePolicy.compile(emptyArray(), false).error)
   }
 
   @Test
@@ -54,7 +54,7 @@ class NitroWebViewMessagePolicyTest {
       "https://trusted.test:65536",
     )) {
       val policy = arrayOf("https://trusted.test", invalid)
-      assertNotNull(invalid, NitroWebViewMessagePolicy.configurationError(policy, true))
+      assertNotNull(invalid, NitroWebViewMessagePolicy.compile(policy, true).error)
       assertFalse(invalid, NitroWebViewMessagePolicy.allows(policy, "https://trusted.test", true))
     }
   }

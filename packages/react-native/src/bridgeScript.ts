@@ -344,13 +344,6 @@ export const ANDROID_HISTORY_SHIM_NAME: 'ReactNativeHistoryShimNative' =
   'ReactNativeHistoryShimNative'
 
 /**
- * Navigation-type discriminator the history shim reports. A subset of
- * `WebViewNavigationType`: `pushState`/`replaceState` map to `'other'`,
- * `popstate` maps to `'backforward'`.
- */
-export type HistoryNavType = 'other' | 'backforward'
-
-/**
  * Build the literal JavaScript source string for the injected SPA
  * history-API shim.
  *

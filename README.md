@@ -49,17 +49,15 @@ See [platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platf
 
 ## Quick start
 
-Version `0.2.2` requires React Native's **New Architecture**, React Native `~0.85.3`, React `19.2.3`, and Nitro Modules `^0.35.9`. See the [installation requirements](https://l2hyunwoo.github.io/nitro-webview/start/installation.html) for platform constraints.
+This branch develops the 1.0 prerelease, published under the `next` dist-tag. Each package README covers its requirements and installation:
 
-```sh
-yarn add nitro-webview@0.2.2 react-native-nitro-modules
-cd ios && pod install
-```
+- React Native: [`@nitro-webview/react-native`](packages/react-native/README.md)
+- NitroUI: [`@nitro-webview/nitro-ui`](packages/nitro-ui/README.md)
 
-`react-native-nitro-modules` is a required peer dependency. Rebuild your native app after installation.
+For `nitro-webview` 0.x, see the [`main` branch](https://github.com/l2hyunwoo/nitro-webview/tree/main#quick-start).
 
 ```tsx
-import { NitroWebView } from 'nitro-webview'
+import { NitroWebView } from '@nitro-webview/react-native'
 
 export default function Screen() {
   return (
@@ -72,14 +70,14 @@ export default function Screen() {
 }
 ```
 
-Version 0.2.2 accepts plain functions for event props and `hybridRef` and wraps them internally. Existing `callback(...)` calls remain supported.
+Pass plain functions to event props and `hybridRef`.
 
 ## Documentation
 
 - [Quick start and hybrid refs](https://l2hyunwoo.github.io/nitro-webview/start/quick-start.html)
 - [Props](https://l2hyunwoo.github.io/nitro-webview/reference/props.html), [methods](https://l2hyunwoo.github.io/nitro-webview/reference/methods.html), and [events](https://l2hyunwoo.github.io/nitro-webview/reference/events.html)
 - [Platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platforms.html), [permissions](https://l2hyunwoo.github.io/nitro-webview/guides/permissions.html), and [downloads and uploads](https://l2hyunwoo.github.io/nitro-webview/guides/downloads.html)
-- [Migration from react-native-webview or 0.1](https://l2hyunwoo.github.io/nitro-webview/guides/migration.html) and [0.2.2 release notes](https://github.com/l2hyunwoo/nitro-webview/releases/tag/v0.2.2)
+- [Migration from react-native-webview or 0.x](website/content/guides/migration.md) and [release notes](https://github.com/l2hyunwoo/nitro-webview/releases)
 
 ## Development
 

@@ -1,76 +1,14 @@
 import XCTest
+@testable import NitroWebViewSource
 
 #if canImport(WebKit)
   import WebKit
 #endif
 
-/// Tests for `ios/HybridNitroWebView.swift`'s `clearCookies` implementation:
-/// `WKWebsiteDataStore.default().removeData(ofTypes:
-/// [WKWebsiteDataTypeCookies], modifiedSince: .distantPast,
-/// completionHandler:)` must remove all pre-existing cookies in the default
-/// data store after the call completes.
-///
-/// The production class `HybridNitroWebView` (in `ios/HybridNitroWebView.swift`)
-/// cannot be linked into this SwiftPM harness because it depends on
-/// Nitro-generated bridge code (`HybridNitroWebViewSpec`, `NitroModules`)
-/// that only resolves at CocoaPods install time. Following the pre-existing
-/// pattern used by `HybridNitroWebViewSetCookieTests`,
-/// `HybridNitroWebViewHeaderMergeTests`, and
-/// `HybridNitroWebViewUIDelegateBindingTests`, this test exercises a
-/// `ClearCookiesProbe` whose `clearCookies` mirrors the production logic
-/// byte-for-byte. The probe is fed the following contract:
-///
-///   1. **Invokes `removeData(ofTypes:[WKWebsiteDataTypeCookies], ...)`** —
-///      structurally pinned via the `dataStore`-injectable seam so the test
-///      can observe the call against a real `WKWebsiteDataStore`
-///      (`.nonPersistent()` for hermeticity).
-///   2. **Pre-existing cookies are removed** — write a cookie into the data
-///      store via `WKHTTPCookieStore.setCookie(_:)`, then run the probe.
-///      After the probe's completion handler fires, the same store's
-///      `getAllCookies(_:)` must return an array that no longer contains the
-///      written cookie.
-///   3. **Uses `.distantPast` as the lower bound** — a defensive arithmetic
-///      pin that ensures the production call would clear everything ever
-///      written (not just recently-modified entries).
-///
-/// NOTE on data-store choice: production calls
-/// `WKWebsiteDataStore.default()`, which is shared process-wide and would
-/// leak state between tests / between this test run and the host's other
-/// cookies. The probe is therefore parameterised on the data store so the
-/// test can substitute a fresh `.nonPersistent()` store for hermetic
-/// behavior. The substitution preserves the invocation contract — it is
-/// the same `removeData(ofTypes:modifiedSince:completionHandler:)` API
-/// surface either way.
+/// Tests for `NitroWebViewWebsiteData.clearCookies`, which `WebViewEngine`
+/// calls with the data store of its web view. Each test uses a
+/// `.nonPersistent()` store so no state leaks between tests or into the host.
 #if canImport(WebKit)
-
-  // MARK: - Production-logic mirror
-
-  /// Byte-for-byte mirror of `HybridNitroWebView.clearCookies()`. Any
-  /// change to the production function must be ported here for the
-  /// contract to keep being exercised on the SwiftPM host.
-  ///
-  /// The probe is parameterised on `dataStore` so the test can supply an
-  /// isolated `.nonPersistent()` store. Production hard-codes
-  /// `WKWebsiteDataStore.default()` — the only semantic difference between
-  /// the two paths is which store gets cleared, which is irrelevant to the
-  /// "does it call removeData(...) and does that remove the cookies"
-  /// contract.
-  fileprivate enum ClearCookiesProbe {
-    /// Mirror of `HybridNitroWebView.clearCookies()`.
-    /// Invokes `removeData(ofTypes:[WKWebsiteDataTypeCookies],
-    /// modifiedSince: .distantPast, completionHandler:)` and fires the
-    /// supplied completion when WebKit reports the removal is complete.
-    static func clearCookies(
-      dataStore: WKWebsiteDataStore,
-      completion: @escaping () -> Void
-    ) {
-      dataStore.removeData(
-        ofTypes: [WKWebsiteDataTypeCookies],
-        modifiedSince: .distantPast,
-        completionHandler: completion
-      )
-    }
-  }
 
   final class HybridNitroWebViewClearCookiesTests: XCTestCase {
 
@@ -129,7 +67,7 @@ import XCTest
 
     /// After `clearCookies()` completes, every cookie that was
     /// previously in the data store must be gone. Seeds two cookies on
-    /// different domains, runs the probe, then asserts the cookie store is
+    /// different domains, clears, then asserts the cookie store is
     /// empty (and at minimum no longer contains either seed).
     func test_clearCookies_removesPreExistingCookiesFromDataStore() {
       let store = makeIsolatedDataStore()
@@ -150,9 +88,9 @@ import XCTest
         "Pre-condition: 'tracker' must be in the data store before clearCookies. Got: \(preNames)"
       )
 
-      // Run the probe — this is the call under test.
+      // This is the call under test.
       let cleared = expectation(description: "clearCookies completion fires")
-      ClearCookiesProbe.clearCookies(dataStore: store) {
+      NitroWebViewWebsiteData.clearCookies(in: store) {
         cleared.fulfill()
       }
       wait(for: [cleared], timeout: 10)
@@ -187,7 +125,7 @@ import XCTest
       )
 
       let cleared = expectation(description: "clearCookies completion fires on empty store")
-      ClearCookiesProbe.clearCookies(dataStore: store) {
+      NitroWebViewWebsiteData.clearCookies(in: store) {
         cleared.fulfill()
       }
       wait(for: [cleared], timeout: 10)
