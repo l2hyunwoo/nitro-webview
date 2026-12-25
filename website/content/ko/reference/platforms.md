@@ -4,7 +4,7 @@ Android와 iOS 네이티브 뷰를 지원합니다. Web·macOS·Windows·visionO
 
 ## 개발 기준 {#development-baseline}
 
-New Architecture를 사용하는 React Native 0.88, React 19.3, 그리고 특정 Nitro Modules 1.0 사전 배포 버전으로 개발합니다. React Native의 peer 범위는 `>=0.88.0`이고, Nitro peer는 그 버전 하나로 고정돼 있습니다. 범위 안이라도 이후에 나온 React Native 버전은 따로 확인해야 합니다.
+New Architecture가 필요합니다. React Native의 peer 범위는 `>=0.88.0`이고, Nitro peer는 특정 Nitro Modules 1.0 사전 배포 버전 하나로 고정돼 있습니다. 범위 안이라도 이후에 나온 React Native 버전은 따로 확인해야 합니다.
 
 앱의 최소 배포 버전은 iOS 16, Android API 24입니다. NitroUI 앱은 Android API 26부터 지원합니다. 최소 버전이라고 해서 해당 기기에서 검증했다는 뜻은 아닙니다.
 

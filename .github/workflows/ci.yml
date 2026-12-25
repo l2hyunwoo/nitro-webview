@@ -140,6 +140,9 @@ jobs:
       - name: Check host copies of packages/core
         run: node scripts/materialize.mjs --check
 
+      - name: Check documented versions and peer ranges
+        run: node scripts/doc-versions.mjs
+
       - name: Generate nitrogen code
         run: yarn nitrogen
 
