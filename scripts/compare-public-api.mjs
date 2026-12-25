@@ -402,7 +402,7 @@ if (againstName !== undefined) {
     if (changes.length) {
       console.log(
         `The public API of ${packageName} differs from ${rel}:\n${changes.join('\n')}\n` +
-          `If you intended this change, run "node scripts/compare-public-api.mjs --package ${packageName} --snapshot write" and update API.md. A new export counts as stable; if it is internal or experimental, add it to the Exports table in API.md.`
+          `If you intended this change, run "node scripts/compare-public-api.mjs --package ${packageName} --snapshot write" and update the website reference. A new export counts as stable; if it is internal or experimental, add it to website/content/reference/stability.md and its Korean page.`
       )
       process.exit(1)
     }

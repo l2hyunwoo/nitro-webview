@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ts from 'typescript'
 
 const website = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(website, '.vitepress/dist')
@@ -34,33 +33,55 @@ for (const path of english)
     `Missing Korean page: ${path}`
   )
 
-const specPath = resolve(website, '../src/specs/NitroWebView.nitro.ts')
-const spec = ts.createSourceFile(
-  specPath,
-  await readFile(specPath, 'utf8'),
-  ts.ScriptTarget.Latest,
-  true
+// api/*.json holds the public API that CI extracts from the type declarations.
+const [reactNative, nitroUi] = await Promise.all(
+  ['react-native', 'nitro-ui'].map(async (name) => {
+    const path = resolve(website, `../api/${name}.json`)
+    return JSON.parse(await readFile(path, 'utf8'))['.']
+  })
 )
-for (const [name, page] of [
-  ['NitroWebViewProps', 'props'],
-  ['NitroWebViewMethods', 'methods'],
-]) {
-  const declaration = spec.statements.find(
-    (node) => ts.isInterfaceDeclaration(node) && node.name.text === name
+const publicExports = new Set(
+  Object.keys({ ...reactNative, ...nitroUi }).filter(
+    (name) => name !== '(referenced)'
   )
-  assert(declaration, `${name} must exist`)
-  for (const prefix of ['', 'ko/']) {
-    const markdown = await readFile(
-      resolve(content, `${prefix}reference/${page}.md`),
-      'utf8'
+)
+const grades = ['stable', 'experimental', 'internal', 'deprecated']
+// Table rows that start with code, as cells.
+const rows = (markdown) =>
+  markdown
+    .split('\n')
+    .filter((line) => line.startsWith('| `'))
+    .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
+const codes = (cell) => [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1])
+
+for (const prefix of ['', 'ko/']) {
+  const read = (page) =>
+    readFile(resolve(content, `${prefix}reference/${page}.md`), 'utf8')
+  // Events are props, so the props page lists them too.
+  for (const [page, members] of [
+    ['props', reactNative.NitroWebViewProps.interface.properties],
+    ['methods', reactNative.NitroWebViewMethods.interface.members],
+  ]) {
+    const listed = rows(await read(page)).map((cells) =>
+      codes(cells[0])[0].replace(/\(.*/, '')
     )
-    for (const member of declaration.members) {
-      const memberName = member.name?.getText(spec)
+    for (const name of Object.keys(members))
+      assert(listed.includes(name), `${prefix}${page} missing ${name}`)
+    for (const name of listed)
+      assert(name in members, `${prefix}${page} lists unknown ${name}`)
+  }
+  const unstable = rows(await read('stability'))
+  assert(unstable.length, `${prefix}stability has no export table`)
+  for (const cells of unstable) {
+    assert(
+      grades.includes(cells.at(-1)),
+      `${prefix}stability: unknown grade ${cells.at(-1)}`
+    )
+    for (const name of codes(cells[0]))
       assert(
-        markdown.includes(`\`${memberName}${page === 'methods' ? '(' : '`'}`),
-        `${prefix}${page} missing ${memberName}`
+        publicExports.has(name),
+        `${prefix}stability lists ${name}, which is not exported`
       )
-    }
   }
 }
 
@@ -120,5 +141,5 @@ for (const [path, html] of pages) {
 }
 assert(pages.size >= sources.length + 1, 'Missing built pages or 404 page.')
 console.log(
-  `${sources.length} bilingual pages, all native props/methods, and ${links} built links/assets passed.`
+  `${sources.length} bilingual pages, all props/methods/events, exports that are not stable, and ${links} built links/assets passed.`
 )
