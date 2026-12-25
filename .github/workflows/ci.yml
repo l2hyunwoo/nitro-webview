@@ -121,6 +121,15 @@ jobs:
       - name: Compare the NitroUI package with the React Native package
         run: node scripts/compare-public-api.mjs --package nitro-ui --against react-native --layers L1,L2
 
+      # An intended API change updates api/*.json and API.md in the same pull request.
+      - name: Compare both packages with the committed API
+        run: |
+          node scripts/compare-public-api.mjs --package react-native --snapshot check
+          node scripts/compare-public-api.mjs --package nitro-ui --snapshot check
+
+      - name: Check the API document
+        run: node --test scripts/check-api-doc.test.mjs && node scripts/check-api-doc.mjs
+
   swift-test:
     name: Swift tests (XCTest)
     runs-on: xcode-27

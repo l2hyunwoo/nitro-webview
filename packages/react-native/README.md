@@ -36,6 +36,10 @@ Replace the `nitro-webview` import with `@nitro-webview/react-native`. The props
 
 Pass event handlers directly. `callback()` still exists, but it is deprecated and returns its argument.
 
+## API
+
+[Public API and stability](https://github.com/l2hyunwoo/nitro-webview/blob/next/API.md) lists every export, prop, event, and method, and what differs between iOS and Android.
+
 ## License
 
 MIT

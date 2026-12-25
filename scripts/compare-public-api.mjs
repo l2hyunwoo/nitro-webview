@@ -3,9 +3,12 @@
 // at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS.
 // With `--against <package>`, compares with another host package in this checkout
 // instead; only the L1 (types, helpers) and L2 (props, methods, events) layers must match.
+// `--snapshot check` compares with the committed api/<package>.json and exits 1 on any
+// difference; `--snapshot write` updates that file after an intended API change.
 //
 // Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref>]
 //        node scripts/compare-public-api.mjs --package nitro-ui --against react-native [--layers L1,L2]
+//        node scripts/compare-public-api.mjs --package nitro-ui --snapshot <check|write>
 // The package lives in packages/<name> on next and at the repository root on main (the usual --base).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -25,7 +28,7 @@ const option = (name) => {
 }
 function usage() {
   console.error(
-    'Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref> | --against <package> [--layers L1,L2]]'
+    'Usage: node scripts/compare-public-api.mjs [--package react-native] [--base <git-ref> | --against <package> [--layers L1,L2] | --snapshot <check|write>]'
   )
   process.exit(2)
 }
@@ -33,7 +36,14 @@ const packageName = option('--package') ?? 'react-native'
 const baseRef = option('--base')
 const againstName = option('--against')
 const layers = option('--layers') ?? 'L1,L2'
-if (args.length || (baseRef && againstName) || layers !== 'L1,L2') usage()
+const snapshot = option('--snapshot')
+if (
+  args.length ||
+  [baseRef, againstName, snapshot].filter(Boolean).length > 1 ||
+  layers !== 'L1,L2' ||
+  ![undefined, 'check', 'write'].includes(snapshot)
+)
+  usage()
 
 const pkgRelIn = (root, name = packageName) =>
   [path.join('packages', name), '.'].find((rel) =>
@@ -380,6 +390,24 @@ if (againstName !== undefined) {
     process.exit(1)
   }
   console.log(`${packageName} matches ${againstName} in L1/L2.`)
+} else if (snapshot !== undefined) {
+  const rel = `api/${packageName}.json`
+  const file = path.join(repoRoot, rel)
+  if (snapshot === 'write') {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `${JSON.stringify(head, null, 2)}\n`)
+    console.log(`Wrote ${rel}.`)
+  } else {
+    const changes = diff(JSON.parse(fs.readFileSync(file, 'utf8')), head)
+    if (changes.length) {
+      console.log(
+        `The public API of ${packageName} differs from ${rel}:\n${changes.join('\n')}\n` +
+          `If you intended this change, run "node scripts/compare-public-api.mjs --package ${packageName} --snapshot write" and update API.md.`
+      )
+      process.exit(1)
+    }
+    console.log(`The public API of ${packageName} matches ${rel}.`)
+  }
 } else if (baseRef === undefined) {
   console.log(JSON.stringify(head, null, 2))
 } else {
