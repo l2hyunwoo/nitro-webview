@@ -801,3 +801,73 @@ describe('createOriginWhitelistGuard — no inner callback', () => {
     assert.equal(await createOriginWhitelistGuard([])(event), false)
   })
 })
+
+describe('originMatches — host parsing', () => {
+  const ALLOWED = ['https://*.example.com', 'https://example.com']
+
+  for (const url of [
+    'https://evil.com/@api.example.com',
+    'https://evil.com/path/@api.example.com/',
+    'https://evil.com/?next=@api.example.com',
+    'https://evil.com/#@api.example.com',
+    'https://evil.com?@api.example.com',
+    'https://evil.com#@api.example.com',
+    'https://api.example.com@evil.com/',
+    'https://api.example.com:pw@evil.com/',
+    'https://a@evil.com/@api.example.com',
+    'https://evil.com\\@api.example.com',
+    'https://evil.com\\.example.com',
+    'https:\\\\evil.com/@api.example.com',
+    'https:/evil.com/@api.example.com',
+    'https:///evil.com/@api.example.com',
+    'https:evil.com/@api.example.com',
+    'https://evil.com\t/@api.example.com',
+    'https://evil.com\n.example.com',
+    'https://evil.com\0.example.com',
+    'https://evil.com .example.com',
+    'https://api.example.com:8443/',
+    'https://api.example.com:443x/',
+    'https://[::1]/@api.example.com',
+    'https://[::1].example.com/',
+  ]) {
+    it(`rejects ${JSON.stringify(url)}`, () => {
+      assert.equal(originMatches(url, ALLOWED), false)
+    })
+  }
+
+  for (const url of [
+    'https://api.example.com/@evil.com',
+    'https://api.example.com/?t=a:99',
+    'https://api.example.com?next=https://evil.com/',
+    'https://user:p@ss@api.example.com/',
+    'HTTPS://API.EXAMPLE.COM:443/',
+    'https://api.example.com:/',
+  ]) {
+    it(`accepts ${JSON.stringify(url)}`, () => {
+      assert.equal(originMatches(url, ALLOWED), true)
+    })
+  }
+
+  it('matches IPv6 hosts with and without a port', () => {
+    assert.equal(originMatches('http://[::1]:80/', ['http://[::1]']), true)
+    assert.equal(
+      originMatches('http://[::1]:8080/', ['http://[::1]:8080']),
+      true
+    )
+    assert.equal(originMatches('http://[::1]:8080/', ['http://[::1]']), false)
+  })
+
+  it('does not depend on the global URL', () => {
+    const original = globalThis.URL
+    try {
+      globalThis.URL = class {
+        constructor() {
+          throw new Error('global URL used')
+        }
+      } as unknown as typeof URL
+      assert.equal(originMatches('https://api.example.com/', ALLOWED), true)
+    } finally {
+      globalThis.URL = original
+    }
+  })
+})
