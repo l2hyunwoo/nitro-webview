@@ -37,11 +37,13 @@ For a NitroUI app, use `@nitro-webview/nitro-ui`. Its [README](https://github.co
 
 ## iOS
 
-Nitro Modules 1.0 links through Swift Package Manager. Run this in your app instead of `pod install`:
+Nitro Modules 1.0 links through Swift Package Manager, not CocoaPods. To convert an app that uses CocoaPods, commit your changes, then run this in your app:
 
 ```sh
-npx react-native spm
+npx react-native spm add --deintegrate
 ```
+
+This runs `pod deintegrate` and removes the React Native lines from your `Podfile`. After the conversion, run `npx react-native spm` to update the packages. A new app with an unchanged `Podfile`, committed to git, needs only `npx react-native spm`.
 
 Build and run the app again. A Metro reload cannot install native bindings.
 

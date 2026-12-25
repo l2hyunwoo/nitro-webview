@@ -21,7 +21,7 @@
 
 - `nitro-webview` 대신 `@nitro-webview/react-native`를 설치하고 import를 모두 바꿉니다.
 - Nitro Modules peer가 1.0 사전 배포 버전 하나로 고정되고 `nitro-core`가 새로 필요합니다. 함께 쓰는 다른 Nitro 라이브러리도 Nitro Modules 1.0을 지원해야 합니다.
-- iOS에서는 `pod install` 대신 `npx react-native spm`으로 연결합니다. 최소 버전은 iOS 16입니다.
+- iOS에서는 CocoaPods 대신 Swift Package Manager로 연결합니다. `npx react-native spm add --deintegrate`로 앱을 전환하세요. 자세한 내용은 [설치](../start/installation.md#ios)에 있습니다. 최소 버전은 iOS 16입니다.
 - `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다. Nitro Modules 1.0에는 `callback`이 없으니 `react-native-nitro-modules`에서 가져오던 코드는 지우세요.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
 

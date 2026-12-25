@@ -37,11 +37,13 @@ NitroUI 앱에서는 `@nitro-webview/nitro-ui`를 사용합니다. 설정 방법
 
 ## iOS {#ios}
 
-Nitro Modules 1.0은 Swift Package Manager로 연결합니다. `pod install` 대신 앱에서 다음 명령을 실행하세요.
+Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager로 연결합니다. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 앱에서 다음 명령으로 전환하세요.
 
 ```sh
-npx react-native spm
+npx react-native spm add --deintegrate
 ```
+
+이 명령은 `pod deintegrate`를 실행하고 `Podfile`에서 React Native 관련 줄을 지웁니다. 전환한 뒤 패키지를 갱신할 때는 `npx react-native spm`을 실행합니다. `Podfile`을 고치지 않고 git에 커밋해 둔 새 앱이라면 처음부터 `npx react-native spm`만 실행하면 됩니다.
 
 앱을 다시 빌드하고 실행합니다. Metro 새로고침만으로는 네이티브 바인딩이 설치되지 않습니다.
 

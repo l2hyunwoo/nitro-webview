@@ -4,7 +4,7 @@
 
 ## 네이티브 뷰·바인딩을 찾지 못함 {#native-view-or-bindings-are-missing}
 
-[필요한 패키지](../start/installation.md#add-the-packages)를 모두 설치하고, iOS는 `npx react-native spm`을 실행한 뒤 네이티브 앱을 다시 빌드하세요. New Architecture 활성화 여부도 확인합니다. Expo Go에서는 이 뷰를 사용할 수 없습니다. 런타임과 생성 바인딩의 버전을 맞추세요.
+[필요한 패키지](../start/installation.md#add-the-packages)를 모두 설치하고, [iOS를 연결](../start/installation.md#ios)한 뒤 네이티브 앱을 다시 빌드하세요. New Architecture 활성화 여부도 확인합니다. Expo Go에서는 이 뷰를 사용할 수 없습니다. 런타임과 생성 바인딩의 버전을 맞추세요.
 
 ## 렌더링 중 이벤트 콜백 오류 {#an-event-callback-fails-at-render-time}
 

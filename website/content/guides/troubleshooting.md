@@ -4,7 +4,7 @@ Start with the installed package version, native binary, and mounted view's life
 
 ## Native view or bindings are missing
 
-Install all [required packages](../start/installation.md#add-the-packages), run `npx react-native spm` for iOS, and rebuild the native app. Confirm the New Architecture is enabled. Expo Go cannot load this view. Keep the runtime and generated bindings aligned.
+Install all [required packages](../start/installation.md#add-the-packages), [link iOS](../start/installation.md#ios), and rebuild the native app. Confirm the New Architecture is enabled. Expo Go cannot load this view. Keep the runtime and generated bindings aligned.
 
 ## An event callback fails at render time
 

@@ -21,7 +21,7 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 
 - Install `@nitro-webview/react-native` instead of `nitro-webview`, and update every import.
 - The Nitro Modules peer is an exact 1.0 prerelease, and `nitro-core` is a new peer. Your other Nitro libraries must support Nitro Modules 1.0 too.
-- On iOS, link with `npx react-native spm` instead of `pod install`. The minimum is iOS 16.
+- iOS links through Swift Package Manager instead of CocoaPods. Convert your app with `npx react-native spm add --deintegrate`; see [installation](../start/installation.md#ios). The minimum is iOS 16.
 - `callback()` is deprecated and returns its argument. Event props no longer accept the `{ f }` object from Nitro Modules 0.x. Nitro Modules 1.0 has no `callback`, so remove that import from `react-native-nitro-modules`.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
 
