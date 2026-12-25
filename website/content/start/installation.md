@@ -8,7 +8,7 @@ These pages describe `0.3.1`. Match them to your installed package version and r
 
 ## Requirements
 
-Version 0.3.1 requires the New Architecture, React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`.
+Version 0.3.1 requires the New Architecture, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`.
 
 This React Native version requires Android API **24+** and iOS **15.1+**. These are deployment requirements, not a claim that every OS/device combination was tested. See [platform support](../reference/platforms.md).
 
@@ -27,7 +27,22 @@ Use the Nitro runtime compatible with your installed library version. Keep the n
 
 ## iOS
 
-From your app's `ios` directory:
+This version links through CocoaPods. It does not support Swift Package Manager (SPM), because Nitro Modules 0.x has no Swift package.
+
+New React Native 0.89 apps use SPM by default. Create the app with CocoaPods instead:
+
+```sh
+npx @react-native-community/cli@latest init MyApp --skip-spm
+```
+
+To switch an existing app from SPM to CocoaPods, run this in the app's root directory:
+
+```sh
+npx react-native spm deinit
+bundle install
+```
+
+Then, from your app's `ios` directory:
 
 ```sh
 bundle exec pod install
@@ -41,8 +56,17 @@ Autolinking registers the library. Rebuild and install your Android app after ad
 
 For camera, microphone, location, and file inputs, configure only the permissions your app uses. See [media and permissions](../guides/permissions.md) and [downloads and uploads](../guides/downloads.md).
 
-The library declares Mozilla's Maven repository for `org.mozilla.components:support-utils`.
-If your app manages dependency repositories centrally, include `maven { url "https://maven.mozilla.org/maven2" }` in that repository list.
+The library uses `org.mozilla.components:support-utils`, which is only on Mozilla's Maven repository. Add the repository to the end of your app's `android/build.gradle`:
+
+```groovy
+allprojects {
+    repositories {
+        maven { url "https://maven.mozilla.org/maven2" }
+    }
+}
+```
+
+If your app declares its repositories in `settings.gradle`, add the `maven` line there instead. Without the repository, the build fails with `Could not find org.mozilla.components:support-utils`.
 
 ## Expo
 

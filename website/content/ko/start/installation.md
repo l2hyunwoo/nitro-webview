@@ -8,7 +8,7 @@
 
 ## 요구 사항 {#requirements}
 
-0.3.1에는 New Architecture와 다음 버전이 필요합니다: React Native `~0.88.0`, React `^19.3.0`, Nitro Modules `^0.37.1`.
+0.3.1에는 New Architecture와 다음 버전이 필요합니다: React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, Nitro Modules `^0.37.2`.
 
 이 React Native 버전의 최소 배포 버전은 Android API **24**, iOS **15.1**입니다. 모든 OS·기기 조합을 검증했다는 뜻은 아닙니다. [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
@@ -27,7 +27,22 @@ yarn add nitro-webview@0.3.1 react-native-nitro-modules
 
 ## iOS {#ios}
 
-앱의 `ios` 디렉터리에서 실행합니다.
+이 버전은 CocoaPods로 연결합니다. Nitro Modules 0.x에 Swift 패키지가 없어 Swift Package Manager(SPM)는 지원하지 않습니다.
+
+React Native 0.89로 만든 새 앱은 SPM을 기본으로 사용합니다. 앱을 만들 때 CocoaPods를 선택하세요.
+
+```sh
+npx @react-native-community/cli@latest init MyApp --skip-spm
+```
+
+이미 SPM을 쓰는 앱이라면 앱의 루트 디렉터리에서 다음 명령으로 CocoaPods로 전환합니다.
+
+```sh
+npx react-native spm deinit
+bundle install
+```
+
+그다음 앱의 `ios` 디렉터리에서 실행합니다.
 
 ```sh
 bundle exec pod install
@@ -41,8 +56,17 @@ Autolinking으로 라이브러리를 등록합니다. 라이브러리나 Nitro �
 
 카메라·마이크·위치·파일 입력을 사용한다면 필요한 권한만 설정합니다. [미디어와 권한](../guides/permissions.md), [다운로드와 업로드](../guides/downloads.md)를 참고하세요.
 
-라이브러리는 `org.mozilla.components:support-utils`를 위해 Mozilla Maven 저장소를 선언합니다.
-앱에서 의존성 저장소를 중앙 관리한다면 해당 목록에 `maven { url "https://maven.mozilla.org/maven2" }`을 추가하세요.
+라이브러리가 쓰는 `org.mozilla.components:support-utils`는 Mozilla Maven 저장소에만 있습니다. 앱의 `android/build.gradle` 끝에 저장소를 추가하세요.
+
+```groovy
+allprojects {
+    repositories {
+        maven { url "https://maven.mozilla.org/maven2" }
+    }
+}
+```
+
+앱이 저장소를 `settings.gradle`에서 선언한다면 `maven` 줄을 그곳에 추가합니다. 저장소가 없으면 빌드가 `Could not find org.mozilla.components:support-utils`로 실패합니다.
 
 ## Expo {#expo}
 

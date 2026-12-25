@@ -22,13 +22,13 @@ Install all three packages with that version:
 npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 
-iOS links through Swift Package Manager, not CocoaPods. To convert an app that uses CocoaPods, commit your changes, then run:
+iOS links through Swift Package Manager, not CocoaPods. First set your app's iOS deployment target to 16.0 or later. To convert an app that uses CocoaPods, commit your changes, then run:
 
 ```sh
 npx react-native spm add --deintegrate
 ```
 
-This runs `pod deintegrate` and removes the React Native lines from your `Podfile`. A new app with an unchanged `Podfile`, committed to git, needs only `npx react-native spm`.
+This also runs `pod deintegrate`. If the app already uses Swift Package Manager, run `npx react-native spm update` instead.
 
 Rebuild both native apps. For a NitroUI app, follow the [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md) instead.
 
