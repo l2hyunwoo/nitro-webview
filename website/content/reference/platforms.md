@@ -6,6 +6,18 @@ Nitro WebView supports Android and iOS native views. There is no web, macOS, Win
 
 The library requires the New Architecture. The React Native peer range is `>=0.88.0`; the Nitro peers name one exact Nitro Modules 1.0 prerelease. Later React Native versions inside the range still need validation.
 
+| App | React | Nitro Modules | iOS | Android |
+| --- | --- | --- | --- | --- |
+| React Native 0.88.0 | 19.3.0 | `1.0.0-nightly.145` | Checked | Checked |
+| React Native 0.88.2 | 19.3.1 | `1.0.0-nightly.145` | Checked | Checked |
+| React Native 0.89.1 | 19.3.1 | `1.0.0-nightly.145` | Checked | Checked, with a [temporary Gradle block](../start/installation.md#react-native-0-89-on-android) |
+| NitroUI 0.3.0 | 19.3.0 | `1.0.0-alpha.nightly.137` | Checked | Checked |
+| NitroUI 0.8.0 | 19.3.0 | `1.0.0-alpha.nightly.137` | Checked | Checked |
+
+"Checked" means that a new app with the npm package passed the repository's smoke run on an iOS simulator or an Android emulator.
+
+In a NitroUI app, install the React version that NitroUI pins, 19.3.0. Another version gives the app two copies of React.
+
 The app deployment minimums are iOS 16 and Android API 24. NitroUI apps need Android API 26. A minimum is not a device-validation result.
 
 ## Behavior differences

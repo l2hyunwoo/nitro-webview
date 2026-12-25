@@ -210,6 +210,97 @@ jobs:
           node scripts/compare-public-api.mjs --package react-native --snapshot check
           node scripts/compare-public-api.mjs --package nitro-ui --snapshot check
 
+  package-smoke:
+    name: Packed consumer (${{ matrix.package }}, ${{ matrix.label }})
+    needs: [changes, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # "lower" is the oldest version in the peer range; scripts/doc-versions.mjs checks it.
+        # NitroUI pins React 19.3.0; another version would install a second React.
+        include:
+          - package: react-native
+            label: lower
+            host: 0.88.0
+            react: 19.3.0
+          - package: react-native
+            label: latest 0.88
+            host: 0.88.2
+            react: 19.3.1
+          - package: react-native
+            label: upper
+            host: 0.89.1
+            react: 19.3.1
+          - package: nitro-ui
+            label: lower
+            host: 0.3.0
+            react: 19.3.0
+          - package: nitro-ui
+            label: upper
+            host: 0.8.0
+            react: 19.3.0
+    env:
+      PACKAGE_HOST_VERSION: ${{ matrix.host }}
+      PACKAGE_REACT_VERSION: ${{ matrix.react }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        if: ${{ matrix.package == 'react-native' }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Build the React Native package
+        if: ${{ matrix.package == 'react-native' }}
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn prepare
+
+      - name: Setup Node.js for the NitroUI package
+        if: ${{ matrix.package == 'nitro-ui' }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        if: ${{ matrix.package == 'nitro-ui' }}
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Generate the NitroUI package code
+        if: ${{ matrix.package == 'nitro-ui' }}
+        working-directory: packages/nitro-ui
+        run: bun install --frozen-lockfile && bun run specs
+
+      - name: Check isolated public types
+        run: node scripts/check-package.mjs ${{ matrix.package }}
+
+      - name: Setup JDK 17
+        if: ${{ matrix.package == 'react-native' && matrix.label == 'lower' && needs.changes.outputs.android == 'true' }}
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # Type checks do not compile native code, so also build the oldest supported app.
+      # Android only: iOS would need another macOS runner.
+      - name: Build a new Android app with the package
+        if: ${{ matrix.package == 'react-native' && matrix.label == 'lower' && needs.changes.outputs.android == 'true' }}
+        run: |
+          set -euo pipefail
+          bash scripts/create-packed-app.sh "$RUNNER_TEMP/packed-app"
+          cd "$RUNNER_TEMP/packed-app/android"
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
+
   robolectric:
     name: Android unit tests (Robolectric)
     needs: changes
@@ -440,7 +531,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: ${{ always() }}
-    needs: [changes, validate, public-api, robolectric, build-android, build-ios, build-nitro-ui-android]
+    needs: [changes, validate, public-api, package-smoke, robolectric, build-android, build-ios, build-nitro-ui-android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

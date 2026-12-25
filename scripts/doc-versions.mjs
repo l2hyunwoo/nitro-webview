@@ -1,5 +1,5 @@
 // Keeps the versions and peer ranges in the docs equal to the package manifests.
-// Checks by default; --write updates the docs.
+// Checks by default; --write updates the docs. Also checks the "lower" rows in ci.yml.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -57,6 +57,21 @@ for (const [file, entries] of Object.entries(facts)) {
     text = text.replace(pattern, () => value)
   }
   if (process.argv.includes('--write')) writeFileSync(file, text)
+}
+
+// CI must test the oldest version in each peer range.
+const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+for (const [name, range] of [
+  ['react-native', rnRange],
+  ['nitro-ui', nitroUi.peerDependencies['nitro-ui-core']],
+]) {
+  const minimum = range.match(/\d+\.\d+\.\d+/)[0]
+  assert(
+    ci.includes(
+      `- package: ${name}\n            label: lower\n            host: ${minimum}\n`
+    ),
+    `The "lower" ${name} row in ci.yml must have "host: ${minimum}", the oldest version in the peer range`
+  )
 }
 
 if (stale && !process.argv.includes('--write')) {
