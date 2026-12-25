@@ -87,15 +87,14 @@ test('tagging and publication require every validation and packed native gate', 
 })
 
 test('release uses the same bounded native checks as CI', () => {
-  for (const [id, command] of [
+  for (const [id, command, ciId = id] of [
     ['validate', 'java -Xmx256m -jar'],
-    ['swift-test', 'swift test --jobs 2'],
+    ['swift-test', 'swift test --jobs 2', 'build-ios'],
     ['robolectric', './gradlew :nitro-webview:testDebugUnitTest'],
   ]) {
-    const check = (jobs) =>
-      jobs[id].steps.find((step) => step.run?.includes(command))
-    assert(check(ci.jobs), `${id} must have its CI check`)
-    assert.deepEqual(check(release.jobs), check(ci.jobs))
+    const check = (job) => job.steps.find((step) => step.run?.includes(command))
+    assert(check(ci.jobs[ciId]), `${id} must have its CI check`)
+    assert.deepEqual(check(release.jobs[id]), check(ci.jobs[ciId]))
   }
 })
 
