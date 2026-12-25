@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -16,6 +17,14 @@ import { parse } from "yaml";
 
 const RN = "@nitro-webview/react-native";
 const UI = "@nitro-webview/nitro-ui";
+const docs = [
+  "packages/react-native/README.md",
+  "packages/nitro-ui/README.md",
+  "website/content/start/installation.md",
+  "website/content/ko/start/installation.md",
+  "website/content/reference/platforms.md",
+  "website/content/ko/reference/platforms.md",
+];
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const release = parse(
   readFileSync(join(root, ".github/workflows/publish-next.yml"), "utf8"),
@@ -65,11 +74,13 @@ function fixture(t, version = "1.0.0-next.0") {
       readFileSync(join(root, ".changeset", file)),
     );
   }
-  mkdirSync(join(cwd, "scripts"));
-  writeFileSync(
-    join(cwd, "scripts/sync-nitro-ui-version.mjs"),
-    readFileSync(join(root, "scripts/sync-nitro-ui-version.mjs")),
-  );
+  for (const file of [
+    ...docs,
+    "scripts/sync-nitro-ui-version.mjs",
+    "scripts/doc-versions.mjs",
+  ]) {
+    cpSync(join(root, file), join(cwd, file));
+  }
   writeFileSync(
     join(cwd, ".yarnrc.yml"),
     `yarnPath: ${JSON.stringify(join(root, ".yarn/releases/yarn-4.15.0.cjs"))}\nnodeLinker: node-modules\n`,
@@ -118,11 +129,19 @@ function setVersion(cwd, version, nitroUiVersion = version) {
   writeJson(join(cwd, "packages/react-native/package.json"), {
     name: RN,
     version,
-    peerDependencies: { "react-native-nitro-modules": "1.0.0-alpha.1" },
+    peerDependencies: {
+      "react-native": ">=0.90.0",
+      "react-native-nitro-modules": "1.0.0-alpha.1",
+    },
   });
   writeJson(join(cwd, "packages/nitro-ui/package.json"), {
     name: UI,
     version: nitroUiVersion,
+    dependencies: { "nitro-core": "1.0.0-alpha.1" },
+    peerDependencies: {
+      "nitro-ui-core": ">=0.4.0",
+      "nitro-ui-renderer": ">=0.4.0",
+    },
   });
 }
 
@@ -201,8 +220,36 @@ test("the Version PR bumps the prerelease and keeps the NitroUI package in sync"
     readFileSync(join(cwd, "packages/react-native/CHANGELOG.md"), "utf8"),
     /## 1\.0\.0-next\.1[\s\S]*Fix WebView callbacks/,
   );
+  for (const [file, text] of [
+    [docs[0], "React Native 0.90 or later"],
+    [docs[1], "`nitro-core` `1.0.0-alpha.1`, `nitro-ui-core` `>=0.4.0`"],
+    [docs[2], "the `1.0.0-next` versions"],
+    [docs[5], "`>=0.90.0`"],
+  ]) {
+    assert.ok(readFileSync(join(cwd, file), "utf8").includes(text), file);
+  }
+  run("node", ["scripts/doc-versions.mjs"]);
   // The Version PR job re-runs an immutable install after versioning.
   execFileSync("yarn", ["install", "--immutable"], { cwd, env });
+});
+
+test("the documentation check rejects a stale value and a missing sentence", (t) => {
+  const { cwd, run } = fixture(t);
+  run("node", ["scripts/doc-versions.mjs", "--write"]);
+  const path = join(cwd, docs[1]);
+  const valid = readFileSync(path, "utf8");
+  for (const [text, message] of [
+    ["`nitro-ui-core` `>=0.1.0`", />=0\.1\.0 -> >=0\.4\.0/],
+    ["NitroUI", /must contain/],
+  ]) {
+    writeFileSync(path, valid.replace("`nitro-ui-core` `>=0.4.0`", text));
+    const result = spawnSync("node", ["scripts/doc-versions.mjs"], {
+      cwd,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout + result.stderr, message);
+  }
 });
 
 test("a push publishes only when no changesets are pending and npm lacks either package", (t) => {

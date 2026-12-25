@@ -5,52 +5,15 @@ import XCTest
   import WebKit
 #endif
 
-/// Tests for the imperative-method + blob-download helpers added to
-/// `ios/HybridNitroWebView.swift`:
-///
-///   1. `HybridNitroWebView.cacheDataTypes()` — the cache-only website-data
-///      record set `clearCache()` passes to `removeData(ofTypes:)`. Must be
-///      exactly `{DiskCache, MemoryCache}` and MUST NOT include cookies /
-///      localStorage (using `allWebsiteDataTypes()` would over-clear).
-///   2. `HybridNitroWebView.isBlobDownload(response:canShowMIMEType:)` — the
-///      predicate routing a `blob:` navigation response through
-///      `WKDownloadDelegate` (temp-file streaming) instead of the HTTP
-///      cancel-and-emit path.
-///   3. `NitroWebViewDownloadFiles.destination(suggestedFilename:)` — the
-///      unique, non-existent temp-file path for a blob download.
-///
-/// As with every other iOS unit test in this harness, the production class
-/// cannot be linked (it depends on Nitro-generated bridge symbols resolved
-/// only at CocoaPods install time). Cache and detection tests use probes.
-/// Destination tests exercise the production Foundation helper.
+/// Tests for the production helpers behind `clearCache()` and blob downloads.
 #if canImport(WebKit)
-
-  // MARK: - Production-logic mirrors
-
-  /// Mirror of `HybridNitroWebView.cacheDataTypes()`.
-  fileprivate enum CacheTypesProbe {
-    static func cacheDataTypes() -> Set<String> {
-      [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
-    }
-  }
-
-  /// Mirror of `HybridNitroWebView.isBlobDownload(response:canShowMIMEType:)`.
-  fileprivate enum BlobDownloadProbe {
-    static func isBlobDownload(
-      response: URLResponse,
-      canShowMIMEType: Bool
-    ) -> Bool {
-      guard response.url?.scheme?.lowercased() == "blob" else { return false }
-      return !canShowMIMEType
-    }
-  }
 
   final class HybridNitroWebViewImperativeMethodsTests: XCTestCase {
 
     // MARK: - clearCache record types
 
     func test_cacheDataTypes_isExactlyDiskAndMemoryCache() {
-      let types = CacheTypesProbe.cacheDataTypes()
+      let types = NitroWebViewWebsiteData.cacheDataTypes()
       XCTAssertEqual(
         types,
         [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache],
@@ -59,7 +22,7 @@ import XCTest
     }
 
     func test_cacheDataTypes_excludesCookiesAndLocalStorage() {
-      let types = CacheTypesProbe.cacheDataTypes()
+      let types = NitroWebViewWebsiteData.cacheDataTypes()
       XCTAssertFalse(
         types.contains(WKWebsiteDataTypeCookies),
         "clearCache MUST NOT remove cookies (that's clearCookies' job)."
@@ -75,7 +38,7 @@ import XCTest
     /// AND that we are deliberately NOT using `allWebsiteDataTypes()` (which
     /// would wipe cookies/storage too).
     func test_cacheDataTypes_isProperSubsetOfAllWebsiteDataTypes() {
-      let types = CacheTypesProbe.cacheDataTypes()
+      let types = NitroWebViewWebsiteData.cacheDataTypes()
       let all = WKWebsiteDataStore.allWebsiteDataTypes()
       XCTAssertTrue(
         types.isSubset(of: all),
@@ -101,7 +64,7 @@ import XCTest
     func test_isBlobDownload_true_forBlobSchemeThatCannotRenderInline() {
       let r = makeResponse(urlString: "blob:https://app.example/abc-123")
       XCTAssertTrue(
-        BlobDownloadProbe.isBlobDownload(response: r, canShowMIMEType: false),
+        NitroWebViewResponseRules.isBlobDownload(response: r, canShowMIMEType: false),
         "a blob: response WebKit cannot render inline is a download."
       )
     }
@@ -111,7 +74,7 @@ import XCTest
       // display, not download.
       let r = makeResponse(urlString: "blob:https://app.example/img")
       XCTAssertFalse(
-        BlobDownloadProbe.isBlobDownload(response: r, canShowMIMEType: true),
+        NitroWebViewResponseRules.isBlobDownload(response: r, canShowMIMEType: true),
         "an inline-renderable blob: must NOT be forced to download."
       )
     }
@@ -119,7 +82,7 @@ import XCTest
     func test_isBlobDownload_false_forHttpScheme() {
       let r = makeResponse(urlString: "https://example.test/file.zip")
       XCTAssertFalse(
-        BlobDownloadProbe.isBlobDownload(response: r, canShowMIMEType: false),
+        NitroWebViewResponseRules.isBlobDownload(response: r, canShowMIMEType: false),
         "http(s) downloads take the shouldTreatAsDownload path, not the blob path."
       )
     }
@@ -127,7 +90,7 @@ import XCTest
     func test_isBlobDownload_isCaseInsensitiveOnScheme() {
       let r = makeResponse(urlString: "BLOB:https://app.example/x")
       XCTAssertTrue(
-        BlobDownloadProbe.isBlobDownload(response: r, canShowMIMEType: false),
+        NitroWebViewResponseRules.isBlobDownload(response: r, canShowMIMEType: false),
         "scheme comparison must be case-insensitive."
       )
     }

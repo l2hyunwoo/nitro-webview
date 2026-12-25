@@ -1,101 +1,111 @@
+import WebKit
 import XCTest
+@testable import NitroWebViewSource
 
-#if canImport(WebKit)
-  import WebKit
-#endif
+/// Runs the production UI delegate on a live `WKWebView`, with only the UIKit
+/// dialog replaced.
+final class HybridNitroWebViewUIDelegateBindingTests: XCTestCase {
 
-/// Tests for the iOS file-upload binding contract:
-///
-///   * `HybridNitroWebView` declares `WKUIDelegate` conformance (via
-///     `extension HybridNitroWebView: WKUIDelegate {}` in
-///     `ios/HybridNitroWebView.swift`).
-///   * The class assigns `webView.uiDelegate = self` at the same
-///     initialization point where `navigationDelegate` is wired.
-///
-/// The production class itself depends on Nitro-generated bridge code
-/// (`HybridNitroWebViewSpec`, `NitroModules`) that only resolves at
-/// CocoaPods install time, so it cannot be imported into this SwiftPM
-/// harness. These tests therefore assert the contract against a
-/// `BindingProbe` whose `init` mirrors the production wiring **line for
-/// line** — same `WKWebView` setup, same `self`-conformance to
-/// `WKUIDelegate`, same `view.uiDelegate = self` assignment. Any change in
-/// the production binding pattern that breaks the contract will fail here
-/// too.
-#if canImport(WebKit)
+  private final class DialogSpy: NitroWebViewDialogPresenting {
+    struct Request: Equatable {
+      let title: String?
+      let message: String
+      let kind: NitroWebViewDialogKind
+    }
+    var requests: [Request] = []
+    var answer: String?
 
-  /// Faithful structural replica of the portion of
-  /// `HybridNitroWebView.init()` that is responsible for the
-  /// `WKUIDelegate` binding. Kept as small as possible: any divergence
-  /// from the production class's binding step is intentional and
-  /// orthogonal to the contract under test.
-  fileprivate final class BindingProbe: NSObject, WKUIDelegate {
-    let view: WKWebView
+    func present(in webView: WKWebView, title: String?, message: String,
+                 kind: NitroWebViewDialogKind, completion: @escaping (String?) -> Void) {
+      requests.append(Request(title: title, message: message, kind: kind))
+      completion(answer)
+    }
+    func cancel() {}
+  }
 
-    override init() {
-      let configuration = WKWebViewConfiguration()
-      self.view = WKWebView(frame: .zero, configuration: configuration)
-      super.init()
-      // Mirrors `view.uiDelegate = self` in HybridNitroWebView.init().
-      view.uiDelegate = self
+  private let dialogs = DialogSpy()
+  private lazy var delegate = NitroWebViewUIDelegate(dialogs: dialogs)
+  private var webView: WKWebView!
+
+  override func setUp() {
+    super.setUp()
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+    webView = WKWebView(frame: .zero, configuration: configuration)
+    webView.uiDelegate = delegate
+    webView.loadHTMLString("<title>page</title>", baseURL: URL(string: "https://page.test/"))
+    waitUntil("the page loads") { self.webView.title == "page" && !self.webView.isLoading }
+  }
+
+  override func tearDown() {
+    webView.stopLoading()
+    webView = nil
+    super.tearDown()
+  }
+
+  private func waitUntil(_ what: String, _ condition: @escaping () -> Bool) {
+    let done = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in condition() }, object: nil)
+    done.expectationDescription = what
+    wait(for: [done], timeout: 20)
+  }
+
+  private func evaluate(_ script: String) -> Any? {
+    var value: Any?
+    let done = expectation(description: script)
+    webView.evaluateJavaScript(script) { result, error in
+      XCTAssertNil(error)
+      value = result
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 20)
+    return value
+  }
+
+  func test_alert_showsMessageWithPageHost_andReturnsToThePage() {
+    XCTAssertEqual(evaluate("alert('hi'); 'after'") as? String, "after")
+    XCTAssertEqual(dialogs.requests, [.init(title: "page.test", message: "hi", kind: .alert)])
+  }
+
+  func test_confirm_isTrueOnlyWhenAccepted() {
+    dialogs.answer = ""
+    XCTAssertEqual(evaluate("confirm('sure?')") as? Bool, true)
+    dialogs.answer = nil
+    XCTAssertEqual(evaluate("confirm('sure?')") as? Bool, false)
+    XCTAssertEqual(dialogs.requests.map(\.kind), [.confirm, .confirm])
+  }
+
+  func test_prompt_passesDefaultText_andReturnsTheAnswer() {
+    dialogs.answer = "typed"
+    XCTAssertEqual(evaluate("prompt('name', 'default')") as? String, "typed")
+    dialogs.answer = nil
+    XCTAssertEqual(evaluate("prompt('name', 'default') === null") as? Bool, true)
+    XCTAssertEqual(dialogs.requests.first,
+                   .init(title: "page.test", message: "name", kind: .prompt("default")))
+  }
+
+  func test_windowOpen_isHandedOver_andThePageStays() {
+    var opened: [String] = []
+    delegate.openWindow = { opened.append($0); return true }
+    XCTAssertEqual(evaluate("window.open('about:blank#popup') === null") as? Bool, true)
+    XCTAssertEqual(opened, ["about:blank#popup"])
+    // `url` changes as soon as a load starts, before the page is replaced.
+    XCTAssertEqual(webView.url?.absoluteString, "https://page.test/")
+  }
+
+  func test_windowOpen_loadsInPlace_whenNotHandled() {
+    delegate.openWindow = { _ in false }
+    _ = evaluate("window.open('about:blank#popup'); 1")
+    waitUntil("the popup loads in place") {
+      self.webView.url?.absoluteString == "about:blank#popup"
     }
   }
 
-  final class HybridNitroWebViewUIDelegateBindingTests: XCTestCase {
-
-    /// Sanity: after instantiation the underlying `WKWebView` exists and
-    /// its `uiDelegate` is the hybrid instance itself, not a separate
-    /// child delegate object. Strict identity check
-    /// (`webView.uiDelegate === hybridInstance`).
-    func test_init_assignsUIDelegateToSelf() {
-      let probe = BindingProbe()
-
-      XCTAssertNotNil(
-        probe.view.uiDelegate,
-        "WKUIDelegate must be installed after init — otherwise WebKit will not present its built-in <input type=\"file\"> picker."
-      )
-      XCTAssertTrue(
-        probe.view.uiDelegate === probe,
-        "webView.uiDelegate must be === the hybrid instance itself (no inner child delegate wrapper)."
-      )
-    }
-
-    /// The instance must satisfy the `WKUIDelegate` type at compile and
-    /// runtime. The cast is checked via an `Any` round-trip so a future
-    /// regression that removes the extension conformance fails this
-    /// test loudly without tripping the compiler's "always true" warning.
-    func test_hybridInstance_conformsToWKUIDelegate() {
-      let probe = BindingProbe()
-      let erased: Any = probe
-
-      XCTAssertNotNil(
-        erased as? WKUIDelegate,
-        "BindingProbe (mirroring HybridNitroWebView) must conform to WKUIDelegate."
-      )
-      XCTAssertNotNil(
-        probe as WKUIDelegate?,
-        "WKUIDelegate cast must succeed at runtime."
-      )
-    }
-
-    /// `WKWebView.uiDelegate` is a `weak` reference. The hybrid instance
-    /// must own itself — i.e. the binding must not rely on a third party
-    /// to keep the delegate alive — and the delegate identity must
-    /// survive normal access patterns. Re-asserts the `===` check across
-    /// multiple property reads to guard against a transient assignment.
-    func test_uiDelegateBinding_isStableAcrossAccesses() {
-      let probe = BindingProbe()
-
-      let first = probe.view.uiDelegate
-      let second = probe.view.uiDelegate
-      XCTAssertTrue(
-        first === second,
-        "uiDelegate identity must be stable across accesses."
-      )
-      XCTAssertTrue(
-        first === probe,
-        "uiDelegate must remain === the hybrid instance after the first access."
-      )
+  func test_windowOpen_loadsInPlace_withoutAHandler() {
+    _ = evaluate("window.open('about:blank#popup'); 1")
+    waitUntil("the popup loads in place") {
+      self.webView.url?.absoluteString == "about:blank#popup"
     }
   }
-
-#endif  // canImport(WebKit)
+}

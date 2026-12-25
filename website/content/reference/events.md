@@ -16,10 +16,6 @@ For inline HTML, the event `url` is `baseUrl` on iOS and `about:blank` on Androi
 
 When a new load interrupts the current one, iOS emits `onError` with domain `NSURLErrorDomain` and code `-999`. Android emits no error.
 
-::: warning Known problem on Android
-If `source` changes while another load is running, `onLoad` and `onLoadEnd` might not fire for the new page.
-:::
-
 ## Navigation state
 
 `WebViewNavigationState` contains `url`, `title`, `loading`, `canGoBack`, and `canGoForward`. Navigation changes include SPA history updates.

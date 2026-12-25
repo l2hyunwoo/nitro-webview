@@ -1654,20 +1654,6 @@ class WebViewEngine(
       return out.toTypedArray()
     }
 
-    /** Internal builders retained as test seams; a native request ID is mandatory. */
-    @JvmStatic
-    internal fun buildBlobReaderScript(
-      blobUrl: String,
-      suggestedName: String,
-      requestId: String,
-    ): String = NitroWebViewBlobDownloads.readerScript(NitroWebViewBlobDownloads.Request(requestId, blobUrl, suggestedName))
-
-    @JvmStatic
-    internal fun parseBlobEnvelope(
-      raw: String?,
-      request: NitroWebViewBlobDownloads.Request,
-    ): NitroWebViewBlobDownloads.Result? = NitroWebViewBlobDownloads.parse(raw, request)
-
     /**
      * Pipeline that mirrors the per-instance [setCookie] body 1:1 but
      * uses an injectable [writer] so unit tests can verify both the

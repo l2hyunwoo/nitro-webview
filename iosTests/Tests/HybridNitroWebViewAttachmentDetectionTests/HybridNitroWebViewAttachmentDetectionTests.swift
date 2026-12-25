@@ -1,54 +1,8 @@
 import XCTest
+@testable import NitroWebViewSource
 
-/// Tests for the attachment-detection helper in
-/// `ios/HybridNitroWebView.swift` that takes an `HTTPURLResponse` plus a
-/// `canShowMIMEType` flag and returns a `Bool` indicating whether the
-/// response should be treated as a download (true when
-/// `Content-Disposition` `hasPrefix("attachment")` OR `canShowMIMEType` is
-/// false).
-///
-/// The production helper lives at the top level of
-/// `ios/HybridNitroWebView.swift` as
-/// `HybridNitroWebView.shouldTreatAsDownload(response:canShowMIMEType:)`.
-/// As with every other iOS unit test in this harness, the production
-/// class cannot be linked into this SwiftPM macOS host harness because
-/// it transitively depends on Nitro-generated bridge symbols
-/// (`HybridNitroWebViewSpec`, `NitroModules`) that only resolve at
-/// CocoaPods install time. The probe below is a **byte-for-byte mirror**
-/// of the production function — any future change in the production
-/// helper must be ported here so the contract continues to be exercised.
-///
-/// Coverage:
-///   1. attachment header
-///   2. inline header
-///   3. missing header with unsupported MIME
-///   4. supported inline MIME
-///
-/// We also pin a handful of close-cousin behaviors (case-insensitive
-/// prefix match, leading whitespace tolerance, nil response fallback) so
-/// regressions in the parser surface here rather than only in real
-/// device testing.
-
-/// Faithful mirror of the production
-/// `HybridNitroWebView.shouldTreatAsDownload(response:canShowMIMEType:)`.
-/// Kept verbatim so any divergence in the production class is reflected
-/// here when the change is ported.
-fileprivate enum AttachmentDetectionProbe {
-  static func shouldTreatAsDownload(
-    response: HTTPURLResponse?,
-    canShowMIMEType: Bool
-  ) -> Bool {
-    if let disposition = response?
-      .value(forHTTPHeaderField: "Content-Disposition") {
-      let trimmed = disposition
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .lowercased()
-      if trimmed.hasPrefix("attachment") { return true }
-    }
-    if !canShowMIMEType { return true }
-    return false
-  }
-}
+/// Tests for `NitroWebViewResponseRules.shouldTreatAsDownload`, the predicate
+/// `WebViewEngine` uses to turn a navigation response into a download.
 
 final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
 
@@ -83,7 +37,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_attachmentHeader_returnsTrue_whenCanShowMIMEType_isTrue() {
     let response = makeResponse(contentDisposition: "attachment")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -101,7 +55,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
       contentDisposition: "attachment; filename=\"report.pdf\""
     )
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -118,7 +72,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_attachmentHeader_mixedCase_returnsTrue() {
     let response = makeResponse(contentDisposition: "Attachment; filename=x.bin")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -134,7 +88,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_attachmentHeader_withLeadingWhitespace_returnsTrue() {
     let response = makeResponse(contentDisposition: "   attachment; filename=x")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -151,7 +105,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_inlineHeader_withSupportedMIME_returnsFalse() {
     let response = makeResponse(contentDisposition: "inline")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -168,7 +122,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_inlineHeader_withUnsupportedMIME_returnsTrue() {
     let response = makeResponse(contentDisposition: "inline")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: false
     )
@@ -185,7 +139,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_missingHeader_withUnsupportedMIME_returnsTrue() {
     let response = makeResponse(contentDisposition: nil)
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: false
     )
@@ -203,7 +157,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_missingHeader_withSupportedMIME_returnsFalse() {
     let response = makeResponse(contentDisposition: nil)
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -220,7 +174,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   /// is skipped because there's no header to inspect, and the predicate
   /// must then defer entirely to `canShowMIMEType`.
   func test_nilResponse_supportedMIME_returnsFalse() {
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: nil,
       canShowMIMEType: true
     )
@@ -234,7 +188,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   /// `nil` HTTPURLResponse plus unsupported MIME — Rule 2 alone makes
   /// the predicate fire.
   func test_nilResponse_unsupportedMIME_returnsTrue() {
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: nil,
       canShowMIMEType: false
     )
@@ -251,7 +205,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_unrelatedDispositionType_withSupportedMIME_returnsFalse() {
     let response = makeResponse(contentDisposition: "form-data; name=\"file\"")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
@@ -268,7 +222,7 @@ final class HybridNitroWebViewAttachmentDetectionTests: XCTestCase {
   func test_emptyDispositionHeader_withSupportedMIME_returnsFalse() {
     let response = makeResponse(contentDisposition: "")
 
-    let result = AttachmentDetectionProbe.shouldTreatAsDownload(
+    let result = NitroWebViewResponseRules.shouldTreatAsDownload(
       response: response,
       canShowMIMEType: true
     )
