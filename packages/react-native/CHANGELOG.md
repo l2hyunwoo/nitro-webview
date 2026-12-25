@@ -1,5 +1,13 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.4
+
+### Patch Changes
+
+- 94a0200: On Android, `reload()` on an HTML `source` now emits `onLoadStart`, `onLoad`, and `onLoadEnd` and runs `injectedJavaScript` on old System WebViews. WebView 53 and 58 reload such a page without a start callback, and the library ignored the load. This also applies to `@nitro-webview/nitro-ui`.
+- a5d0f3a: On Android System WebViews without `DOCUMENT_START_SCRIPT`, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. On old versions such as WebView 53 and 58, neither worked. This also applies to `@nitro-webview/nitro-ui`.
+- 698ff03: Support React Native 0.89 and NitroUI 0.8. `@nitro-webview/react-native` now requires `react-native-nitro-modules` and `nitro-core` `1.0.0-nightly.145.g8bde43445887`; upgrade both together with this package. On Android, React Native 0.89 apps need a temporary Gradle setting, which the installation guide describes. `@nitro-webview/nitro-ui` stays on Nitro `1.0.0-alpha.nightly.137.gd4793c40b8b8`, the version that NitroUI pins, and accepts NitroUI `>=0.3.0 <0.9.0`.
+
 ## 1.0.0-next.3
 
 ### Minor Changes
