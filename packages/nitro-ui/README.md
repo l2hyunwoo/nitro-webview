@@ -3,7 +3,7 @@
 A WebView component for NitroUI apps, built with Nitro. Its types, props, ref methods, and events are the same as in `@nitro-webview/react-native`.
 
 > [!NOTE]
-> This is a **1.x prerelease**, published under the `next` dist-tag. It requires `nitro-core` `1.0.0-alpha.nightly.137.gd4793c40b8b8`, `nitro-ui-core` `>=0.3.0`, `nitro-ui-renderer` `>=0.3.0`, iOS 16 or later, and Android API 26 or later.
+> This is a **1.x prerelease**, published under the `next` dist-tag. It requires `nitro-core` `1.0.0-alpha.nightly.137.gd4793c40b8b8`, `nitro-ui-core` `>=0.3.0 <0.9.0`, `nitro-ui-renderer` `>=0.3.0 <0.9.0`, iOS 16 or later, and Android API 26 or later.
 
 ## Installation
 
