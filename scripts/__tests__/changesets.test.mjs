@@ -47,7 +47,11 @@ function fixture(t) {
     join(cwd, '.yarnrc.yml'),
     `yarnPath: ${JSON.stringify(join(root, '.yarn/releases/yarn-4.15.0.cjs'))}\nnodeLinker: node-modules\n`
   )
-  for (const file of [...docs, 'scripts/doc-versions.mjs'])
+  for (const file of [
+    ...docs,
+    'scripts/doc-versions.mjs',
+    '.github/workflows/ci.yml',
+  ])
     cpSync(join(root, file), join(cwd, file))
   writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.yarn/\noutput\n')
   writeFileSync(
@@ -171,4 +175,19 @@ test('documentation check rejects a stale version or peer range', (t) => {
     assert(result.stderr.includes(file), result.stderr)
     writeFileSync(path, valid)
   }
+})
+
+test('documentation check rejects a CI matrix without the oldest supported versions', (t) => {
+  const { cwd, run } = fixture(t)
+  run('node', ['scripts/doc-versions.mjs', '--write'])
+  const path = join(cwd, '.github/workflows/ci.yml')
+  const minimum = manifest.peerDependencies['react-native'].match(/[\d.]+/)[0]
+  const valid = readFileSync(path, 'utf8')
+  writeFileSync(path, valid.replace(`rn: ${minimum}`, 'rn: 0.99.0'))
+  const result = spawnSync('node', ['scripts/doc-versions.mjs'], {
+    cwd,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 1)
+  assert(result.stderr.includes(`must have "rn: ${minimum}"`), result.stderr)
 })

@@ -149,17 +149,26 @@ jobs:
 
   package-smoke:
     name: Packed consumer (${{ matrix.label }})
-    needs: validate
+    needs: [changes, validate]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
+        # "lower" is the oldest version in each peer range; scripts/doc-versions.mjs checks it.
         include:
           - label: lower
             react: 19.3.0
             rn: 0.88.0
+            nitro: 0.37.2
+          - label: latest 0.88
+            react: 19.3.1
+            rn: 0.88.2
+            nitro: 0.37.2
+          - label: first 0.89
+            react: 19.3.0
+            rn: 0.89.0
             nitro: 0.37.2
           - label: upper
             react: 19.3.1
@@ -192,6 +201,23 @@ jobs:
 
       - name: Check tarball files and isolated public types
         run: yarn test:package
+
+      - name: Setup JDK 17
+        if: ${{ matrix.label == 'lower' && needs.changes.outputs.android == 'true' }}
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # Type checks do not compile native code, so also build the oldest supported app.
+      # Android only: iOS would need another macOS runner.
+      - name: Build a new Android app with the package
+        if: ${{ matrix.label == 'lower' && needs.changes.outputs.android == 'true' }}
+        run: |
+          set -euo pipefail
+          bash scripts/create-packed-app.sh "$RUNNER_TEMP/packed-app"
+          cd "$RUNNER_TEMP/packed-app/android"
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64
 
   robolectric:
     name: Android unit tests (Robolectric)
