@@ -358,6 +358,9 @@ class WebViewEngine(
   var onLoadStart: ((event: WebViewLoadEvent) -> Unit)? = null
   private var loadActive = false
   private var loadFailed = false
+
+  /** [reload] was called and onPageStarted has not answered it yet. */
+  private var reloadPending = false
   private var pendingHttpErrorUrl: String? = null
   private var loadUrl: String? = null
   private var loadEventUrl = ""
@@ -502,6 +505,10 @@ class WebViewEngine(
 
   fun reload() {
     postIfAvailable {
+      if (!loadActive) {
+        reloadPending = true
+        loadProgress = 0
+      }
       navigationDecisions.cancel()
       view.reload()
     }
@@ -964,6 +971,7 @@ class WebViewEngine(
       loadUrl = url
       loadProgress = 0
       loadActive = true
+      reloadPending = false
       // Chromium can report the response error before onPageStarted.
       loadFailed = pendingHttpErrorUrl == url
       pendingHttpErrorUrl = null
@@ -980,6 +988,8 @@ class WebViewEngine(
       // After an interrupted HTML load, WebView reports that page's base URL when the next page
       // finishes. Progress is 100 only when the started page is done, so trust it over the URL.
       val completed = loadProgress == 100
+      // Old WebViews (58, for example) reload an HTML source without calling onPageStarted.
+      if (!loadActive && reloadPending && completed) onPageStarted(view, url, null)
       if (destroyed || !loadActive || (!completed && url != loadUrl)) return
       if (!supportsDocumentStartScript) injectStartScripts()
       val script = injectedJavaScript
