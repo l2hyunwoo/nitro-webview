@@ -28,14 +28,26 @@ The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promi
 
 | Platform | Behavior |
 | --- | --- |
-| Android | Nominal 250 ms monotonic wait budget. Timeout, rejection, interruption, and recoverable callback failures allow the request. Late results are ignored. |
+| Android, `@nitro-webview/react-native` | Nominal 250 ms monotonic wait budget. Timeout, rejection, interruption, and recoverable callback failures allow the request. Late results are ignored. |
+| Android, `@nitro-webview/nitro-ui` | No wait and no library timeout. See [late answers in NitroUI](#late-answers-in-nitroui). |
 | iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, view removal, or content-process termination cancel pending decisions. |
 
-Android cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise.
+On Android, `@nitro-webview/react-native` cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise. The wait stops the main thread, and React Native timers run there. A Promise that needs `setTimeout` or `fetch` always misses the 250 ms, so the request is allowed.
+
+### Late answers in NitroUI
+
+On Android, `@nitro-webview/nitro-ui` applies a `boolean` immediately. The same is true for a Promise that does not wait for a timer, the network, or native code, such as the one from `createOriginWhitelistGuard`.
+
+For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. Exceptions and rejections allow the request. Without an answer, the page does not open.
+
+- A new navigation, a `source` change, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, or view removal discards the pending answer.
+- The page opens the URL again with `location.href`. The user gesture is lost, and `location.replace()` adds a history entry.
+- If the app's own `source` load was redirected, or `javaScriptEnabled` is `false`, the app loads the URL instead. The request then has no `Referer` or `source` headers, and it can include `SameSite=Strict` cookies.
+- An iframe cannot be opened again. With `interceptSubframeNavigation`, a late answer always blocks the iframe request.
+
+Return a `boolean` when you can.
 
 ### Coverage
-
-In `@nitro-webview/nitro-ui`, this hook cannot block navigation on Android yet. See [known problems](../reference/events.md#load-lifecycle).
 
 Android app-initiated `source` loads and POST requests do not enter this hook. Subresources are outside its contract. Android iframe interception is opt-in with `interceptSubframeNavigation`; iOS delivers iframe requests without this flag.
 
