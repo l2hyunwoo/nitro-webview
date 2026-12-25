@@ -27,6 +27,12 @@
 
 `nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
 
+## 0.2.2에서 0.3.0으로 전환 {#from-0-2-2-to-0-3-0}
+
+0.3.0의 peer 범위는 React Native `~0.88.0`, React `^19.3.0`, Nitro Modules `^0.37.1`입니다. 세 의존성을 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native 0.85를 유지해야 한다면 `nitro-webview@0.2.2`를 사용하세요.
+
+Prop·메서드·이벤트와 그 동작은 같습니다. TypeScript에서 일반 React `ref`의 타입은 React Native의 `HostInstance`로 바뀝니다. Android Gradle Plugin 9에 내장된 Kotlin을 사용하는 앱에서도 라이브러리를 빌드할 수 있습니다.
+
 ## 0.2.1에서 0.2.2로 전환 {#from-0-2-1-to-0-2-2}
 
 이벤트 prop과 `hybridRef`에 일반 함수를 전달할 수 있습니다. 기존 `callback(fn)`과 비동기 탐색 핸들러도 계속 지원합니다. 핸들러를 제거하려면 `undefined`를 전달하세요. 컴포넌트가 네이티브 콜백 형식을 처리하며, 이벤트 payload와 탐색 대기 동작은 같습니다. 일반 React `ref`는 WebView 메서드가 아닌 host view를 제공합니다.

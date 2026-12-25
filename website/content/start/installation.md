@@ -37,13 +37,20 @@ For a NitroUI app, use `@nitro-webview/nitro-ui`. Its [README](https://github.co
 
 ## iOS
 
-Nitro Modules 1.0 links through Swift Package Manager, not CocoaPods. To convert an app that uses CocoaPods, commit your changes, then run this in your app:
+Nitro Modules 1.0 links through Swift Package Manager (SPM), not CocoaPods. Every native dependency of your app needs a `Package.swift`.
 
-```sh
-npx react-native spm add --deintegrate
-```
+1. Set your app's iOS deployment target to 16.0 or later. Do this first: the SPM setup copies the value.
+2. If the app already uses SPM, as new React Native 0.89 apps do, run:
 
-This runs `pod deintegrate` and removes the React Native lines from your `Podfile`. After the conversion, run `npx react-native spm` to update the packages. A new app with an unchanged `Podfile`, committed to git, needs only `npx react-native spm`.
+   ```sh
+   npx react-native spm update
+   ```
+
+   If the app uses CocoaPods, commit your changes, then convert it. This also runs `pod deintegrate`:
+
+   ```sh
+   npx react-native spm add --deintegrate
+   ```
 
 Build and run the app again. A Metro reload cannot install native bindings.
 
@@ -55,6 +62,33 @@ For camera, microphone, location, and file inputs, configure only the permission
 
 The library declares Mozilla's Maven repository for `org.mozilla.components:support-utils`.
 If your app manages dependency repositories centrally, include `maven { url "https://maven.mozilla.org/maven2" }` in that repository list.
+
+### React Native 0.89 on Android
+
+Nitro Modules 1.0 prereleases do not yet set the C++ flags that React Native 0.89 needs. Without them, `react-native-nitro-modules` fails to build with `'folly/folly-config.h' file not found`. Until a Nitro release fixes this, add the following to the end of your app's `android/build.gradle`:
+
+```groovy
+// Remove this block when a react-native-nitro-modules release sets these flags itself.
+subprojects { subproject ->
+    if (subproject.name == "react-native-nitro-modules") {
+        subproject.plugins.withId("com.android.library") {
+            subproject.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+                "-DRN_SERIALIZABLE_STATE",
+                "-DFOLLY_NO_CONFIG=1",
+                "-DFOLLY_HAVE_CLOCK_GETTIME=1",
+                "-DFOLLY_USE_LIBCPP=1",
+                "-DFOLLY_CFG_NO_COROUTINES=1",
+                "-DFOLLY_MOBILE=1",
+                "-DFOLLY_HAVE_RECVMMSG=1",
+                "-DFOLLY_HAVE_PTHREAD=1",
+                "-DFOLLY_HAVE_XSI_STRERROR_R=1"
+            )
+        }
+    }
+}
+```
+
+React Native 0.88, iOS, and NitroUI apps do not need this step.
 
 ## Expo
 
