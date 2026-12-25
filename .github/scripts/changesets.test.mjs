@@ -81,6 +81,20 @@ function fixture(t, version = "1.0.0-next.0") {
   ]) {
     cpSync(join(root, file), join(cwd, file));
   }
+  // The lower rows match the peer ranges in setVersion().
+  mkdirSync(join(cwd, ".github/workflows"), { recursive: true });
+  writeFileSync(
+    join(cwd, ".github/workflows/ci.yml"),
+    [
+      ["react-native", "0.90.0"],
+      ["nitro-ui", "0.4.0"],
+    ]
+      .map(
+        ([name, host]) =>
+          `          - package: ${name}\n            label: lower\n            host: ${host}\n`,
+      )
+      .join(""),
+  );
   writeFileSync(
     join(cwd, ".yarnrc.yml"),
     `yarnPath: ${JSON.stringify(join(root, ".yarn/releases/yarn-4.15.0.cjs"))}\nnodeLinker: node-modules\n`,
@@ -249,6 +263,25 @@ test("the documentation check rejects a stale value and a missing sentence", (t)
     });
     assert.equal(result.status, 1);
     assert.match(result.stdout + result.stderr, message);
+  }
+});
+
+test("the documentation check rejects a CI matrix without the oldest supported version", (t) => {
+  const { cwd, run } = fixture(t);
+  run("node", ["scripts/doc-versions.mjs", "--write"]);
+  const path = join(cwd, ".github/workflows/ci.yml");
+  const valid = readFileSync(path, "utf8");
+  for (const minimum of ["0.90.0", "0.4.0"]) {
+    writeFileSync(path, valid.replace(minimum, "0.99.0"));
+    const result = spawnSync("node", ["scripts/doc-versions.mjs"], {
+      cwd,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 1);
+    assert.ok(
+      result.stderr.includes(`must have "host: ${minimum}"`),
+      result.stderr,
+    );
   }
 });
 
