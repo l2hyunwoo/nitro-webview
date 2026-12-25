@@ -3,6 +3,7 @@ import { Platform } from 'nitro-ui-core'
 import { Text, View } from 'nitro-ui-renderer'
 import {
   NitroWebView,
+  createOriginWhitelistGuard,
   type NitroWebViewErrorEvent,
   type NitroWebViewType,
   type WebViewLoadEvent,
@@ -59,8 +60,13 @@ export function App() {
       }
       if (view.current) {
         await runMembers(view.current)
-        await runEvents(Platform.OS, view.current, setSource, report, (action) =>
-          console.info(`SMOKE nitro-ui host ${action}`)
+        await runEvents(
+          Platform.OS,
+          view.current,
+          setSource,
+          report,
+          (action) => console.info(`SMOKE nitro-ui host ${action}`),
+          createOriginWhitelistGuard
         )
       }
       setStatus(summary())
@@ -70,7 +76,8 @@ export function App() {
   const onMessage = (event: WebViewMessageEvent) => {
     eventProps.onMessage(event)
     console.info(`NITROUI_MESSAGE ${event.nativeEvent.data}`)
-    setStatus(event.nativeEvent.data)
+    // A long label would push the WebView away from the tap that smoke.sh sends.
+    setStatus(event.nativeEvent.data.slice(0, 80))
   }
 
   return (
