@@ -99,5 +99,8 @@
     "useTabs": false,
     "semi": false
   },
-  "packageManager": "yarn@4.15.0"
+  "packageManager": "yarn@4.15.0",
+  "resolutions": {
+    "@actions/http-client@npm:^2.0.1": "^3.0.2"
+  }
 }
