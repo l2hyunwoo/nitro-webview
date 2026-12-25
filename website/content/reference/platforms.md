@@ -6,6 +6,15 @@ Nitro WebView supports Android and iOS native views. There is no web, macOS, Win
 
 See the [installation requirements](../start/installation.md#requirements) for the supported React Native, React, and Nitro Modules versions and the minimum Android and iOS versions.
 
+| React Native | React | Nitro Modules | iOS | Android |
+| --- | --- | --- | --- | --- |
+| 0.88.0 | 19.3.0 | 0.37.2 | Checked | Checked |
+| 0.88.2 | 19.3.1 | 0.37.2 | Checked | Checked |
+| 0.89.0 | 19.3.0 | 0.37.2 | Types only | Types only |
+| 0.89.1 | 19.3.1 | 0.37.2 | Checked | Checked |
+
+"Checked" means that a new app with the npm package passed the repository's smoke run on an iOS simulator or an Android emulator. "Types only" means that the package installs and its TypeScript types compile; nobody has run the app.
+
 An API minimum is not a device-validation result. Future versions inside a peer range still need validation.
 
 ## Behavior differences
