@@ -74,6 +74,14 @@ final class NitroWebViewSourceHandler {
       .merging(request) { _, new in new }
   }
 
+  /// `nil` (unset) keeps the protocol default, like `true`.
+  static func cachePolicy(forCacheEnabled cacheEnabled: Bool?)
+    -> URLRequest.CachePolicy {
+    return cacheEnabled == false
+      ? .reloadIgnoringLocalCacheData
+      : .useProtocolCachePolicy
+  }
+
   /// Builds the request used by the actual WKWebView load path.
   static func makeRequest(
     uri: String, method: String? = nil, body: String? = nil,

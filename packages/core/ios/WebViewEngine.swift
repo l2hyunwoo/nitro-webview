@@ -383,7 +383,7 @@ final class WebViewEngine:
 
   /// Consumed in `applySource` when building the next `URLRequest`
   /// (WKWebView has no global cache switch). Stored here; see
-  /// `Self.cachePolicy(forCacheEnabled:)`.
+  /// `NitroWebViewSourceHandler.cachePolicy(forCacheEnabled:)`.
   var cacheEnabled: Bool?
 
   // Media configuration is captured at the first afterUpdate. Remount to
@@ -442,18 +442,14 @@ final class WebViewEngine:
     }
   }
 
-  /// Clear the cache-shaped record types (`Self.cacheDataTypes()`) from the
-  /// view's data store.
+  /// Clear the cache-shaped record types from the view's data store.
   func clearCache(_ complete: @escaping (Result<Void, Error>) -> Void) {
     NitroWebViewMainThread.run { [weak self] in
       guard let self, !self.isDropped, let store = self.webView?.configuration.websiteDataStore else {
       complete(.failure(Self.stateError()))
         return
     }
-    store.removeData(
-      ofTypes: Self.cacheDataTypes(),
-      modifiedSince: .distantPast
-    ) {
+    NitroWebViewWebsiteData.clearCache(in: store) {
       complete(.success(()))
     }
     }
@@ -481,14 +477,6 @@ final class WebViewEngine:
       _ = webView.becomeFirstResponder()
       complete(.success(()))
     }
-  }
-
-  /// Cache-only website-data record types for `clearCache()`. Standalone
-  /// static helper so host-side XCTest can pin the exact `Set<String>`
-  /// (`{disk, memory}`) without a live `WKWebView` — same rationale as
-  /// `shouldTreatAsDownload`. Deliberately excludes cookies/localStorage.
-  static func cacheDataTypes() -> Set<String> {
-    [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
   }
 
   func evaluateJavaScript(code: String, _ complete: @escaping (Result<String, Error>) -> Void) {
@@ -576,7 +564,10 @@ final class WebViewEngine:
       complete(.failure(Self.stateError()))
         return
     }
-    guard let httpCookie = Self.toHTTPCookie(cookie, fallbackUrl: url) else {
+    guard let httpCookie = NitroWebViewHTTPCookie.make(
+      name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
+      expires: cookie.expires, secure: cookie.secure, fallbackUrl: url
+    ) else {
       complete(.failure(NSError(
         domain: "NitroWebView",
         code: -1,
@@ -591,26 +582,16 @@ final class WebViewEngine:
     }
   }
 
-  /// Drop every cookie stored in this view's data store via the
-  /// `WKWebsiteDataStore` bulk-removal API.
-  ///
-  /// `modifiedSince: .distantPast` is the canonical "everything ever" lower
-  /// bound — every cookie has a `modifiedSince` strictly after the distant
-  /// past, so the call clears the store wholesale rather than touching only
-  /// recently-modified entries. `complete` runs
-  /// once WebKit reports the removal is complete (which is the moment the
-  /// next call to `httpCookieStore.getAllCookies` is guaranteed to see an
-  /// empty jar).
+  /// Drop every cookie stored in this view's data store. `complete` runs once
+  /// WebKit reports the removal is complete, so a following `getAllCookies`
+  /// sees an empty jar.
   func clearCookies(_ complete: @escaping (Result<Void, Error>) -> Void) {
     NitroWebViewMainThread.run { [weak self] in
       guard let self, !self.isDropped, let store = self.webView?.configuration.websiteDataStore else {
       complete(.failure(Self.stateError()))
         return
     }
-    store.removeData(
-      ofTypes: [WKWebsiteDataTypeCookies],
-      modifiedSince: .distantPast
-    ) {
+    NitroWebViewWebsiteData.clearCookies(in: store) {
       complete(.success(()))
     }
     }
@@ -624,7 +605,7 @@ final class WebViewEngine:
         let request = try NitroWebViewSourceHandler.makeRequest(
           uri: uri.uri, method: uri.method?.stringValue, body: uri.body,
           headers: Self.mergeHeaders(defaults: defaultHeaders, perRequest: uri.headers),
-          cachePolicy: Self.cachePolicy(forCacheEnabled: cacheEnabled)
+          cachePolicy: NitroWebViewSourceHandler.cachePolicy(forCacheEnabled: cacheEnabled)
         )
         appliedSource = source
         webView.load(request)
@@ -881,17 +862,10 @@ final class WebViewEngine:
     }
 
     /// File-download detection: when the response should be treated as a
-    /// download (per `WebViewEngine.shouldTreatAsDownload`), cancel
+    /// download (per `NitroWebViewResponseRules.shouldTreatAsDownload`), cancel
     /// the navigation and emit `onFileDownload` with metadata distilled
     /// from the HTTP response. The WebView remains on the previous page —
     /// JS decides what to do with the URL.
-    ///
-    /// The "treat as download" predicate is centralized in
-    /// `WebViewEngine.shouldTreatAsDownload(response:canShowMIMEType:)`
-    /// so it can be exercised by `swift test` on the macOS host without
-    /// instantiating a real `WKWebView`. The two inputs (the
-    /// `HTTPURLResponse` and the `canShowMIMEType` flag) are the same ones
-    /// the production delegate observes.
     func webView(
       _ webView: WKWebView,
       decidePolicyFor navigationResponse: WKNavigationResponse,
@@ -901,7 +875,7 @@ final class WebViewEngine:
       // `.download` so WebKit streams the bytes to a temp file (no
       // base64-over-bridge), then emit `onFileDownload` with the local
       // `file://` URL from `download(_:didFinishDownloading:)`.
-      if WebViewEngine.isBlobDownload(
+      if NitroWebViewResponseRules.isBlobDownload(
         response: navigationResponse.response,
         canShowMIMEType: navigationResponse.canShowMIMEType
       ) {
@@ -910,7 +884,7 @@ final class WebViewEngine:
       }
       let httpResponse = navigationResponse.response as? HTTPURLResponse
       emitHttpErrorIfNeeded(for: navigationResponse)
-      let isDownload = WebViewEngine.shouldTreatAsDownload(
+      let isDownload = NitroWebViewResponseRules.shouldTreatAsDownload(
         response: httpResponse,
         canShowMIMEType: navigationResponse.canShowMIMEType
       )
@@ -926,7 +900,7 @@ final class WebViewEngine:
       // Main-frame HTTP failures must be emitted before the download/allow decision.
       if response.isForMainFrame,
          let http = response.response as? HTTPURLResponse,
-         let mapped = WebViewEngine.httpError(from: http) {
+         let mapped = NitroWebViewResponseRules.httpError(from: http) {
         failed = true
         owner?.emitHttpError(mapped)
       }
@@ -966,83 +940,6 @@ final class WebViewEngine:
     }
   }
 
-  /// Decide whether a navigation response should be treated as a file
-  /// download.
-  ///
-  /// Inputs:
-  ///   * `response`         — the `HTTPURLResponse` for the navigation
-  ///                          (may be `nil` when the response is not HTTP;
-  ///                          in that case only `canShowMIMEType` decides).
-  ///   * `canShowMIMEType`  — the WKWebView's own assessment of whether it
-  ///                          can render the response's MIME type inline
-  ///                          (mirrors `WKNavigationResponse.canShowMIMEType`).
-  ///
-  /// Contract (`true` ⇔ "treat as download"):
-  ///   1. The response carries `Content-Disposition` whose value begins
-  ///      with `"attachment"` (case-insensitive, leading whitespace
-  ///      tolerated) — RFC 6266 §4.2 says `attachment` is the explicit
-  ///      server signal to download rather than render. This rule wins
-  ///      even when `canShowMIMEType` is true (e.g. a server forces a
-  ///      `.pdf` to download instead of rendering).
-  ///   2. OR `canShowMIMEType` is `false` — WebKit cannot render the
-  ///      response, so the only reasonable UX is to treat it as a
-  ///      download.
-  ///   3. Otherwise (`Content-Disposition` absent or starts with `"inline"`
-  ///      AND `canShowMIMEType == true`) — let the WebView render the
-  ///      response inline.
-  ///
-  /// Why a standalone static helper:
-  ///   * Same reason `parseContentDispositionFilename` is standalone —
-  ///     the predicate can then be exercised by host-side XCTest without
-  ///     dragging in Nitro/WKWebView bridge symbols (see the
-  ///     `AttachmentDetectionProbe` in
-  ///     `iosTests/Tests/WebViewEngineAttachmentDetectionTests/`).
-  ///   * Keeps the decision out of the `WKNavigationDelegate` callback
-  ///     so future contributors can extend it (e.g. honor a future
-  ///     `download` attribute hint) in one place.
-  /// Whether a `blob:` navigation response should route through
-  /// `WKDownloadDelegate` rather than render inline. Requires
-  /// `canShowMIMEType == false`: an inline-renderable blob (e.g. an image the
-  /// page navigates to) should still display, not download. Static, host-testable.
-  static func isBlobDownload(
-    response: URLResponse,
-    canShowMIMEType: Bool
-  ) -> Bool {
-    guard response.url?.scheme?.lowercased() == "blob" else { return false }
-    return !canShowMIMEType
-  }
-
-  static func shouldTreatAsDownload(
-    response: HTTPURLResponse?,
-    canShowMIMEType: Bool
-  ) -> Bool {
-    // Rule 1: explicit `Content-Disposition: attachment` always wins.
-    if let disposition = response?
-      .value(forHTTPHeaderField: "Content-Disposition") {
-      let trimmed = disposition
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .lowercased()
-      if trimmed.hasPrefix("attachment") { return true }
-    }
-    // Rule 2: WebKit can't render the response inline.
-    if !canShowMIMEType { return true }
-    // Rule 3: render inline.
-    return false
-  }
-
-  /// Map the `cacheEnabled` prop to the `URLRequest.cachePolicy` used for
-  /// the next `source`-triggered navigation. `false` bypasses the local
-  /// cache (`.reloadIgnoringLocalCacheData`); `true` or `nil` (unset) uses
-  /// the protocol default (`.useProtocolCachePolicy`). Standalone static so
-  /// it can be exercised by `swift test` on the macOS host without a real
-  /// `WKWebView`.
-  static func cachePolicy(forCacheEnabled cacheEnabled: Bool?)
-    -> URLRequest.CachePolicy {
-    return cacheEnabled == false
-      ? .reloadIgnoringLocalCacheData
-      : .useProtocolCachePolicy
-  }
-
   fileprivate func emitLoadStart() {
     onLoadStart?(WebViewLoadEvent(nativeEvent: snapshotNavigationState()))
   }
@@ -1072,21 +969,6 @@ final class WebViewEngine:
       )
     )
     onError?(payload)
-  }
-
-  /// Map an `HTTPURLResponse` to a [MappedHttpError] when the status is a
-  /// 4xx/5xx error, otherwise `nil` (a 2xx/3xx response is not an error).
-  /// Standalone + static so it can be exercised by host-side XCTest with a
-  /// hand-built `HTTPURLResponse` — no `WKWebView` needed. Deliberately NOT
-  /// folded into `NitroWebViewErrorMapper`: an HTTP error carries a
-  /// `statusCode` but no `NSError` code/domain (Stamp coupling avoided).
-  static func httpError(from response: HTTPURLResponse) -> MappedHttpError? {
-    guard (400...599).contains(response.statusCode) else { return nil }
-    return MappedHttpError(
-      statusCode: response.statusCode,
-      url: response.url?.absoluteString ?? "",
-      description: HTTPURLResponse.localizedString(forStatusCode: response.statusCode)
-    )
   }
 
   fileprivate func emitHttpError(_ mapped: MappedHttpError) {
@@ -1145,50 +1027,22 @@ final class WebViewEngine:
     hook(payload) { allow in complete(allow ?? true) }
   }
 
-  /// Build the cross-platform navigation payload from a WKNavigationAction.
-  ///
-  ///   * `url` — `navigationAction.request.url?.absoluteString` (empty when
-  ///     the request has no URL, defensive — WebKit always sets one in
-  ///     practice).
-  ///   * `navigationType` — mapped from `WKNavigationType` via
-  ///     `Self.navigationType(from:)`.
-  ///   * `mainDocumentURL` — `request.mainDocumentURL?.absoluteString`.
-  ///   * `isTopFrame` — `targetFrame?.isMainFrame` (the navigation targets
-  ///     the WebView's main frame).
-  ///   * `hasTargetFrame` — `targetFrame != nil` (false for `target=_blank`
-  ///     and other new-window navigations).
   static func shouldStartPayload(
     for navigationAction: WKNavigationAction
   ) -> ShouldStartLoadRequest {
-    let request = navigationAction.request
-    let url = request.url?.absoluteString ?? ""
-    let mainDoc = request.mainDocumentURL?.absoluteString
-    let target = navigationAction.targetFrame
-    return ShouldStartLoadRequest(
-      url: url,
-      navigationType: navigationType(from: navigationAction.navigationType),
-      mainDocumentURL: mainDoc,
-      isTopFrame: target?.isMainFrame,
-      hasTargetFrame: target != nil
+    let request = NitroWebViewNavigationRequest(
+      url: navigationAction.request.url,
+      mainDocumentURL: navigationAction.request.mainDocumentURL,
+      navigationType: navigationAction.navigationType,
+      targetFrameIsMainFrame: navigationAction.targetFrame?.isMainFrame
     )
-  }
-
-  /// Map a `WKNavigationType` value to the cross-platform
-  /// `WebViewNavigationType` string. Mirrors react-native-webview so RNW
-  /// call-sites continue to compile unchanged. Unknown / future cases
-  /// fall through to `.other` — RNW does the same.
-  static func navigationType(
-    from raw: WKNavigationType
-  ) -> WebViewNavigationType {
-    switch raw {
-    case .linkActivated: return .click
-    case .formSubmitted: return .formsubmit
-    case .backForward: return .backforward
-    case .reload: return .reload
-    case .formResubmitted: return .formresubmit
-    case .other: return .other
-    @unknown default: return .other
-    }
+    return ShouldStartLoadRequest(
+      url: request.url,
+      navigationType: WebViewNavigationType(fromString: request.navigationType) ?? .other,
+      mainDocumentURL: request.mainDocumentURL,
+      isTopFrame: request.isTopFrame,
+      hasTargetFrame: request.hasTargetFrame
+    )
   }
 
   /// Translate a URLResponse into the cross-platform `FileDownload`
@@ -1239,25 +1093,6 @@ final class WebViewEngine:
 
   // MARK: - Cookie helpers
 
-  static func host(forUrl raw: String) -> String? {
-    guard let url = URL(string: raw), let host = url.host else { return nil }
-    return host.lowercased()
-  }
-
-  /// Match the cookie's domain against the URL's host the same way browsers
-  /// scope cookies: exact host match, or domain suffix match when the
-  /// cookie domain is a parent (with or without a leading dot).
-  static func cookieMatchesHost(_ cookie: HTTPCookie, host: String?) -> Bool {
-    guard let host = host else { return true }
-    let domain = cookie.domain.lowercased()
-    if domain == host { return true }
-    if domain.hasPrefix(".") {
-      let bare = String(domain.dropFirst())
-      return host == bare || host.hasSuffix(domain)
-    }
-    return host.hasSuffix("." + domain)
-  }
-
   static func toCookie(_ httpCookie: HTTPCookie) -> Cookie {
     let expires: Double? = httpCookie.expiresDate.map {
       $0.timeIntervalSince1970 * 1000
@@ -1271,25 +1106,6 @@ final class WebViewEngine:
       secure: httpCookie.isSecure,
       httpOnly: httpCookie.isHTTPOnly
     )
-  }
-
-  static func toHTTPCookie(_ cookie: Cookie, fallbackUrl: String) -> HTTPCookie? {
-    let urlObj = URL(string: fallbackUrl)
-    let domain = cookie.domain ?? urlObj?.host ?? ""
-    let path = cookie.path ?? "/"
-    var props: [HTTPCookiePropertyKey: Any] = [
-      .name: cookie.name,
-      .value: cookie.value,
-      .domain: domain,
-      .path: path,
-    ]
-    if let exp = cookie.expires {
-      props[.expires] = Date(timeIntervalSince1970: exp / 1000.0)
-    }
-    if cookie.secure == true {
-      props[.secure] = "TRUE"
-    }
-    return HTTPCookie(properties: props)
   }
 
   fileprivate func emitDownloadError(_ error: Error, url: String?) {
@@ -1445,17 +1261,6 @@ fileprivate final class UIDelegate: NSObject, WKUIDelegate {
     }
     return nil
   }
-}
-
-// MARK: - HTTP-error value type
-
-/// Result of mapping an `HTTPURLResponse` 4xx/5xx status into the
-/// cross-platform `onHttpError` payload fields. `Equatable` so host-side
-/// XCTest can assert per-field equality against a hand-built response.
-struct MappedHttpError: Equatable {
-  let statusCode: Int
-  let url: String
-  let description: String
 }
 
 // MARK: - UIScrollViewDelegate (scroll stream)
