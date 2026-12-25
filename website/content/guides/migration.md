@@ -7,13 +7,19 @@ Nitro WebView shares familiar WebView concepts, but migration requires API and b
 | Existing pattern | Nitro WebView |
 | --- | --- |
 | `WebView` import | Named `NitroWebView` export |
-| Raw event functions | Plain functions in version 0.2.2; `callback(handler)` on 0.2.1 |
-| WebView methods on React `ref` | `hybridRef={handler}` in version 0.2.2; `hybridRef={callback(handler)}` on 0.2.1 |
+| Raw event functions | Plain functions since 0.2.2; `callback(handler)` on 0.2.1 |
+| WebView methods on React `ref` | `hybridRef={handler}` since 0.2.2; `hybridRef={callback(handler)}` on 0.2.1 |
 | `originWhitelist` prop | `createOriginWhitelistGuard` in the navigation callback |
 | Synchronous interception assumptions | Public `boolean \| Promise<boolean>` with platform-specific timing |
 | Page `ReactNativeWebView.postMessage` | Same string contract |
 
 Only documented props are implemented. There is no automatic equivalent for every react-native-webview prop. Check [props](../reference/props.md) and [platform support](../reference/platforms.md).
+
+## From 0.2.2 to 0.3.0 {#from-0-2-2-to-0-3-0}
+
+Version 0.3.0 changes the peer ranges to React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`. Upgrade these dependencies together, then rebuild both native apps. If your app must stay on React Native 0.85, keep `nitro-webview@0.2.2`.
+
+Props, methods, events, and their behavior are unchanged. In TypeScript, the normal React `ref` is now typed as React Native's `HostInstance`. Android apps that use the Kotlin support built into Android Gradle Plugin 9 can build the library.
 
 ## From 0.2.1 to 0.2.2 {#from-0-2-1-to-0-2-2}
 

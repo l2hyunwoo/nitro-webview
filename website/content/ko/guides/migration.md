@@ -7,13 +7,19 @@
 | 기존 패턴 | Nitro WebView |
 | --- | --- |
 | `WebView` import | Named export인 `NitroWebView` |
-| 일반 이벤트 함수 | 0.2.2는 일반 함수, 0.2.1은 `callback(handler)` |
-| React `ref`의 WebView 메서드 | 0.2.2는 `hybridRef={handler}`, 0.2.1은 `hybridRef={callback(handler)}` |
+| 일반 이벤트 함수 | 0.2.2부터 일반 함수, 0.2.1은 `callback(handler)` |
+| React `ref`의 WebView 메서드 | 0.2.2부터 `hybridRef={handler}`, 0.2.1은 `hybridRef={callback(handler)}` |
 | `originWhitelist` prop | 탐색 콜백에 `createOriginWhitelistGuard` 적용 |
 | 동기 가로채기 가정 | 공개 `boolean \| Promise<boolean>`과 플랫폼별 대기 동작 |
 | 페이지의 `ReactNativeWebView.postMessage` | 같은 문자열 계약 |
 
 문서에 있는 prop만 구현합니다. react-native-webview의 모든 prop에 대응하는 기능이 있는 것은 아닙니다. [Props](../reference/props.md)와 [플랫폼 지원](../reference/platforms.md)을 확인하세요.
+
+## 0.2.2에서 0.3.0으로 전환 {#from-0-2-2-to-0-3-0}
+
+0.3.0의 peer 범위는 React Native `~0.88.0`, React `^19.3.0`, Nitro Modules `^0.37.1`입니다. 세 의존성을 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native 0.85를 유지해야 한다면 `nitro-webview@0.2.2`를 사용하세요.
+
+Prop·메서드·이벤트와 그 동작은 같습니다. TypeScript에서 일반 React `ref`의 타입은 React Native의 `HostInstance`로 바뀝니다. Android Gradle Plugin 9에 내장된 Kotlin을 사용하는 앱에서도 라이브러리를 빌드할 수 있습니다.
 
 ## 0.2.1에서 0.2.2로 전환 {#from-0-2-1-to-0-2-2}
 
