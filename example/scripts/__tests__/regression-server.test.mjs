@@ -320,3 +320,17 @@ test('interaction handshake round trips, acknowledges, and resets without record
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('fixture pages escape request data', async t => {
+  const server = createRegressionServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const body = '</script><script>alert(1)</script>';
+  const posted = await (await fetch(`${base}/target`, { method: 'POST', body })).text();
+  assert.equal(posted.split('<script>').length, 2);
+  assert.ok(posted.includes('\\u003c/script>'));
+  const page = await (await fetch(`${base}/window-fixture?a=1&apos;,alert(1),&apos;\\`)).text();
+  assert.match(page, /onclick="window\.open\('\/popup-script\?a=1&amp;apos;,alert\(1\),&amp;apos;%5C','_blank'\)"/);
+  assert.match(page, /href="\/popup-blank\?a=1&amp;apos;/);
+});
