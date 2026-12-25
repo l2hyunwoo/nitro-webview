@@ -1,5 +1,6 @@
 package io.github.l2hyunwoo.nitro.webview
 
+import android.os.Looper
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.uimanager.ThemedReactContext
 import com.margelo.nitro.core.Callback
@@ -10,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Replays WebView callback sequences recorded on a device. */
@@ -93,6 +95,38 @@ class HybridNitroWebViewLoadEventsTest {
     progress(100)
     finished(NEW)
     finished(NEW)
+    finished(OLD)
+    assertEquals(listOf("start", "load", "end"), events)
+  }
+
+  @Test
+  fun `reload without a start callback still emits one load`() {
+    started(OLD)
+    progress(100)
+    finished(OLD)
+    events.clear()
+    hybrid.reload()
+    shadowOf(Looper.getMainLooper()).idle()
+    finished(OLD)
+    assertEquals(emptyList<String>(), events)
+    progress(10)
+    progress(100)
+    finished(OLD)
+    finished(OLD)
+    assertEquals(listOf("start", "load", "end"), events)
+  }
+
+  @Test
+  fun `reload with a start callback emits one load`() {
+    started(OLD)
+    progress(100)
+    finished(OLD)
+    events.clear()
+    hybrid.reload()
+    shadowOf(Looper.getMainLooper()).idle()
+    started(OLD)
+    progress(100)
+    finished(OLD)
     finished(OLD)
     assertEquals(listOf("start", "load", "end"), events)
   }
