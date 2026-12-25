@@ -58,6 +58,8 @@ cd ios && pod install
 
 Version 0.x links through CocoaPods on iOS. New React Native 0.89 apps use Swift Package Manager by default, so [switch the app to CocoaPods](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#ios) first.
 
+On Android, [add Mozilla's Maven repository](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#android) to your app.
+
 `react-native-nitro-modules` is a required peer dependency. Rebuild your native app after installation.
 
 ```tsx
