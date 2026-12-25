@@ -52,7 +52,6 @@ import com.margelo.nitro.nitrowebview.WebViewSource
 import mozilla.components.support.utils.DownloadUtils
 import org.json.JSONObject
 import java.net.URLDecoder
-import java.util.concurrent.TimeUnit
 
 /**
  * Host-neutral WebView engine. Host adapters forward props and methods here,
@@ -133,6 +132,7 @@ class WebViewEngine(
 
   private val sourceHandler = NitroWebViewSourceHandler()
   private val evaluator = NitroWebViewEvaluateJavaScriptHandler()
+  private val navigationDecisions = NitroWebViewNavigationDecisions { action -> mainHandler.post(action) }
   private val blobDownloads = NitroWebViewBlobDownloads()
   private var blobDownloadTimeout: Runnable? = null
   private val htmlLoaderAdapter = AndroidWebViewHtmlLoader(view)
@@ -381,17 +381,13 @@ class WebViewEngine(
    * whether the platform blocks the navigation
    * (`true` → allow / `false` → block).
    *
-   * Because Android's `shouldOverrideUrlLoading` is a synchronous WebView
-   * callback (return `true` to block / `false` to allow), the
-   * implementation uses a nominal [SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS]
-   * millisecond budget, starting before the callback and subscription.
-   * Callback execution and OS scheduling cannot be preempted by this budget.
-   * When the timeout elapses with no resolution
-   * the navigation is allowed (mirrors react-native-webview's
-   * `RNCWebViewClient.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS`).
+   * `shouldOverrideUrlLoading` is synchronous, so the engine waits only until
+   * the host reports that JavaScript ran the hook. The host must call `finish`
+   * after an answer that the hook gives without waiting for other work.
+   * See [NitroWebViewNavigationDecisions] for later answers.
    */
   var onShouldStartLoadWithRequest: (
-    (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit) -> Unit
+    (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit, finish: () -> Unit) -> Unit
   )? = null
 
   /**
@@ -399,7 +395,7 @@ class WebViewEngine(
    * [onShouldStartLoadWithRequest] too. Default `false`.
    *
    * When `false`/`null`, sub-frame navigations are allowed without a JS
-   * round-trip so waits in [dispatchShouldStart] never stack per iframe
+   * round-trip so waits in [decideNavigation] never stack per iframe
    * (jank / ANR risk on iframe-heavy pages). Main-frame requests delivered
    * by the platform hook are intercepted regardless of this flag.
    */
@@ -491,19 +487,31 @@ class WebViewEngine(
   }
 
   fun goBack() {
-    postIfAvailable { view.goBack() }
+    postIfAvailable {
+      navigationDecisions.cancel()
+      view.goBack()
+    }
   }
 
   fun goForward() {
-    postIfAvailable { view.goForward() }
+    postIfAvailable {
+      navigationDecisions.cancel()
+      view.goForward()
+    }
   }
 
   fun reload() {
-    postIfAvailable { view.reload() }
+    postIfAvailable {
+      navigationDecisions.cancel()
+      view.reload()
+    }
   }
 
   fun stopLoading() {
-    postIfAvailable { view.stopLoading() }
+    postIfAvailable {
+      navigationDecisions.cancel()
+      view.stopLoading()
+    }
   }
 
   fun clearCache(complete: (Result<Unit>) -> Unit) =
@@ -688,6 +696,7 @@ class WebViewEngine(
   }
 
   private fun disposePendingWork() {
+    navigationDecisions.cancel()
     cancelBlobDownload("abort", report = false)
     evaluator.dispose(destroyedViewException())
     webChromeClient.dispose()
@@ -732,6 +741,7 @@ class WebViewEngine(
   }
 
   private fun applySource(source: WebViewSource) {
+    navigationDecisions.cancel()
     postIfAvailable {
       cancelBlobDownload("abort")
       source.match(
@@ -935,6 +945,7 @@ class WebViewEngine(
       favicon: Bitmap?,
     ) {
       if (destroyed) return
+      navigationDecisions.onPageStarted(::committedPage)
       cancelBlobDownload("abort")
       loadUrl = url
       loadProgress = 0
@@ -987,17 +998,10 @@ class WebViewEngine(
      *
      * When no JS-side `onShouldStartLoadWithRequest` callback is wired we
      * short-circuit to `false` (allow-all default). Otherwise the URL is
-     * dispatched to JS via [dispatchShouldStart] which:
-     *   1. Wraps the navigation in a [ShouldStartLoadRequest] payload —
-     *      `navigationType` is always `'other'` on Android because
-     *      `WebViewClient.shouldOverrideUrlLoading` does not expose a
-     *      navigation-type discriminator, and the iOS-only optional
-     *      fields stay null.
-     *   2. Starts a nominal [SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS]
-     *      millisecond budget, calls the JS hook and waits only for the
-     *      remaining time. Callback execution and scheduling can exceed it.
-     *   3. Returns the boolean the Promise resolved with — or the
-     *      default-allow value when the wait window elapses.
+     * dispatched to JS via [decideNavigation]. `navigationType` is always
+     * `'other'` on Android because `WebViewClient.shouldOverrideUrlLoading`
+     * does not expose a navigation-type discriminator, and the iOS-only
+     * optional fields stay null.
      */
     override fun shouldOverrideUrlLoading(
       view: WebView,
@@ -1020,9 +1024,8 @@ class WebViewEngine(
           isTopFrame = request.isForMainFrame, // was null; now meaningful
           hasTargetFrame = null, // Android has no target-frame concept here
         )
-      val allow = dispatchShouldStart(hook, payload)
       // Convention: shouldOverrideUrlLoading returns `true` to BLOCK.
-      return !allow
+      return !decideNavigation(hook, payload, request)
     }
 
     override fun onReceivedError(
@@ -1099,29 +1102,40 @@ class WebViewEngine(
     }
   }
 
-  /**
-   * Bridge between [ClientImpl.shouldOverrideUrlLoading] and the JS hook.
-   *
-   * Implementation contract:
-   *   1. Start the monotonic budget before invoking `hook(payload, resolve)`.
-   *   2. Wait only for the remaining budget while `resolve` notifies the
-   *      lock. Callback execution and OS scheduling can exceed the nominal
-   *      budget.
-   *   3. When `resolve` runs inside the window the boolean decides (`null`
-   *      allows). When the hook throws, default to allow. When the window
-   *      elapses without notification, default to allow (mirrors
-   *      `RNCWebViewClient.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS`).
-   *
-   * The block-then-wait pattern is the same one react-native-webview uses
-   * on Android — an async await is unavailable here because the
-   * shouldOverrideUrlLoading callback is synchronous and must return a
-   * Boolean before the WebView can decide whether to commit.
-   */
-  internal fun dispatchShouldStart(
-    hook: (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit) -> Unit,
+  private fun decideNavigation(
+    hook: (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit, finish: () -> Unit) -> Unit,
     payload: ShouldStartLoadRequest,
-    timeoutMs: Long = SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS,
-  ): Boolean = Companion.awaitShouldStart(hook, payload, timeoutMs)
+    request: WebResourceRequest,
+  ): Boolean {
+    val page = committedPage()
+    // view.url is the pending URL only for loads that the app started.
+    val startedByApp = request.isRedirect && view.url != page.second
+    return navigationDecisions.decide(
+      url = payload.url,
+      isMainFrame = request.isForMainFrame,
+      page = page,
+      ask = { resolve, finish -> hook(payload, resolve, finish) },
+      reopen = { reopenNavigation(payload.url, startedByApp) },
+    )
+  }
+
+  private fun committedPage(): Pair<Int, String?> = view.copyBackForwardList().let { it.currentIndex to it.currentItem?.url }
+
+  /**
+   * Navigates from the page when the page started the request. `loadUrl` counts as an app load: it
+   * drops the Referer and sends `SameSite=Strict` cookies even when another site started the request.
+   */
+  private fun reopenNavigation(
+    url: String,
+    startedByApp: Boolean,
+  ) {
+    if (startedByApp || !view.settings.javaScriptEnabled) {
+      navigationDecisions.cancel()
+      view.loadUrl(url)
+    } else {
+      view.evaluateJavascript("location.href=${encodeJsStringLiteral(url)}", null)
+    }
+  }
 
   private fun reportMessagePolicyError() {
     val error = messagePolicy.error
@@ -1394,93 +1408,6 @@ class WebViewEngine(
         window.addEventListener('popstate', function () { notify('backforward'); });
       })(window.history);
       """.trimIndent()
-
-    /**
-     * Nominal callback/subscription/wait budget before defaulting to allow.
-     * Matches react-native-webview's Android policy; it cannot preempt the
-     * callback or OS scheduling.
-     */
-    internal const val SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS: Long = 250L
-
-    /**
-     * Start the wait budget before invoking [hook]. The resolve closure
-     * retains only this call's decision state, not the view or callback.
-     * A missing decision (`null`) allows the navigation.
-     */
-    @JvmStatic
-    internal fun awaitShouldStart(
-      hook: (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit) -> Unit,
-      payload: ShouldStartLoadRequest,
-      timeoutMs: Long = SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS,
-    ): Boolean =
-      awaitBooleanWithTimeout(
-        timeoutMs = timeoutMs,
-        subscribe = { onResolve, _ -> hook(payload) { allow -> onResolve(allow ?: true) } },
-      )
-
-    /**
-     * Pure-Kotlin decision wait, shared with JVM tests. The clock and wait
-     * seams allow deterministic deadline and spurious-wakeup checks without
-     * JNI or real sleeps. Timeout, rejection, recoverable callback/subscription
-     * failure and interruption fail open; fatal native errors propagate.
-     */
-    @JvmStatic
-    internal fun awaitBooleanWithTimeout(
-      timeoutMs: Long,
-      nanoTime: () -> Long = System::nanoTime,
-      waitFor: (Object, Long) -> Unit = { lock, remainingNanos ->
-        lock.wait(remainingNanos / 1_000_000L, (remainingNanos % 1_000_000L).toInt())
-      },
-      subscribe: (
-        onResolve: (Boolean) -> Unit,
-        onReject: (Throwable) -> Unit,
-      ) -> Unit,
-    ): Boolean {
-      val startedAt = nanoTime()
-      val timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
-      val lock = Object()
-      var completed = false
-      var result = true
-
-      fun complete(value: Boolean) {
-        synchronized(lock) {
-          if (!completed) {
-            result = if (nanoTime() - startedAt < timeoutNanos) value else true
-            completed = true
-            lock.notifyAll()
-          }
-        }
-      }
-      try {
-        subscribe({ value -> complete(value) }, { _ -> complete(true) })
-      } catch (e: InterruptedException) {
-        Thread.currentThread().interrupt()
-        synchronized(lock) {
-          completed = true
-          return true
-        }
-      } catch (e: Exception) {
-        synchronized(lock) {
-          completed = true
-          return true
-        }
-      }
-      synchronized(lock) {
-        while (!completed) {
-          val remaining = timeoutNanos - (nanoTime() - startedAt)
-          if (remaining <= 0L) break
-          try {
-            waitFor(lock, remaining)
-          } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            result = true
-            break
-          }
-        }
-        completed = true
-        return result
-      }
-    }
 
     /**
      * URI-source apply pipeline. Merges [defaultHeaders] and
