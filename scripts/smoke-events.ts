@@ -35,6 +35,20 @@ const record = (name: string) => (event: unknown) => {
 const events = (name: string) => seen[name] ?? []
 const last = (name: string) => events(name).at(-1)?.nativeEvent
 
+type Decision = boolean | Promise<boolean>
+const later = (allow: boolean) => () => fetch(`${SERVER}/log`).then(() => allow)
+const answers: Record<string, () => Decision> = {
+  '/blocked': () => false,
+  '/nav/denied': () => false,
+  '/nav/denied-later': later(false),
+  '/nav/allowed-later': later(true),
+  // Slower than the wait of the React Native host on Android.
+  '/nav/stale': () => sleep(500).then(() => true),
+}
+const answer = (event: { url: string }): Decision =>
+  answers[event.url.replace(/^https?:\/\/[^/]+/, '')]?.() ?? true
+let decide = answer
+
 /** Spread into the WebView under test. */
 export const eventProps = {
   onLoadStart: record('onLoadStart'),
@@ -49,7 +63,7 @@ export const eventProps = {
   onScroll: record('onScroll'),
   onShouldStartLoadWithRequest: (event: { url: string }) => {
     record('onShouldStartLoadWithRequest')(event)
-    return !event.url.endsWith('/blocked')
+    return decide(event)
   },
 }
 /** Call these from the app's own onLoad and onError handlers. */
@@ -62,7 +76,13 @@ export async function runEvents(
   setSource: (source: { uri: string }) => void,
   report: Report,
   // Asks smoke.sh for something the app cannot do itself.
-  askHost: (action: 'tap' | 'kill-web-content') => void
+  askHost: (action: 'tap' | 'kill-web-content') => void,
+  createOriginWhitelistGuard: (
+    patterns: string[]
+  ) => (event: any) => Promise<boolean>,
+  // React Native on Android stops the main thread while it waits, and its timers run there.
+  // `fetch` also resolves in a timer, so such an answer is always too late and the page opens.
+  lateAnswersAllow = false
 ) {
   const evaluate = async (code: string) =>
     JSON.parse(await view.evaluateJavaScript(code))
@@ -152,15 +172,16 @@ export async function runEvents(
     },
     async () => (await view.getCookies(SERVER)).length === 0
   )
-  let requests = 0
-  const cached = async () => {
-    const id = `cached${++requests}:`
+  let fetches = 0
+  const fetchText = async (path: string) => {
+    const id = `fetch${++fetches}:`
     await evaluate(
-      `fetch('/cached').then(function (r) { return r.text() }).then(function (t) { window.ReactNativeWebView.postMessage('${id}' + t) }), 1`
+      `fetch('${path}').then(function (r) { return r.text() }).then(function (t) { window.ReactNativeWebView.postMessage('${id}' + t) }), 1`
     )
     for (let i = 0; i < 100 && !message(id); i++) await sleep(50)
     return message(id)?.slice(id.length)
   }
+  const cached = () => fetchText('/cached')
   await check(
     'effect:clearCache',
     async () => {
@@ -225,6 +246,77 @@ export async function runEvents(
         throw new Error('the navigation was not blocked')
     },
     () => events('onShouldStartLoadWithRequest').at(-1)
+  )
+
+  // The server log decides, because a blocked page must not even be requested.
+  const requests = async (): Promise<string[]> =>
+    JSON.parse((await fetchText('/log')) ?? 'null')
+  const navigate = (url: string) => evaluate(`location.href = '${url}', 1`)
+  const asked = (url: string) =>
+    events('onShouldStartLoadWithRequest').filter((e) => e.url === url).length
+  const expectBlocked = async (url: string) => {
+    const page = await evaluate('location.href')
+    await navigate(url)
+    await sleep(1000)
+    if (asked(url) !== 1) throw new Error(`asked ${asked(url)} times`)
+    if ((await evaluate('location.href')) !== page)
+      throw new Error('the page opened')
+    if ((await requests()).includes(url))
+      throw new Error('the server got the request')
+  }
+  const opened = async (path: string) =>
+    (await evaluate('document.title')) === path &&
+    last('onLoad')?.url === SERVER + path
+  await check(
+    'effect:blockNavigation',
+    () => expectBlocked(`${SERVER}/nav/denied`),
+    () => true
+  )
+  await check(
+    'effect:blockNavigationLater',
+    () =>
+      lateAnswersAllow
+        ? navigate('/nav/denied-later')
+        : expectBlocked(`${SERVER}/nav/denied-later`),
+    () => !lateAnswersAllow || opened('/nav/denied-later')
+  )
+  await check(
+    'effect:allowNavigationLater',
+    () => navigate('/nav/allowed-later'),
+    async () => {
+      const url = `${SERVER}/nav/allowed-later`
+      if (!(await opened('/nav/allowed-later'))) return false
+      const count = (await requests()).filter((r) => r === url).length
+      if (asked(url) !== 1 || count !== 1)
+        throw new Error(`asked ${asked(url)} times, requested ${count} times`)
+      return true
+    }
+  )
+  await check(
+    'effect:originWhitelistGuard',
+    async () => {
+      decide = createOriginWhitelistGuard([SERVER])
+      await expectBlocked(
+        `${SERVER.replace('localhost', '127.0.0.1')}/nav/origin`
+      )
+      await navigate('/nav/origin')
+    },
+    () => opened('/nav/origin')
+  )
+  decide = answer
+  // The answer for the first page arrives after the second navigation and must not reopen it.
+  await check(
+    'effect:newNavigationWhileWaiting',
+    async () => {
+      await evaluate(
+        `setTimeout(function () { location.href = '/nav/next' }, 50), location.href = '/nav/stale', 1`
+      )
+      await sleep(1500)
+      if (!asked(`${SERVER}/nav/stale`)) throw new Error('not asked')
+      const final = (await requests()).filter((r) => r.includes('/nav/')).at(-1)
+      if (final !== `${SERVER}/nav/next`) throw new Error(`last: ${final}`)
+    },
+    () => opened('/nav/next')
   )
   // Android opens a window only after a real touch.
   await check(

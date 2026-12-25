@@ -2,6 +2,7 @@
 import http from 'node:http'
 
 let cached = 0
+const log = []
 const page = (title) =>
   `<!doctype html><title>${title}</title><meta name="viewport" content="width=device-width"><body style="height:5000px">${title}`
 
@@ -13,6 +14,10 @@ const routes = {
     res
       .writeHead(200, { 'Cache-Control': 'max-age=600' })
       .end(String(++cached)),
+  '/log': (res) =>
+    res
+      .writeHead(200, { 'Cache-Control': 'no-store' })
+      .end(JSON.stringify(log)),
   '/slow': (res) =>
     setTimeout(
       () =>
@@ -29,13 +34,15 @@ const routes = {
 }
 
 http
-  .createServer((req, res) =>
-    (
+  .createServer((req, res) => {
+    log.push(`http://${req.headers.host}${req.url}`)
+    const found = req.url.startsWith('/nav/')
+    ;(
       routes[req.url] ??
       (() =>
         res
-          .writeHead(404, { 'Content-Type': 'text/html' })
-          .end(page('missing')))
+          .writeHead(found ? 200 : 404, { 'Content-Type': 'text/html' })
+          .end(page(found ? req.url : 'missing')))
     )(res)
-  )
+  })
   .listen(Number(process.argv[2]), '127.0.0.1')

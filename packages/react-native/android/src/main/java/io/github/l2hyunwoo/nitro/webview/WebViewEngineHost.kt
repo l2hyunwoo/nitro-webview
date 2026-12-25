@@ -5,6 +5,12 @@ import android.content.Intent
 
 /** Host services that [WebViewEngine] needs from the UI framework that shows it. */
 interface WebViewEngineHost {
+  /**
+   * True when JavaScript runs on the main thread and the host calls
+   * [WebViewEngine.onShouldStartLoadWithRequest] synchronously. The engine then never waits for it.
+   */
+  val runsJavaScriptOnMainThread: Boolean get() = false
+
   /** Returns the Activity that hosts the view now. Do not cache it. */
   fun currentActivity(): Activity?
 

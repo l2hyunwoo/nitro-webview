@@ -1,7 +1,11 @@
 // Smoke runner for scripts/smoke.sh, bundled through index.smoke.js.
 import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
-import { callback, NitroWebView } from '@nitro-webview/react-native'
+import {
+  callback,
+  createOriginWhitelistGuard,
+  NitroWebView,
+} from '@nitro-webview/react-native'
 import type {
   Cookie,
   NitroWebViewErrorEvent,
@@ -164,8 +168,14 @@ export default function SmokeApp() {
         for (const name of Object.keys(MEMBERS) as Member[]) {
           await callMember(view.current, name)
         }
-        await runEvents(Platform.OS, view.current, setSource, report, action =>
-          console.log(`SMOKE rn host ${action}`)
+        await runEvents(
+          Platform.OS,
+          view.current,
+          setSource,
+          report,
+          action => console.log(`SMOKE rn host ${action}`),
+          createOriginWhitelistGuard,
+          Platform.OS === 'android'
         )
       }
       console.log(`SMOKE DONE pass=${pass} fail=${fail}`)

@@ -133,6 +133,7 @@ class WebViewEngine(
 
   private val sourceHandler = NitroWebViewSourceHandler()
   private val evaluator = NitroWebViewEvaluateJavaScriptHandler()
+  private val navigationDecisions = NitroWebViewNavigationDecisions()
   private val blobDownloads = NitroWebViewBlobDownloads()
   private var blobDownloadTimeout: Runnable? = null
   private val htmlLoaderAdapter = AndroidWebViewHtmlLoader(view)
@@ -389,6 +390,9 @@ class WebViewEngine(
    * When the timeout elapses with no resolution
    * the navigation is allowed (mirrors react-native-webview's
    * `RNCWebViewClient.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS`).
+   *
+   * When [WebViewEngineHost.runsJavaScriptOnMainThread] is true, the engine
+   * does not wait. See [NitroWebViewNavigationDecisions].
    */
   var onShouldStartLoadWithRequest: (
     (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit) -> Unit
@@ -491,18 +495,22 @@ class WebViewEngine(
   }
 
   fun goBack() {
+    navigationDecisions.cancel()
     postIfAvailable { view.goBack() }
   }
 
   fun goForward() {
+    navigationDecisions.cancel()
     postIfAvailable { view.goForward() }
   }
 
   fun reload() {
+    navigationDecisions.cancel()
     postIfAvailable { view.reload() }
   }
 
   fun stopLoading() {
+    navigationDecisions.cancel()
     postIfAvailable { view.stopLoading() }
   }
 
@@ -688,6 +696,7 @@ class WebViewEngine(
   }
 
   private fun disposePendingWork() {
+    navigationDecisions.cancel()
     cancelBlobDownload("abort", report = false)
     evaluator.dispose(destroyedViewException())
     webChromeClient.dispose()
@@ -732,6 +741,7 @@ class WebViewEngine(
   }
 
   private fun applySource(source: WebViewSource) {
+    navigationDecisions.cancel()
     postIfAvailable {
       cancelBlobDownload("abort")
       source.match(
@@ -935,6 +945,7 @@ class WebViewEngine(
       favicon: Bitmap?,
     ) {
       if (destroyed) return
+      navigationDecisions.onPageStarted(::committedPage)
       cancelBlobDownload("abort")
       loadUrl = url
       loadProgress = 0
@@ -998,6 +1009,8 @@ class WebViewEngine(
      *      remaining time. Callback execution and scheduling can exceed it.
      *   3. Returns the boolean the Promise resolved with — or the
      *      default-allow value when the wait window elapses.
+     *
+     * Hosts that run JavaScript on this thread use [decideNavigation] instead.
      */
     override fun shouldOverrideUrlLoading(
       view: WebView,
@@ -1020,6 +1033,7 @@ class WebViewEngine(
           isTopFrame = request.isForMainFrame, // was null; now meaningful
           hasTargetFrame = null, // Android has no target-frame concept here
         )
+      if (host.runsJavaScriptOnMainThread) return !decideNavigation(hook, payload, request)
       val allow = dispatchShouldStart(hook, payload)
       // Convention: shouldOverrideUrlLoading returns `true` to BLOCK.
       return !allow
@@ -1122,6 +1136,41 @@ class WebViewEngine(
     payload: ShouldStartLoadRequest,
     timeoutMs: Long = SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS,
   ): Boolean = Companion.awaitShouldStart(hook, payload, timeoutMs)
+
+  private fun decideNavigation(
+    hook: (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit) -> Unit,
+    payload: ShouldStartLoadRequest,
+    request: WebResourceRequest,
+  ): Boolean {
+    val page = committedPage()
+    // view.url is the pending URL only for loads that the app started.
+    val startedByApp = request.isRedirect && view.url != page.second
+    return navigationDecisions.decide(
+      url = payload.url,
+      isMainFrame = request.isForMainFrame,
+      page = page,
+      ask = { resolve -> hook(payload, resolve) },
+      reopen = { reopenNavigation(payload.url, startedByApp) },
+    )
+  }
+
+  private fun committedPage(): Pair<Int, String?> = view.copyBackForwardList().let { it.currentIndex to it.currentItem?.url }
+
+  /**
+   * Navigates from the page when the page started the request. `loadUrl` counts as an app load: it
+   * drops the Referer and sends `SameSite=Strict` cookies even when another site started the request.
+   */
+  private fun reopenNavigation(
+    url: String,
+    startedByApp: Boolean,
+  ) {
+    if (startedByApp || !view.settings.javaScriptEnabled) {
+      navigationDecisions.cancel()
+      view.loadUrl(url)
+    } else {
+      view.evaluateJavascript("location.href=${encodeJsStringLiteral(url)}", null)
+    }
+  }
 
   private fun reportMessagePolicyError() {
     val error = messagePolicy.error
