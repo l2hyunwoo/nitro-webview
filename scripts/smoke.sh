@@ -183,7 +183,12 @@ GRADLE
       tapped=1
       "$adb" -s "$serial" shell input tap $("$adb" -s "$serial" shell wm size | tail -1 | awk -F'[ x]' '{ print $(NF-1) / 2, $NF / 2 }' | tr -d '\r')
     fi
-    "$adb" -s "$serial" shell pidof "$package" >/dev/null
+    # API 26 sometimes prints no pid for a running app, so ask up to three times.
+    for _ in 1 2 3; do
+      "$adb" -s "$serial" shell pidof "$package" >/dev/null && return 0
+      sleep 1
+    done
+    return 1
   }
 fi
 
