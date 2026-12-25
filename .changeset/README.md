@@ -9,7 +9,7 @@ Run `yarn changeset status` to review pending releases.
 
 Maintainers run the **Release** workflow from `main` after merging changesets.
 Use `dry_run=true` to validate the release without publishing.
-The workflow consumes changesets, updates `package.json` and `CHANGELOG.md`, and creates the release commit.
+The workflow consumes changesets, updates `package.json`, `CHANGELOG.md`, and the versions in the docs, and creates the release commit.
 It stops if no changeset updates the package version.
 After all checks pass, it pushes the commit and tag, publishes the verified archive, and creates the GitHub release.
 GitHub release notes include the new changelog entry.

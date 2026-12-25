@@ -51,7 +51,7 @@
     "check:codegen": "yarn specs && git diff --exit-code -- nitrogen/generated && test -z \"$(git ls-files --others --exclude-standard -- nitrogen/generated)\"",
     "test:package": "yarn prepack && node scripts/check-package.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version"
+    "version-packages": "changeset version && node scripts/doc-versions.mjs --write"
   },
   "keywords": [
     "react-native",

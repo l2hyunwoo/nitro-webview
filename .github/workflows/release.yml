@@ -251,7 +251,7 @@ jobs:
             exit 1
           fi
           yarn install --immutable
-          git add package.json CHANGELOG.md .changeset
+          git add package.json CHANGELOG.md .changeset README.md website
           git commit -m "chore(release): v${RESOLVED_VERSION}"
           echo "version=${RESOLVED_VERSION}" >> "$GITHUB_OUTPUT"
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

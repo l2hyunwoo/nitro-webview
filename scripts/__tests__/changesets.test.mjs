@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  cpSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -14,9 +15,16 @@ import test from 'node:test'
 import { parse } from 'yaml'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
+const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const release = parse(
   readFileSync(join(root, '.github/workflows/release.yml'), 'utf8')
 )
+const docs = [
+  'README.md',
+  'website/content/start/installation.md',
+  'website/content/ko/start/installation.md',
+  'website/.vitepress/theme/Layout.vue',
+]
 const bump = release.jobs['create-version-commit'].steps.find(
   (step) => step.id === 'bump'
 )
@@ -39,6 +47,8 @@ function fixture(t) {
     join(cwd, '.yarnrc.yml'),
     `yarnPath: ${JSON.stringify(join(root, '.yarn/releases/yarn-4.15.0.cjs'))}\nnodeLinker: node-modules\n`
   )
+  for (const file of [...docs, 'scripts/doc-versions.mjs'])
+    cpSync(join(root, file), join(cwd, file))
   writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.yarn/\noutput\n')
   writeFileSync(
     join(cwd, 'package.json'),
@@ -48,8 +58,12 @@ function fixture(t) {
         version: '0.2.2',
         packageManager: 'yarn@4.15.0',
         scripts: {
-          'version-packages': `node ${JSON.stringify(join(root, 'node_modules/@changesets/cli/bin.js'))} version`,
+          'version-packages': manifest.scripts['version-packages'].replace(
+            /^changeset /,
+            `node ${JSON.stringify(join(root, 'node_modules/@changesets/cli/bin.js'))} `
+          ),
         },
+        peerDependencies: manifest.peerDependencies,
       },
       null,
       2
@@ -111,6 +125,9 @@ test('release consumes changesets, commits the changelog, and extracts only the 
   )
   assert.equal(run('git', ['ls-files', '.changeset/fix.md']), '')
   assert.equal(run('git', ['status', '--porcelain']), '')
+  for (const file of docs)
+    assert.match(run('git', ['show', `HEAD:${file}`]), /0\.2\.3/)
+  run('node', ['scripts/doc-versions.mjs'])
   const generated = spawnSync('bash', ['-c', notes.run], {
     cwd,
     encoding: 'utf8',
@@ -130,4 +147,28 @@ test('release consumes changesets, commits the changelog, and extracts only the 
   assert.match(body, /Fix navigation callbacks/)
   assert.doesNotMatch(body, /Old release notes/)
   assert.match(body, /npm install nitro-webview@0.2.3/)
+})
+
+test('documentation check rejects a stale version or peer range', (t) => {
+  const { cwd, run } = fixture(t)
+  run('node', ['scripts/doc-versions.mjs', '--write'])
+  run('node', ['scripts/doc-versions.mjs'])
+  const range = manifest.peerDependencies['react-native']
+  for (const [file, from, to] of [
+    ['README.md', 'nitro-webview@0.2.2', 'nitro-webview@0.2.1'],
+    [docs[1], `React Native \`${range}\``, 'React Native `~0.1.0`'],
+    [docs[2], `React Native \`${range}\``, 'React Native'],
+  ]) {
+    const path = join(cwd, file)
+    const valid = readFileSync(path, 'utf8')
+    assert(valid.includes(from))
+    writeFileSync(path, valid.replace(from, to))
+    const result = spawnSync('node', ['scripts/doc-versions.mjs'], {
+      cwd,
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 1)
+    assert(result.stderr.includes(file), result.stderr)
+    writeFileSync(path, valid)
+  }
 })
