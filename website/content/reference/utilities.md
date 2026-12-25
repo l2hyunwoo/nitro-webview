@@ -1,12 +1,12 @@
 # Utilities
 
-The package root exports helpers alongside the component. Most apps only need `NitroWebView`, `callback`, and the navigation helpers.
+The package root exports helpers alongside the component. Most apps only need `NitroWebView` and the navigation helpers. Several helpers below are internal and can change in any version; see [stability](./stability.md).
 
 ## Callbacks and navigation
 
 | Export | Purpose |
 | --- | --- |
-| `callback` | Nitro callback wrapper, re-exported from `react-native-nitro-modules` |
+| `callback` | Deprecated. Returns its argument; pass the function itself. Not in `@nitro-webview/nitro-ui` |
 | `DEFAULT_ORIGIN_WHITELIST` | Frozen HTTP/HTTPS patterns: `['http://*', 'https://*']` |
 | `originMatches(url, patterns)` | Match an absolute URL's origin with case-insensitive `*` patterns |
 | `createOriginWhitelistGuard(patterns, handler?)` | Allow only a matching origin, then apply the optional handler |

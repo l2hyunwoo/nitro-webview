@@ -1,6 +1,6 @@
 # Events
 
-Version 0.2.2 accepts plain event handlers and existing `callback(fn)` wrappers. Version 0.2.1 requires wrappers. Most payloads use `event.nativeEvent`; `onNavigationStateChange` receives the state directly.
+Pass plain functions. Most payloads use `event.nativeEvent`; `onNavigationStateChange` and `onShouldStartLoadWithRequest` receive their payload directly.
 
 ## Load lifecycle
 
@@ -12,11 +12,21 @@ Version 0.2.2 accepts plain event handlers and existing `callback(fn)` wrappers.
 
 `onLoadProgress` is an estimate from 0 to 1. Updates can skip values, and reaching 1 does not prove success. Terminal load events have `loading: false`.
 
+For inline HTML, the event `url` is `baseUrl` on iOS and `about:blank` on Android.
+
+When a new load interrupts the current one, iOS emits `onError` with domain `NSURLErrorDomain` and code `-999`. Android emits no error.
+
+::: warning Known problems on Android
+In `@nitro-webview/nitro-ui`, `onShouldStartLoadWithRequest` cannot block a navigation. JavaScript runs on the thread that waits for the answer, so the wait always ends after 250 ms and the page loads.
+
+If `source` changes while another load is running, `onLoad` and `onLoadEnd` might not fire for the new page.
+:::
+
 ## Navigation state
 
 `WebViewNavigationState` contains `url`, `title`, `loading`, `canGoBack`, and `canGoForward`. Navigation changes include SPA history updates.
 
-`onShouldStartLoadWithRequest` receives `ShouldStartLoadRequest`, not a `nativeEvent` wrapper. Its public return type is `boolean | Promise<boolean>`. See [navigation](../guides/navigation.md).
+`onShouldStartLoadWithRequest` receives `ShouldStartLoadRequest`, not a `nativeEvent` wrapper. Its public return type is `boolean | Promise<boolean>`. `mainDocumentURL` and `hasTargetFrame` are iOS-only, and `navigationType` is always `'other'` on Android. See [navigation](../guides/navigation.md).
 
 ## Messages and windows
 

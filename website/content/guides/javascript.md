@@ -46,4 +46,13 @@ Changing the script prop applies to the next navigation. It does not rerun it in
 
 ## Disable JavaScript
 
-`javaScriptEnabled={false}` disables page JavaScript and the message/injection/history bridge. On iOS this is an initial setting: remount with a new React `key` to change it. Evaluation rejects when JavaScript is disabled on iOS.
+`javaScriptEnabled={false}` disables page JavaScript and the message/injection/history bridge. On iOS this is an initial setting: remount with a new React `key` to change it.
+
+Methods currently behave like this without JavaScript. These results are [experimental](../reference/stability.md):
+
+| Method | iOS | Android |
+| --- | --- | --- |
+| `evaluateJavaScript` | Rejects | Resolves with `"null"` without running the code |
+| `injectJavaScript`, `postMessage` | Do nothing | Do nothing |
+
+The other methods work as usual.

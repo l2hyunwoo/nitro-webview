@@ -12,8 +12,17 @@ npm run preview
 
 The site uses `/nitro-webview/` as its base for GitHub Pages. Open the URL printed by VitePress with that base. Markdown links use `.md`; generated HTML links use `.html` so direct requests work on static hosting.
 
-After changing public types, run `npm run reference:generate` and review both generated type pages. The build rejects stale type excerpts, missing prop/method documentation, missing translations, and broken built links or anchors.
+CI also compares the public API with `api/*.json`. After an intended API change, update the snapshot of each package you changed, from the repository root:
+
+```sh
+node scripts/compare-public-api.mjs --package react-native --snapshot write
+node scripts/compare-public-api.mjs --package nitro-ui --snapshot write
+```
+
+A new export counts as stable. If it is internal or experimental, add it to `content/reference/stability.md` and its Korean page.
+
+After changing public types, run `npm run reference:generate` and review both generated type pages. The build rejects stale type excerpts, missing prop/method/event documentation, unknown exports on the stability page, missing translations, and broken built links or anchors.
 
 The Documentation workflow installs only this package and uploads a site artifact on pull requests. To publish after merge, enable GitHub Pages with the **GitHub Actions** source, then dispatch the workflow on `main` with `deploy=true`. Pull requests and ordinary pushes do not publish.
 
-The docs describe version 0.2.0. Keep the version banner, installation requirements, and migration guide aligned with the package release.
+On `next`, the docs describe the 1.0 prerelease. The site is published only from `main`. Keep the version banner, installation requirements, and migration guide aligned with the package release.

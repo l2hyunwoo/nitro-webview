@@ -2,36 +2,48 @@
 
 Install the library and its Nitro runtime, then rebuild your native app.
 
-::: info Version 0.2.2
-These pages describe `0.2.2`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
+::: info 1.0 prerelease
+These pages describe the `1.0.0-next` versions of `@nitro-webview/react-native`. If you use `nitro-webview` 0.x, read [what changed](../guides/migration.md#from-0-x-to-1-0) first.
 :::
 
 ## Requirements
 
-The development baseline uses React Native **0.85.3**, React **19.2.3**, and Nitro Modules **0.35.9**, with the New Architecture enabled. The 0.2.2 peer ranges are RN `~0.85.3`, React `19.2.3`, and Nitro `^0.35.9`.
+- React Native **0.88** or later with the New Architecture
+- The exact `react-native-nitro-modules` and `nitro-core` versions in the package's `peerDependencies`
+- iOS **16** or later, Android API **24** or later
 
-React Native 0.85.3 requires Android API **24+** and iOS **15.1+**. These are deployment requirements, not a claim that every OS/device combination was tested. See [platform support](../reference/platforms.md).
+These are requirements, not a claim that every combination was tested. See [platform support](../reference/platforms.md).
 
 ## Add the packages
 
+Find the Nitro version that your package version needs:
+
+```sh
+npm view @nitro-webview/react-native@next peerDependencies
+```
+
+Then install all three packages with that version:
+
 ::: code-group
 ```sh [npm]
-npm install nitro-webview@0.2.2 react-native-nitro-modules
+npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 ```sh [yarn]
-yarn add nitro-webview@0.2.2 react-native-nitro-modules
+yarn add @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 :::
 
-Use the Nitro runtime compatible with your installed library version. Keep the native binary and JavaScript package versions aligned.
+For a NitroUI app, use `@nitro-webview/nitro-ui`. Its [README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md) covers the setup. Props, methods, and events are the same.
 
 ## iOS
 
-From your app's `ios` directory:
+Nitro Modules 1.0 links through Swift Package Manager, not CocoaPods. To convert an app that uses CocoaPods, commit your changes, then run this in your app:
 
 ```sh
-bundle exec pod install
+npx react-native spm add --deintegrate
 ```
+
+This runs `pod deintegrate` and removes the React Native lines from your `Podfile`. After the conversion, run `npx react-native spm` to update the packages. A new app with an unchanged `Podfile`, committed to git, needs only `npx react-native spm`.
 
 Build and run the app again. A Metro reload cannot install native bindings.
 

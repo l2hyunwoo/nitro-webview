@@ -8,7 +8,7 @@ description: A React Native WebView built on Nitro Modules. Read the guides, exp
 <HomePage>
 
 ```tsx
-import { NitroWebView, callback } from 'nitro-webview'
+import { NitroWebView } from '@nitro-webview/react-native'
 
 const html = `
 <h1>Hello, Nitro</h1>
@@ -22,9 +22,9 @@ export default function Screen() {
     <NitroWebView
       style={{ flex: 1 }}
       source={{ html, baseUrl: 'https://app.example.com' }}
-      onMessage={callback(({ nativeEvent }) => {
+      onMessage={({ nativeEvent }) => {
         console.log(nativeEvent.data)
-      })}
+      }}
     />
   )
 }

@@ -34,6 +34,7 @@ const groups = [
       ['Types', 'Types', 'reference/types'],
       ['Utilities', '유틸리티', 'reference/utilities'],
       ['Platform support', '플랫폼 지원', 'reference/platforms'],
+      ['Stability', '안정성', 'reference/stability'],
     ],
   ],
 ] as const
@@ -65,7 +66,7 @@ function locale(korean: boolean): DefaultTheme.Config {
       level: [2, 3],
     },
     editLink: {
-      pattern: `${repository}/edit/main/website/content/:path`,
+      pattern: `${repository}/edit/next/website/content/:path`,
       text: korean ? 'GitHub에서 수정' : 'Edit this page on GitHub',
     },
     docFooter: {

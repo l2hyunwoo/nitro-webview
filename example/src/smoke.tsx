@@ -7,7 +7,14 @@ import type {
   NitroWebViewErrorEvent,
   NitroWebViewMethods,
   WebViewLoadEvent,
+  WebViewSource,
 } from '@nitro-webview/react-native'
+import {
+  eventProps,
+  recordError,
+  recordLoad,
+  runEvents,
+} from '../../scripts/smoke-events'
 
 type Member = Extract<keyof NitroWebViewMethods, string>
 
@@ -17,7 +24,7 @@ const LOAD_TIMEOUT_MS = 20000
 const CHUNK = 800
 // Inline HTML with a base URL: nothing is fetched, so results do not depend on the network.
 const BASE_URL = 'https://example.com/'
-const SOURCE = {
+const SOURCE: WebViewSource = {
   html: '<!doctype html><html><head><title>smoke</title></head><body><p>smoke</p></body></html>',
   baseUrl: BASE_URL,
 }
@@ -123,6 +130,7 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
 
 export default function SmokeApp() {
   const [done, setDone] = useState(false)
+  const [source, setSource] = useState(SOURCE)
   const view = useRef<NitroWebViewMethods | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -156,6 +164,9 @@ export default function SmokeApp() {
         for (const name of Object.keys(MEMBERS) as Member[]) {
           await callMember(view.current, name)
         }
+        await runEvents(Platform.OS, view.current, setSource, report, action =>
+          console.log(`SMOKE rn host ${action}`)
+        )
       }
       console.log(`SMOKE DONE pass=${pass} fail=${fail}`)
       setDone(true)
@@ -169,14 +180,19 @@ export default function SmokeApp() {
       </Text>
       <NitroWebView
         style={styles.webview}
-        source={SOURCE}
+        {...eventProps}
+        source={source}
         hybridRef={callback((value: NitroWebViewMethods) => {
           view.current = value
         })}
-        onLoad={callback((event: WebViewLoadEvent) => loaded.current(event))}
-        onError={callback((event: NitroWebViewErrorEvent) =>
+        onLoad={callback((event: WebViewLoadEvent) => {
+          recordLoad(event)
+          loaded.current(event)
+        })}
+        onError={callback((event: NitroWebViewErrorEvent) => {
+          recordError(event)
           failed.current(event)
-        )}
+        })}
       />
     </View>
   )

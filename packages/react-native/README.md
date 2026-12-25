@@ -12,7 +12,7 @@ This package requires React Native 0.88 or later with the New Architecture, and 
 npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 
-Use the exact `react-native-nitro-modules` and `nitro-core` version from `peerDependencies`. On iOS, Nitro Modules 1.0 links through Swift Package Manager: run `npx react-native spm` in your app instead of `pod install`.
+Use the exact `react-native-nitro-modules` and `nitro-core` version from `peerDependencies`. On iOS, Nitro Modules 1.0 links through Swift Package Manager: to convert an app that uses CocoaPods, commit your changes and run `npx react-native spm add --deintegrate`. A new app with an unchanged, committed `Podfile` needs only `npx react-native spm`.
 
 ## Usage
 
@@ -35,6 +35,10 @@ export function Page() {
 Replace the `nitro-webview` import with `@nitro-webview/react-native`. The props, events, and methods are the same.
 
 Pass event handlers directly. `callback()` still exists, but it is deprecated and returns its argument.
+
+## Documentation
+
+Guides and the API reference are on the [documentation site](https://l2hyunwoo.github.io/nitro-webview/).
 
 ## License
 

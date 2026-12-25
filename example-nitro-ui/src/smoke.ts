@@ -114,10 +114,13 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
   }
 }
 
-export async function runMembers(view: NitroWebViewMethods): Promise<string> {
+export async function runMembers(view: NitroWebViewMethods) {
   for (const name of Object.keys(MEMBERS) as Member[]) {
     await callMember(view, name)
   }
+}
+
+export function summary(): string {
   const done = `SMOKE DONE pass=${pass} fail=${fail}`
   console.info(done)
   return done

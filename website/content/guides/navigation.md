@@ -6,17 +6,17 @@ Use `source` for app-initiated loads. Use the navigation callback for requests d
 
 ```tsx
 import {
-  NitroWebView, callback, createOriginWhitelistGuard,
-} from 'nitro-webview'
+  NitroWebView, createOriginWhitelistGuard,
+} from '@nitro-webview/react-native'
 
 export default function Browser() {
   return (
     <NitroWebView
       style={{ flex: 1 }}
       source={{ uri: 'https://app.example.com' }}
-      onShouldStartLoadWithRequest={callback(
-        createOriginWhitelistGuard(['https://app.example.com'])
-      )}
+      onShouldStartLoadWithRequest={createOriginWhitelistGuard([
+        'https://app.example.com',
+      ])}
     />
   )
 }
@@ -34,6 +34,8 @@ The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promi
 Android cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise.
 
 ### Coverage
+
+In `@nitro-webview/nitro-ui`, this hook cannot block navigation on Android yet. See [known problems](../reference/events.md#load-lifecycle).
 
 Android app-initiated `source` loads and POST requests do not enter this hook. Subresources are outside its contract. Android iframe interception is opt-in with `interceptSubframeNavigation`; iOS delivers iframe requests without this flag.
 

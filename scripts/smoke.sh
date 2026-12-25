@@ -5,9 +5,10 @@
 # example/src/smoke.tsx instead of the demo app. No Metro is needed, and normal builds
 # (index.js) are unchanged.
 # nitro-ui: builds example-nitro-ui in Release with the NitroUI CLI (Bun).
-# The smoke page is inline HTML, so no network is needed.
-# The app logs one "SMOKE <host> ..." line for the initial load and one per NitroWebViewMethods
-# member, then "SMOKE DONE pass=<n> fail=<m>". Exit 0 only when fail=0 and every item reported ok.
+# Pages are inline HTML or come from scripts/smoke-server.mjs, so no check depends on the network.
+# The app logs one "SMOKE <host> ..." line for the initial load, one per NitroWebViewMethods
+# member, one per event prop, and one per "effect:" check in scripts/smoke-events.ts, then
+# "SMOKE DONE pass=<n> fail=<m>". Exit 0 only when fail=0 and every item reported ok.
 #
 # Prerequisites: yarn install and yarn nitrogen (rn), bun install (nitro-ui).
 # iOS rn runs `react-native spm` first (SwiftPM integration, Nitro v1).
@@ -33,9 +34,17 @@ app_log=$logs/$host-$platform.log
 
 expected=$( (echo load; node "$root/scripts/compare-public-api.mjs" | node -e '
 const api = JSON.parse(require("fs").readFileSync(0, "utf8"))["."];
-console.log(Object.keys(api.NitroWebViewMethods.interface.members).join("\n"))'))
+console.log(Object.keys(api.NitroWebViewMethods.interface.members).join("\n"));
+console.log(Object.keys(api.NitroWebViewProps.interface.properties).filter((p) => /^on[A-Z]/.test(p)).join("\n"))'
+  grep -oE "'effect:[A-Za-z]+'" "$root/scripts/smoke-events.ts" | tr -d "'"))
 expected_count=$(wc -l <<<"$expected" | tr -d ' ')
-echo "expected members: $expected_count"
+echo "expected items: $expected_count"
+
+# One port per platform, so iOS and Android can run at the same time.
+server_port=$([[ $platform == ios ]] && echo 8116 || echo 8117)
+node "$root/scripts/smoke-server.mjs" "$server_port" &
+pids=$!
+trap 'kill $pids 2>/dev/null || true' EXIT
 
 # Polls until SMOKE DONE, the timeout, or the app process disappears.
 # alive() refreshes $app_log and succeeds while the app process runs.
@@ -98,12 +107,17 @@ if (d) console.log(d.udid);')}
   xcrun simctl spawn "$udid" log stream --level info --style compact \
     --predicate "subsystem == \"$log_subsystem\" AND eventMessage CONTAINS \"SMOKE \"" \
     >"$logs/$host-ios-raw.log" 2>&1 &
-  log_pid=$!
-  trap 'kill $log_pid 2>/dev/null || true' EXIT
+  pids="$pids $!"
   sleep 2
   xcrun simctl launch "$udid" "$bundle_id" >/dev/null
+  killed=0
   alive() {
     grep -oE "SMOKE ($host|DONE) .*" "$logs/$host-ios-raw.log" >"$app_log" || true
+    # onRenderProcessGone: end the web content processes of this simulator only.
+    if ((killed == 0)) && grep -q 'host kill-web-content' "$app_log"; then
+      killed=1
+      sim_pid=$(pgrep -f "launchd_sim .*/$udid/") && pkill -9 -P "$sim_pid" -f WebKit.WebContent || true
+    fi
     xcrun simctl spawn "$udid" launchctl list | grep "UIKitApplication:$bundle_id" >/dev/null
   }
 else
@@ -140,6 +154,8 @@ allprojects {
   }
 }
 GRADLE
+  # Gradle does not track the JavaScript outside example/, so always bundle again.
+  rm -rf "$example/android/app/build/generated/assets/react"
   echo "building $abi (log: $build_log)"
   if ! (cd "$example/android" && ENTRY_FILE=index.smoke.js ./gradlew :app:assembleDebug \
     -I "$init_script" -PreactNativeArchitectures="$abi" --console=plain) >"$build_log" 2>&1; then
@@ -152,9 +168,16 @@ GRADLE
   fi
   "$adb" -s "$serial" shell am force-stop "$package"
   "$adb" -s "$serial" logcat -c
+  "$adb" -s "$serial" reverse tcp:8116 "tcp:$server_port" >/dev/null
   "$adb" -s "$serial" shell am start -n "$package/.MainActivity" >/dev/null
+  tapped=0
   alive() {
     "$adb" -s "$serial" logcat -d -s "$log_tag:I" | grep -oE "SMOKE ($host|DONE) .*" >"$app_log" || true
+    # onOpenWindow: touch the middle of the screen, which the page covers with a link.
+    if ((tapped == 0)) && grep -q 'host tap' "$app_log"; then
+      tapped=1
+      "$adb" -s "$serial" shell input tap $("$adb" -s "$serial" shell wm size | tail -1 | awk -F'[ x]' '{ print $(NF-1) / 2, $NF / 2 }' | tr -d '\r')
+    fi
     "$adb" -s "$serial" shell pidof "$package" >/dev/null
   }
 fi
@@ -172,6 +195,6 @@ done <<<"$expected")
 
 echo "result: pass=$pass fail=$fail expected=$expected_count log=$app_log"
 if [[ $fail != 0 || $pass != "$expected_count" || -n $missing ]]; then
-  [[ -n $missing ]] && echo "members without an ok line: $(tr '\n' ' ' <<<"$missing")" >&2
+  [[ -n $missing ]] && echo "items without an ok line: $(tr '\n' ' ' <<<"$missing")" >&2
   exit 1
 fi

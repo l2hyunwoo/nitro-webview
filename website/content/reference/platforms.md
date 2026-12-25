@@ -4,9 +4,9 @@ Nitro WebView supports Android and iOS native views. There is no web, macOS, Win
 
 ## Development baseline
 
-Version 0.2.2 uses React Native 0.85.3 / React 19.2.3 with the New Architecture. Its runtime and generator are pinned to Nitro 0.35.9 for development. The 0.2.2 peer ranges are RN `~0.85.3`, React `19.2.3`, and Nitro `^0.35.9`.
+The library is developed with React Native 0.88 and React 19.3 on the New Architecture, and with one exact Nitro Modules 1.0 prerelease. The React Native peer range is `>=0.88.0`; the Nitro peers name that exact version. Later React Native versions inside the range still need validation.
 
-RN 0.85.3 sets the app deployment minimums to Android API 24 and iOS 15.1. An API minimum is not a device-validation result. Future versions inside a peer range still need validation.
+The app deployment minimums are iOS 16 and Android API 24. NitroUI apps need Android API 26. A minimum is not a device-validation result.
 
 ## Behavior differences
 
@@ -34,5 +34,7 @@ Remount to change `incognito`, `sharedCookiesEnabled`, `javaScriptEnabled`, `med
 ## Android WebView features
 
 The installed System WebView version matters separately from Android API level. Check `WEB_MESSAGE_LISTENER` and `DOCUMENT_START_SCRIPT` behavior on your supported devices. Unsupported configured message policy fails closed; early injection has a timing fallback.
+
+The repository's smoke run triggers every event and calls every method on an iOS simulator and an Android emulator. It does not check the effect of `requestFocus()`, or props other than `source` and event props.
 
 Use the repository playground for real device checks. Host/unit tests alone do not prove browser behavior or hardware access.

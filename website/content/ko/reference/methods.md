@@ -1,12 +1,12 @@
 # Methods
 
-`hybridRef={handler}`로 받은 `NitroWebViewType`에서 호출합니다. 일반 함수는 0.2.2부터 지원합니다. 0.2.1에서는 `hybridRef={callback(handler)}`를 사용하며, 이 형태도 계속 지원합니다.
+`hybridRef={handler}`로 받은 `NitroWebViewType`에서 호출합니다. `@nitro-webview/nitro-ui`에서는 `ref`로 같은 메서드를 호출합니다.
 
 | Method | Return | 동작 |
 | --- | --- | --- |
 | `goBack()` | `void` | 히스토리 뒤로 이동. |
 | `goForward()` | `void` | 히스토리 앞으로 이동. |
-| `reload()` | `void` | 현재 페이지 새로고침. |
+| `reload()` | `void` | 현재 페이지 새로고침. HTML source라면 iOS는 `baseUrl`을 네트워크에서 불러오고, Android는 같은 HTML을 다시 표시. |
 | `stopLoading()` | `void` | 로드 중단. iOS는 대기 중인 탐색 결정과 공유 쿠키 가져오기를 기다리는 source도 취소. |
 | `evaluateJavaScript(code: string)` | `Promise<string>` | JSON 텍스트. 한 번 파싱. iOS 실행·직렬화 오류는 reject. Android 페이지 예외는 null과 구별 불가. |
 | `injectJavaScript(code: string)` | `void` | 부수 효과 실행. 결과·완료 신호 없음. |

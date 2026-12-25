@@ -1,0 +1,972 @@
+{
+  ".": {
+    "(referenced)": {
+      "BlobDownloadPayload": {
+        "properties": {
+          "dataUrl": ": string",
+          "fileName": ": string",
+          "mimeType": ": string",
+          "requestId": ": string",
+          "size": ": number",
+          "url": ": string"
+        }
+      },
+      "ComponentProps": {
+        "type": "NitroWebViewProps & Omit<SharedViewProps, 'children'> & { ref?: Ref<NitroWebViewType> | undefined; }"
+      },
+      "NitroWebView": {
+        "properties": {
+          "__type": "readonly ?: string | undefined",
+          "afterUpdate": ": () => void",
+          "allowedMessageOrigins": "?: string[] | undefined",
+          "allowsBackForwardNavigationGestures": "?: boolean | undefined",
+          "allowsInlineMediaPlayback": "?: boolean | undefined",
+          "animate": ": (duration: number, curve: AnimationCurve, animations: () => void) => Animator",
+          "animateSpring": ": (duration: number, dampingRatio: number, animations: () => void) => Animator",
+          "appendChild": ": (child: View) => void",
+          "backgroundColor": "readonly ?: number | undefined",
+          "borderColor": "readonly ?: number | undefined",
+          "borderWidth": "?: number | undefined",
+          "bounces": "?: boolean | undefined",
+          "cacheEnabled": "?: boolean | undefined",
+          "clearCache": ": () => Promise<void>",
+          "clearCookies": ": () => Promise<void>",
+          "clearHistory": ": () => Promise<void>",
+          "clipsToBounds": ": boolean",
+          "cornerCurve": ": CornerCurve",
+          "cornerRadius": ": number",
+          "defaultHeaders": "?: Record<string, string> | undefined",
+          "dispose": ": () => void",
+          "domStorageEnabled": "?: boolean | undefined",
+          "dropView": ": () => void",
+          "equals": ": (other: HybridObject) => boolean",
+          "evaluateJavaScript": ": (code: string) => Promise<string>",
+          "geolocationPermissionOrigins": "?: string[] | undefined",
+          "getCookies": ": (url: string) => Promise<Cookie[]>",
+          "getFrame": ": () => Frame",
+          "getFrameInWindow": ": () => Frame",
+          "goBack": ": () => void",
+          "goForward": ": () => void",
+          "incognito": "?: boolean | undefined",
+          "injectJavaScript": ": (code: string) => void",
+          "injectedJavaScript": "?: string | undefined",
+          "injectedJavaScriptBeforeContentLoaded": "?: string | undefined",
+          "insertBefore": ": (child: View, beforeChild: View) => void",
+          "interceptSubframeNavigation": "?: boolean | undefined",
+          "isUserInteractionEnabled": ": boolean",
+          "javaScriptEnabled": "?: boolean | undefined",
+          "layoutNodePtr": "readonly : number",
+          "maskedCorners": ": Corner[]",
+          "mediaCapturePermissionOrigins": "?: string[] | undefined",
+          "mediaPlaybackRequiresUserAction": "?: boolean | undefined",
+          "onError": "?: ((event: NitroWebViewErrorEvent) => void) | undefined",
+          "onFileDownload": "?: ((event: FileDownloadEvent) => void) | undefined",
+          "onHttpError": "?: ((event: NitroWebViewHttpErrorEvent) => void) | undefined",
+          "onLoad": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onLoadEnd": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onLoadProgress": "?: ((event: WebViewLoadProgressEvent) => void) | undefined",
+          "onLoadStart": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onMessage": "?: ((event: WebViewMessageEvent) => void) | undefined",
+          "onNavigationStateChange": "?: ((state: WebViewNavigationState) => void) | undefined",
+          "onOpenWindow": "?: ((event: OpenWindowEvent) => void) | undefined",
+          "onRenderProcessGone": "?: ((event: NitroWebViewRenderProcessGoneEvent) => void) | undefined",
+          "onScroll": "?: ((event: NitroWebViewScrollEvent) => void) | undefined",
+          "onShouldStartLoadWithRequest": "?: ((event: ShouldStartLoadRequest, decision: ShouldStartLoadDecision) => void) | undefined",
+          "opacity": ": number",
+          "parent": "readonly ?: View | undefined",
+          "postMessage": ": (data: string) => void",
+          "reload": ": () => void",
+          "removeChild": ": (child: View) => void",
+          "requestFocus": ": () => Promise<void>",
+          "rotation": "readonly : number",
+          "safeAreaInsets": "readonly : EdgeInsets",
+          "scale": "readonly : Point3D",
+          "scalesPageToFit": "?: boolean | undefined",
+          "scrollEnabled": "?: boolean | undefined",
+          "setBackgroundColor": ": (color?: number | undefined) => void",
+          "setBorderColor": ": (color?: number | undefined) => void",
+          "setCookie": ": (url: string, cookie: Cookie) => Promise<void>",
+          "setFrame": ": (frame: Frame) => void",
+          "setGestureRecognizers": ": (gestureRecognizers?: GestureRecognizer[] | undefined) => void",
+          "setHidden": ": (hidden: boolean) => void",
+          "setRotation": ": (degrees: number) => void",
+          "setScale": ": (x: number, y: number, z: number) => void",
+          "setTranslation": ": (x: number, y: number, z: number) => void",
+          "sharedCookiesEnabled": "?: boolean | undefined",
+          "source": ": WebViewSource",
+          "stopLoading": ": () => void",
+          "thirdPartyCookiesEnabled": "?: boolean | undefined",
+          "toString": ": () => string",
+          "translation": "readonly : Point3D",
+          "userAgent": "?: string | undefined"
+        }
+      },
+      "NitroWebViewProps": {
+        "type": "{ allowedMessageOrigins?: string[] | undefined; mediaCapturePermissionOrigins?: string[] | undefined; geolocationPermissionOrigins?: string[] | undefined; source: WebViewSource; defaultHeaders?: Record<string, string> | undefined; userAgent?: string | undefined; javaScriptEnabled?: boolean | undefined; domStorageEnabled?: boolean | undefined; cacheEnabled?: boolean | undefined; incognito?: boolean | undefined; scrollEnabled?: boolean | undefined; bounces?: boolean | undefined; scalesPageToFit?: boolean | undefined; mediaPlaybackRequiresUserAction?: boolean | undefined; allowsInlineMediaPlayback?: boolean | undefined; allowsBackForwardNavigationGestures?: boolean | undefined; thirdPartyCookiesEnabled?: boolean | undefined; sharedCookiesEnabled?: boolean | undefined; injectedJavaScript?: string | undefined; injectedJavaScriptBeforeContentLoaded?: string | undefined; onLoadStart?: ((event: WebViewLoadEvent) => void) | undefined; onLoad?: ((event: WebViewLoadEvent) => void) | undefined; onLoadProgress?: ((event: WebViewLoadProgressEvent) => void) | undefined; onLoadEnd?: ((event: WebViewLoadEvent) => void) | undefined; onNavigationStateChange?: ((state: WebViewNavigationState) => void) | undefined; onMessage?: ((event: WebViewMessageEvent) => void) | undefined; onError?: ((event: NitroWebViewErrorEvent) => void) | undefined; onShouldStartLoadWithRequest?: ((event: ShouldStartLoadRequest, decision: ShouldStartLoadDecision) => void) | undefined; interceptSubframeNavigation?: boolean | undefined; onOpenWindow?: ((event: OpenWindowEvent) => void) | undefined; onFileDownload?: ((event: FileDownloadEvent) => void) | undefined; onHttpError?: ((event: NitroWebViewHttpErrorEvent) => void) | undefined; onRenderProcessGone?: ((event: NitroWebViewRenderProcessGoneEvent) => void) | undefined; onScroll?: ((event: NitroWebViewScrollEvent) => void) | undefined; }"
+      },
+      "ShouldStartLoadDecision": {
+        "properties": {
+          "resolve": ": (allow: boolean | undefined) => void"
+        }
+      }
+    },
+    "ANDROID_NATIVE_BRIDGE_NAME": {
+      "value": "'ReactNativeWebViewNative'"
+    },
+    "AndroidBridgeSandbox": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "[ANDROID_NATIVE_BRIDGE_NAME]": "property?: AndroidNativeBridge | undefined",
+          "[BRIDGE_NAME]": "property?: { [key: string]: unknown; postMessage?: ((data: unknown) => void) | undefined; } | undefined"
+        },
+        "properties": {
+          "ReactNativeWebView": "?: { [key: string]: unknown; postMessage?: ((data: unknown) => void) | undefined; } | undefined",
+          "ReactNativeWebViewNative": "?: AndroidNativeBridge | undefined"
+        }
+      }
+    },
+    "AndroidNativeBridge": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "postMessage": "method (data: string): void"
+        },
+        "properties": {
+          "postMessage": ": (data: string) => void"
+        }
+      }
+    },
+    "BRIDGE_NAME": {
+      "value": "'ReactNativeWebView'"
+    },
+    "BlobDownloadRequest": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "fileName": "property: string",
+          "requestId": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "fileName": ": string",
+          "requestId": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "BlobDownloadResult": {
+      "typeOnly": true,
+      "type": "BlobDownloadPayload | BlobDownloadRequest & { error: string; }"
+    },
+    "BridgePlatform": {
+      "typeOnly": true,
+      "type": "'android' | 'ios'"
+    },
+    "Cookie": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "domain": "property?: string | undefined",
+          "expires": "property?: number | undefined",
+          "httpOnly": "property?: boolean | undefined",
+          "name": "property: string",
+          "path": "property?: string | undefined",
+          "secure": "property?: boolean | undefined",
+          "value": "property: string"
+        },
+        "properties": {
+          "domain": "?: string | undefined",
+          "expires": "?: number | undefined",
+          "httpOnly": "?: boolean | undefined",
+          "name": ": string",
+          "path": "?: string | undefined",
+          "secure": "?: boolean | undefined",
+          "value": ": string"
+        }
+      }
+    },
+    "DEFAULT_ORIGIN_WHITELIST": {
+      "value": "readonly string[]"
+    },
+    "FileDownload": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "contentLength": "property?: number | undefined",
+          "fileName": "property?: string | undefined",
+          "mimeType": "property?: string | undefined",
+          "url": "property: string",
+          "userAgent": "property?: string | undefined"
+        },
+        "properties": {
+          "contentLength": "?: number | undefined",
+          "fileName": "?: string | undefined",
+          "mimeType": "?: string | undefined",
+          "url": ": string",
+          "userAgent": "?: string | undefined"
+        }
+      }
+    },
+    "FileDownloadEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: FileDownload"
+        },
+        "properties": {
+          "nativeEvent": ": FileDownload"
+        }
+      }
+    },
+    "HtmlSource": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "baseUrl": "property?: string | undefined",
+          "html": "property: string"
+        },
+        "properties": {
+          "baseUrl": "?: string | undefined",
+          "html": ": string"
+        }
+      }
+    },
+    "IosBridgeSandbox": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "[BRIDGE_NAME]": "property?: { [key: string]: unknown; postMessage?: ((data: unknown) => void) | undefined; } | undefined",
+          "webkit": "property?: { messageHandlers?: { ReactNativeWebView?: WebKitMessageHandler | undefined; } | undefined; } | undefined"
+        },
+        "properties": {
+          "ReactNativeWebView": "?: { [key: string]: unknown; postMessage?: ((data: unknown) => void) | undefined; } | undefined",
+          "webkit": "?: { messageHandlers?: { ReactNativeWebView?: WebKitMessageHandler | undefined; } | undefined; } | undefined"
+        }
+      }
+    },
+    "LoadDispatcher": {
+      "typeOnly": true,
+      "type": "(payload: NativeLoadPayload) => void",
+      "properties": {}
+    },
+    "LoadEndDispatcher": {
+      "typeOnly": true,
+      "type": "(payload: NativeLoadEndPayload) => void",
+      "properties": {}
+    },
+    "LoadEndOutcome": {
+      "typeOnly": true,
+      "type": "'failure' | 'success'"
+    },
+    "LoadHtmlCommand": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "baseUrl": "property?: string | undefined",
+          "html": "property: string",
+          "type": "property: 'loadHtml'"
+        },
+        "properties": {
+          "baseUrl": "?: string | undefined",
+          "html": ": string",
+          "type": ": 'loadHtml'"
+        }
+      }
+    },
+    "LoadStartDispatcher": {
+      "typeOnly": true,
+      "type": "(payload: NativeLoadStartPayload) => void",
+      "properties": {}
+    },
+    "LoadUrlCommand": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "body": "property?: string | undefined",
+          "method": "property?: 'GET' | 'POST' | undefined",
+          "type": "property: 'loadUrl'",
+          "url": "property: string"
+        },
+        "properties": {
+          "body": "?: string | undefined",
+          "method": "?: 'GET' | 'POST' | undefined",
+          "type": ": 'loadUrl'",
+          "url": ": string"
+        }
+      }
+    },
+    "NativeLoadEndPayload": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "canGoBack": "property: boolean",
+          "canGoForward": "property: boolean",
+          "loading": "property: false",
+          "navigationId": "property: number",
+          "outcome": "property: LoadEndOutcome",
+          "title": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "canGoBack": ": boolean",
+          "canGoForward": ": boolean",
+          "loading": ": false",
+          "navigationId": ": number",
+          "outcome": ": LoadEndOutcome",
+          "title": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "NativeLoadPayload": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "canGoBack": "property: boolean",
+          "canGoForward": "property: boolean",
+          "loading": "property: false",
+          "navigationId": "property: number",
+          "title": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "canGoBack": ": boolean",
+          "canGoForward": ": boolean",
+          "loading": ": false",
+          "navigationId": ": number",
+          "title": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "NativeLoadStartPayload": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "canGoBack": "property: boolean",
+          "canGoForward": "property: boolean",
+          "loading": "property: true",
+          "navigationId": "property: number",
+          "title": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "canGoBack": ": boolean",
+          "canGoForward": ": boolean",
+          "loading": ": true",
+          "navigationId": ": number",
+          "title": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "NativeViewCommand": {
+      "typeOnly": true,
+      "type": "LoadHtmlCommand | LoadUrlCommand"
+    },
+    "NitroWebView": {
+      "value": "({ ref, onShouldStartLoadWithRequest, ...props }: ComponentProps) => ReactElement<Partial<NitroWebViewProps> & Omit<SharedViewProps, 'children'> & RefAttributes<NitroWebView>, string | JSXElementConstructor<any>>"
+    },
+    "NitroWebViewErrorEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: NitroWebViewErrorNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": NitroWebViewErrorNativeEvent"
+        }
+      }
+    },
+    "NitroWebViewErrorNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "code": "property: number",
+          "description": "property: string",
+          "domain": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "code": ": number",
+          "description": ": string",
+          "domain": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "NitroWebViewHttpErrorEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: NitroWebViewHttpErrorNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": NitroWebViewHttpErrorNativeEvent"
+        }
+      }
+    },
+    "NitroWebViewHttpErrorNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "description": "property: string",
+          "statusCode": "property: number",
+          "url": "property: string"
+        },
+        "properties": {
+          "description": ": string",
+          "statusCode": ": number",
+          "url": ": string"
+        }
+      }
+    },
+    "NitroWebViewMethods": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "clearCache": "method (): Promise<void>",
+          "clearCookies": "method (): Promise<void>",
+          "clearHistory": "method (): Promise<void>",
+          "evaluateJavaScript": "method (code: string): Promise<string>",
+          "getCookies": "method (url: string): Promise<Cookie[]>",
+          "goBack": "method (): void",
+          "goForward": "method (): void",
+          "injectJavaScript": "method (code: string): void",
+          "postMessage": "method (data: string): void",
+          "reload": "method (): void",
+          "requestFocus": "method (): Promise<void>",
+          "setCookie": "method (url: string, cookie: Cookie): Promise<void>",
+          "stopLoading": "method (): void"
+        },
+        "properties": {
+          "clearCache": ": () => Promise<void>",
+          "clearCookies": ": () => Promise<void>",
+          "clearHistory": ": () => Promise<void>",
+          "evaluateJavaScript": ": (code: string) => Promise<string>",
+          "getCookies": ": (url: string) => Promise<Cookie[]>",
+          "goBack": ": () => void",
+          "goForward": ": () => void",
+          "injectJavaScript": ": (code: string) => void",
+          "postMessage": ": (data: string) => void",
+          "reload": ": () => void",
+          "requestFocus": ": () => Promise<void>",
+          "setCookie": ": (url: string, cookie: Cookie) => Promise<void>",
+          "stopLoading": ": () => void"
+        }
+      }
+    },
+    "NitroWebViewProps": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [
+          "Omit<NativeProps, 'onShouldStartLoadWithRequest'>"
+        ],
+        "members": {
+          "onShouldStartLoadWithRequest": "property?: OnShouldStartLoadWithRequest | undefined"
+        },
+        "properties": {
+          "allowedMessageOrigins": "?: string[] | undefined",
+          "allowsBackForwardNavigationGestures": "?: boolean | undefined",
+          "allowsInlineMediaPlayback": "?: boolean | undefined",
+          "bounces": "?: boolean | undefined",
+          "cacheEnabled": "?: boolean | undefined",
+          "defaultHeaders": "?: Record<string, string> | undefined",
+          "domStorageEnabled": "?: boolean | undefined",
+          "geolocationPermissionOrigins": "?: string[] | undefined",
+          "incognito": "?: boolean | undefined",
+          "injectedJavaScript": "?: string | undefined",
+          "injectedJavaScriptBeforeContentLoaded": "?: string | undefined",
+          "interceptSubframeNavigation": "?: boolean | undefined",
+          "javaScriptEnabled": "?: boolean | undefined",
+          "mediaCapturePermissionOrigins": "?: string[] | undefined",
+          "mediaPlaybackRequiresUserAction": "?: boolean | undefined",
+          "onError": "?: ((event: NitroWebViewErrorEvent) => void) | undefined",
+          "onFileDownload": "?: ((event: FileDownloadEvent) => void) | undefined",
+          "onHttpError": "?: ((event: NitroWebViewHttpErrorEvent) => void) | undefined",
+          "onLoad": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onLoadEnd": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onLoadProgress": "?: ((event: WebViewLoadProgressEvent) => void) | undefined",
+          "onLoadStart": "?: ((event: WebViewLoadEvent) => void) | undefined",
+          "onMessage": "?: ((event: WebViewMessageEvent) => void) | undefined",
+          "onNavigationStateChange": "?: ((state: WebViewNavigationState) => void) | undefined",
+          "onOpenWindow": "?: ((event: OpenWindowEvent) => void) | undefined",
+          "onRenderProcessGone": "?: ((event: NitroWebViewRenderProcessGoneEvent) => void) | undefined",
+          "onScroll": "?: ((event: NitroWebViewScrollEvent) => void) | undefined",
+          "onShouldStartLoadWithRequest": "?: OnShouldStartLoadWithRequest | undefined",
+          "scalesPageToFit": "?: boolean | undefined",
+          "scrollEnabled": "?: boolean | undefined",
+          "sharedCookiesEnabled": "?: boolean | undefined",
+          "source": ": WebViewSource",
+          "thirdPartyCookiesEnabled": "?: boolean | undefined",
+          "userAgent": "?: string | undefined"
+        }
+      }
+    },
+    "NitroWebViewRenderProcessGoneEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: NitroWebViewRenderProcessGoneNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": NitroWebViewRenderProcessGoneNativeEvent"
+        }
+      }
+    },
+    "NitroWebViewRenderProcessGoneNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "didCrash": "property?: boolean | undefined"
+        },
+        "properties": {
+          "didCrash": "?: boolean | undefined"
+        }
+      }
+    },
+    "NitroWebViewScrollEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: NitroWebViewScrollNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": NitroWebViewScrollNativeEvent"
+        }
+      }
+    },
+    "NitroWebViewScrollNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "contentInset": "property?: WebViewPoint | undefined",
+          "contentOffset": "property: WebViewPoint",
+          "contentSize": "property: WebViewPoint",
+          "layoutMeasurement": "property?: WebViewPoint | undefined",
+          "zoomScale": "property?: number | undefined"
+        },
+        "properties": {
+          "contentInset": "?: WebViewPoint | undefined",
+          "contentOffset": ": WebViewPoint",
+          "contentSize": ": WebViewPoint",
+          "layoutMeasurement": "?: WebViewPoint | undefined",
+          "zoomScale": "?: number | undefined"
+        }
+      }
+    },
+    "NitroWebViewType": {
+      "typeOnly": true,
+      "type": "{ isUserInteractionEnabled: boolean; readonly parent?: View | undefined; readonly safeAreaInsets: EdgeInsets; readonly layoutNodePtr: number; clipsToBounds: boolean; readonly backgroundColor?: number | undefined; setBackgroundColor: (color?: number | undefined) => void; opacity: number; setHidden: (hidden: boolean) => void; borderWidth?: number | undefined; readonly borderColor?: number | undefined; setBorderColor: (color?: number | undefined) => void; cornerRadius: number; maskedCorners: Corner[]; cornerCurve: CornerCurve; setTranslation: (x: number, y: number, z: number) => void; readonly translation: Point3D; setScale: (x: number, y: number, z: number) => void; readonly scale: Point3D; setRotation: (degrees: number) => void; readonly rotation: number; getFrame: () => Frame; getFrameInWindow: () => Frame; setFrame: (frame: Frame) => void; appendChild: (child: View) => void; insertBefore: (child: View, beforeChild: View) => void; removeChild: (child: View) => void; afterUpdate: () => void; setGestureRecognizers: (gestureRecognizers?: GestureRecognizer[] | undefined) => void; animate: (duration: number, curve: AnimationCurve, animations: () => void) => Animator; animateSpring: (duration: number, dampingRatio: number, animations: () => void) => Animator; readonly __type?: string | undefined; toString: () => string; equals: (other: HybridObject) => boolean; dispose: () => void; goBack: () => void; goForward: () => void; reload: () => void; stopLoading: () => void; evaluateJavaScript: (code: string) => Promise<string>; injectJavaScript: (code: string) => void; postMessage: (data: string) => void; getCookies: (url: string) => Promise<Cookie[]>; setCookie: (url: string, cookie: Cookie) => Promise<void>; clearCookies: () => Promise<void>; clearCache: () => Promise<void>; clearHistory: () => Promise<void>; requestFocus: () => Promise<void>; allowedMessageOrigins?: string[] | undefined; mediaCapturePermissionOrigins?: string[] | undefined; geolocationPermissionOrigins?: string[] | undefined; source: WebViewSource; defaultHeaders?: Record<string, string> | undefined; userAgent?: string | undefined; javaScriptEnabled?: boolean | undefined; domStorageEnabled?: boolean | undefined; cacheEnabled?: boolean | undefined; incognito?: boolean | undefined; scrollEnabled?: boolean | undefined; bounces?: boolean | undefined; scalesPageToFit?: boolean | undefined; mediaPlaybackRequiresUserAction?: boolean | undefined; allowsInlineMediaPlayback?: boolean | undefined; allowsBackForwardNavigationGestures?: boolean | undefined; thirdPartyCookiesEnabled?: boolean | undefined; sharedCookiesEnabled?: boolean | undefined; injectedJavaScript?: string | undefined; injectedJavaScriptBeforeContentLoaded?: string | undefined; onLoadStart?: ((event: WebViewLoadEvent) => void) | undefined; onLoad?: ((event: WebViewLoadEvent) => void) | undefined; onLoadProgress?: ((event: WebViewLoadProgressEvent) => void) | undefined; onLoadEnd?: ((event: WebViewLoadEvent) => void) | undefined; onNavigationStateChange?: ((state: WebViewNavigationState) => void) | undefined; onMessage?: ((event: WebViewMessageEvent) => void) | undefined; onError?: ((event: NitroWebViewErrorEvent) => void) | undefined; onShouldStartLoadWithRequest?: ((event: ShouldStartLoadRequest, decision: ShouldStartLoadDecision) => void) | undefined; interceptSubframeNavigation?: boolean | undefined; onOpenWindow?: ((event: OpenWindowEvent) => void) | undefined; onFileDownload?: ((event: FileDownloadEvent) => void) | undefined; onHttpError?: ((event: NitroWebViewHttpErrorEvent) => void) | undefined; onRenderProcessGone?: ((event: NitroWebViewRenderProcessGoneEvent) => void) | undefined; onScroll?: ((event: NitroWebViewScrollEvent) => void) | undefined; }",
+      "properties": {
+        "__type": "?: string | undefined",
+        "afterUpdate": ": () => void",
+        "allowedMessageOrigins": "?: string[] | undefined",
+        "allowsBackForwardNavigationGestures": "?: boolean | undefined",
+        "allowsInlineMediaPlayback": "?: boolean | undefined",
+        "animate": ": (duration: number, curve: AnimationCurve, animations: () => void) => Animator",
+        "animateSpring": ": (duration: number, dampingRatio: number, animations: () => void) => Animator",
+        "appendChild": ": (child: View) => void",
+        "backgroundColor": "?: number | undefined",
+        "borderColor": "?: number | undefined",
+        "borderWidth": "?: number | undefined",
+        "bounces": "?: boolean | undefined",
+        "cacheEnabled": "?: boolean | undefined",
+        "clearCache": ": () => Promise<void>",
+        "clearCookies": ": () => Promise<void>",
+        "clearHistory": ": () => Promise<void>",
+        "clipsToBounds": ": boolean",
+        "cornerCurve": ": CornerCurve",
+        "cornerRadius": ": number",
+        "defaultHeaders": "?: Record<string, string> | undefined",
+        "dispose": ": () => void",
+        "domStorageEnabled": "?: boolean | undefined",
+        "equals": ": (other: HybridObject) => boolean",
+        "evaluateJavaScript": ": (code: string) => Promise<string>",
+        "geolocationPermissionOrigins": "?: string[] | undefined",
+        "getCookies": ": (url: string) => Promise<Cookie[]>",
+        "getFrame": ": () => Frame",
+        "getFrameInWindow": ": () => Frame",
+        "goBack": ": () => void",
+        "goForward": ": () => void",
+        "incognito": "?: boolean | undefined",
+        "injectJavaScript": ": (code: string) => void",
+        "injectedJavaScript": "?: string | undefined",
+        "injectedJavaScriptBeforeContentLoaded": "?: string | undefined",
+        "insertBefore": ": (child: View, beforeChild: View) => void",
+        "interceptSubframeNavigation": "?: boolean | undefined",
+        "isUserInteractionEnabled": ": boolean",
+        "javaScriptEnabled": "?: boolean | undefined",
+        "layoutNodePtr": ": number",
+        "maskedCorners": ": Corner[]",
+        "mediaCapturePermissionOrigins": "?: string[] | undefined",
+        "mediaPlaybackRequiresUserAction": "?: boolean | undefined",
+        "onError": "?: ((event: NitroWebViewErrorEvent) => void) | undefined",
+        "onFileDownload": "?: ((event: FileDownloadEvent) => void) | undefined",
+        "onHttpError": "?: ((event: NitroWebViewHttpErrorEvent) => void) | undefined",
+        "onLoad": "?: ((event: WebViewLoadEvent) => void) | undefined",
+        "onLoadEnd": "?: ((event: WebViewLoadEvent) => void) | undefined",
+        "onLoadProgress": "?: ((event: WebViewLoadProgressEvent) => void) | undefined",
+        "onLoadStart": "?: ((event: WebViewLoadEvent) => void) | undefined",
+        "onMessage": "?: ((event: WebViewMessageEvent) => void) | undefined",
+        "onNavigationStateChange": "?: ((state: WebViewNavigationState) => void) | undefined",
+        "onOpenWindow": "?: ((event: OpenWindowEvent) => void) | undefined",
+        "onRenderProcessGone": "?: ((event: NitroWebViewRenderProcessGoneEvent) => void) | undefined",
+        "onScroll": "?: ((event: NitroWebViewScrollEvent) => void) | undefined",
+        "onShouldStartLoadWithRequest": "?: ((event: ShouldStartLoadRequest, decision: ShouldStartLoadDecision) => void) | undefined",
+        "opacity": ": number",
+        "parent": "?: View | undefined",
+        "postMessage": ": (data: string) => void",
+        "reload": ": () => void",
+        "removeChild": ": (child: View) => void",
+        "requestFocus": ": () => Promise<void>",
+        "rotation": ": number",
+        "safeAreaInsets": ": EdgeInsets",
+        "scale": ": Point3D",
+        "scalesPageToFit": "?: boolean | undefined",
+        "scrollEnabled": "?: boolean | undefined",
+        "setBackgroundColor": ": (color?: number | undefined) => void",
+        "setBorderColor": ": (color?: number | undefined) => void",
+        "setCookie": ": (url: string, cookie: Cookie) => Promise<void>",
+        "setFrame": ": (frame: Frame) => void",
+        "setGestureRecognizers": ": (gestureRecognizers?: GestureRecognizer[] | undefined) => void",
+        "setHidden": ": (hidden: boolean) => void",
+        "setRotation": ": (degrees: number) => void",
+        "setScale": ": (x: number, y: number, z: number) => void",
+        "setTranslation": ": (x: number, y: number, z: number) => void",
+        "sharedCookiesEnabled": "?: boolean | undefined",
+        "source": ": WebViewSource",
+        "stopLoading": ": () => void",
+        "thirdPartyCookiesEnabled": "?: boolean | undefined",
+        "toString": ": () => string",
+        "translation": ": Point3D",
+        "userAgent": "?: string | undefined"
+      }
+    },
+    "OnLoad": {
+      "typeOnly": true,
+      "type": "(event: WebViewLoadEvent) => void",
+      "properties": {}
+    },
+    "OnLoadEnd": {
+      "typeOnly": true,
+      "type": "(event: WebViewLoadEvent) => void",
+      "properties": {}
+    },
+    "OnLoadStart": {
+      "typeOnly": true,
+      "type": "(event: WebViewLoadEvent) => void",
+      "properties": {}
+    },
+    "OnShouldStartLoadWithRequest": {
+      "typeOnly": true,
+      "type": "(event: ShouldStartLoadRequest) => boolean | Promise<boolean>",
+      "properties": {}
+    },
+    "OpenWindowEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: OpenWindowNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": OpenWindowNativeEvent"
+        }
+      }
+    },
+    "OpenWindowNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "url": "property: string"
+        },
+        "properties": {
+          "url": ": string"
+        }
+      }
+    },
+    "OriginWhitelistGuard": {
+      "typeOnly": true,
+      "type": "(event: ShouldStartLoadRequest) => Promise<boolean>",
+      "properties": {}
+    },
+    "ShouldStartLoadRequest": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "hasTargetFrame": "property?: boolean | undefined",
+          "isTopFrame": "property?: boolean | undefined",
+          "mainDocumentURL": "property?: string | undefined",
+          "navigationType": "property: WebViewNavigationType",
+          "url": "property: string"
+        },
+        "properties": {
+          "hasTargetFrame": "?: boolean | undefined",
+          "isTopFrame": "?: boolean | undefined",
+          "mainDocumentURL": "?: string | undefined",
+          "navigationType": ": WebViewNavigationType",
+          "url": ": string"
+        }
+      }
+    },
+    "UriSource": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "body": "property?: string | undefined",
+          "headers": "property?: Record<string, string> | undefined",
+          "method": "property?: WebViewSourceMethod | undefined",
+          "uri": "property: string"
+        },
+        "properties": {
+          "body": "?: string | undefined",
+          "headers": "?: Record<string, string> | undefined",
+          "method": "?: WebViewSourceMethod | undefined",
+          "uri": ": string"
+        }
+      }
+    },
+    "WebKitMessageHandler": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "postMessage": "method (data: unknown): void"
+        },
+        "properties": {
+          "postMessage": ": (data: unknown) => void"
+        }
+      }
+    },
+    "WebViewErrorEvent": {
+      "typeOnly": true,
+      "type": "NitroWebViewErrorEvent",
+      "properties": {
+        "nativeEvent": ": NitroWebViewErrorNativeEvent"
+      }
+    },
+    "WebViewLoadEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: WebViewNavigationState"
+        },
+        "properties": {
+          "nativeEvent": ": WebViewNavigationState"
+        }
+      }
+    },
+    "WebViewLoadProgressEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: WebViewLoadProgressNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": WebViewLoadProgressNativeEvent"
+        }
+      }
+    },
+    "WebViewLoadProgressNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [
+          "WebViewNavigationState"
+        ],
+        "members": {
+          "progress": "property: number"
+        },
+        "properties": {
+          "canGoBack": ": boolean",
+          "canGoForward": ": boolean",
+          "loading": ": boolean",
+          "progress": ": number",
+          "title": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "WebViewMessageEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "nativeEvent": "property: WebViewMessageNativeEvent"
+        },
+        "properties": {
+          "nativeEvent": ": WebViewMessageNativeEvent"
+        }
+      }
+    },
+    "WebViewMessageNativeEvent": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "data": "property: string",
+          "isMainFrame": "property?: boolean | undefined",
+          "sourceOrigin": "property?: string | undefined",
+          "url": "property: string"
+        },
+        "properties": {
+          "data": ": string",
+          "isMainFrame": "?: boolean | undefined",
+          "sourceOrigin": "?: string | undefined",
+          "url": ": string"
+        }
+      }
+    },
+    "WebViewNavigationState": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "canGoBack": "property: boolean",
+          "canGoForward": "property: boolean",
+          "loading": "property: boolean",
+          "title": "property: string",
+          "url": "property: string"
+        },
+        "properties": {
+          "canGoBack": ": boolean",
+          "canGoForward": ": boolean",
+          "loading": ": boolean",
+          "title": ": string",
+          "url": ": string"
+        }
+      }
+    },
+    "WebViewNavigationType": {
+      "typeOnly": true,
+      "type": "'backforward' | 'click' | 'formresubmit' | 'formsubmit' | 'other' | 'reload'"
+    },
+    "WebViewPoint": {
+      "typeOnly": true,
+      "interface": {
+        "typeParameters": [],
+        "extends": [],
+        "members": {
+          "x": "property: number",
+          "y": "property: number"
+        },
+        "properties": {
+          "x": ": number",
+          "y": ": number"
+        }
+      }
+    },
+    "WebViewSource": {
+      "typeOnly": true,
+      "type": "HtmlSource | UriSource"
+    },
+    "WebViewSourceMethod": {
+      "typeOnly": true,
+      "type": "'GET' | 'POST'"
+    },
+    "buildBridgeScript": {
+      "value": "(platform: BridgePlatform) => string"
+    },
+    "buildPostMessageScript": {
+      "value": "(platform: BridgePlatform, message: string) => string"
+    },
+    "createLoadDispatcher": {
+      "value": "(onLoad: ((event: WebViewLoadEvent) => void) | undefined) => LoadDispatcher"
+    },
+    "createLoadEndDispatcher": {
+      "value": "(onLoadEnd: ((event: WebViewLoadEvent) => void) | undefined) => LoadEndDispatcher"
+    },
+    "createLoadStartDispatcher": {
+      "value": "(onLoadStart: ((event: WebViewLoadEvent) => void) | undefined) => LoadStartDispatcher"
+    },
+    "createOriginWhitelistGuard": {
+      "value": "(patterns?: readonly string[] | undefined, inner?: OnShouldStartLoadWithRequest | undefined) => OriginWhitelistGuard"
+    },
+    "encodeJsStringLiteral": {
+      "value": "(value: string) => string"
+    },
+    "evaluateBridgeScript": {
+      "value": "<S extends IosBridgeSandbox | AndroidBridgeSandbox>(platform: BridgePlatform, sandbox: S) => void"
+    },
+    "isHtmlSource": {
+      "value": "(source: WebViewSource) => source is HtmlSource"
+    },
+    "isUriSource": {
+      "value": "(source: WebViewSource) => source is UriSource"
+    },
+    "normalizeHtmlSource": {
+      "value": "(source: WebViewSource) => LoadHtmlCommand | null"
+    },
+    "originMatches": {
+      "value": "(url: string, patterns: readonly string[]) => boolean"
+    },
+    "sourceToCommand": {
+      "value": "(source: WebViewSource) => NativeViewCommand"
+    },
+    "wrapWithOriginWhitelist": {
+      "value": "(handler: OnShouldStartLoadWithRequest, patterns?: readonly string[] | undefined) => OriginWhitelistGuard"
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const website = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const sourceRoot = resolve(website, '../src')
+const sourceRoot = resolve(website, '../packages/react-native/src')
 const printer = ts.createPrinter({ removeComments: true })
 const parsed = new Map()
 

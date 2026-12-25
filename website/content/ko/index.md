@@ -8,7 +8,7 @@ description: Nitro Modules 기반 React Native WebView. 시작 가이드와 API,
 <HomePage>
 
 ```tsx
-import { NitroWebView, callback } from 'nitro-webview'
+import { NitroWebView } from '@nitro-webview/react-native'
 
 const html = `
 <h1>Hello, Nitro</h1>
@@ -22,9 +22,9 @@ export default function Screen() {
     <NitroWebView
       style={{ flex: 1 }}
       source={{ html, baseUrl: 'https://app.example.com' }}
-      onMessage={callback(({ nativeEvent }) => {
+      onMessage={({ nativeEvent }) => {
         console.log(nativeEvent.data)
-      })}
+      }}
     />
   )
 }

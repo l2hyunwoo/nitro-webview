@@ -46,4 +46,13 @@ Script prop 변경은 다음 탐색에 적용합니다. 현재 페이지에서 �
 
 ## JavaScript 비활성화 {#disable-javascript}
 
-`javaScriptEnabled={false}`는 페이지 JavaScript와 메시지·주입·히스토리 bridge를 비활성화합니다. iOS에서는 초기 설정이므로 React `key`를 바꿔 다시 마운트해야 합니다. iOS에서 JavaScript가 꺼져 있으면 evaluation은 reject합니다.
+`javaScriptEnabled={false}`는 페이지 JavaScript와 메시지·주입·히스토리 bridge를 비활성화합니다. iOS에서는 초기 설정이므로 React `key`를 바꿔 다시 마운트해야 합니다.
+
+JavaScript를 끈 상태에서 메서드는 현재 다음과 같이 동작합니다. 이 결과는 [experimental](../reference/stability.md)입니다.
+
+| 메서드 | iOS | Android |
+| --- | --- | --- |
+| `evaluateJavaScript` | Reject | 코드를 실행하지 않고 `"null"`로 resolve |
+| `injectJavaScript`, `postMessage` | 아무 일도 하지 않음 | 아무 일도 하지 않음 |
+
+나머지 메서드는 평소처럼 동작합니다.

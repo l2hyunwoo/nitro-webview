@@ -9,15 +9,15 @@ The public navigation callback returns `boolean | Promise<boolean>`. Read [props
 ## NitroWebViewProps
 
 ```ts
-export interface NitroWebViewProps extends PublicCallbacks<Omit<NativeNitroWebViewProps, 'onShouldStartLoadWithRequest'>> {
-    onShouldStartLoadWithRequest?: CallbackProp<OnShouldStartLoadWithRequest>;
+export interface NitroWebViewProps extends Omit<NativeNitroWebViewProps, keyof ViewProps | 'onShouldStartLoadWithRequest'> {
+    onShouldStartLoadWithRequest?: OnShouldStartLoadWithRequest;
 }
 ```
 
 ## NitroWebViewType
 
 ```ts
-export type NitroWebViewType = Readonly<HybridView<HybridViewProps, NitroWebViewMethods>>;
+export type NitroWebViewType = Readonly<Omit<NitroWebViewRef, keyof NativeNitroWebViewProps>>;
 ```
 
 ## HtmlSource
@@ -55,7 +55,7 @@ export type WebViewSourceMethod = 'GET' | 'POST';
 ## NitroWebViewMethods
 
 ```ts
-export interface NitroWebViewMethods extends HybridViewMethods {
+export interface NitroWebViewMethods {
     goBack(): void;
     goForward(): void;
     reload(): void;
