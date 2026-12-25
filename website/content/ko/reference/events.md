@@ -18,8 +18,6 @@ HTML source를 로드하면 이벤트의 `url`은 iOS에서 `baseUrl`, Android�
 
 ::: warning Android의 알려진 문제
 `@nitro-webview/nitro-ui`에서는 `onShouldStartLoadWithRequest`로 탐색을 막을 수 없습니다. 응답을 기다리는 스레드에서 JavaScript도 실행되기 때문에, 항상 250ms를 기다린 뒤 페이지를 로드합니다.
-
-다른 페이지를 로드하는 도중에 `source`를 바꾸면 새 페이지의 `onLoad`와 `onLoadEnd`가 오지 않을 수 있습니다.
 :::
 
 ## 탐색 상태 {#navigation-state}

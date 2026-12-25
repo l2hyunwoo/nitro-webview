@@ -18,8 +18,6 @@ When a new load interrupts the current one, iOS emits `onError` with domain `NSU
 
 ::: warning Known problems on Android
 In `@nitro-webview/nitro-ui`, `onShouldStartLoadWithRequest` cannot block a navigation. JavaScript runs on the thread that waits for the answer, so the wait always ends after 250 ms and the page loads.
-
-If `source` changes while another load is running, `onLoad` and `onLoadEnd` might not fire for the new page.
 :::
 
 ## Navigation state
