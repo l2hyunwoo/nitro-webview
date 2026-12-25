@@ -1,5 +1,13 @@
 # nitro-webview
 
+## 0.3.2
+
+### Patch Changes
+
+- 2fdadc0: On Android, `reload()` on an HTML `source` now emits `onLoadStart`, `onLoad`, and `onLoadEnd` and runs `injectedJavaScript` on old System WebViews. WebView 53 and 58 reload such a page without a start callback, and the library ignored the load.
+- 5e6bc07: On Android System WebViews without `DOCUMENT_START_SCRIPT`, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. On old versions such as WebView 53 and 58, neither worked.
+- 0828e3c: Support React Native 0.89. The React Native peer range is now `>=0.88.0 <0.90.0`. Upgrade `react-native-nitro-modules` to 0.37.2 or later: the generated Android bindings now need it. On iOS, 0.x links through CocoaPods only: a new React Native 0.89 app uses Swift Package Manager by default, so create it with `--skip-spm` or run `npx react-native spm deinit` before `pod install`.
+
 ## 0.3.1
 
 ### Patch Changes
