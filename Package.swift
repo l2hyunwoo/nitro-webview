@@ -16,9 +16,9 @@ import PackageDescription
 let package = Package(
   name: "NitroWebViewNative",
   platforms: [
-    // macOS host is enough for these unit tests — they run against
-    // protocol-seam spies, not a real WKWebView. iOS shipping is handled
-    // by the podspec.
+    // These unit tests need only the macOS host. Most use plain values or
+    // spies; the UI delegate tests run a real WKWebView, and the cookie tests
+    // use a real data store. The host packages handle iOS shipping.
     .macOS(.v11),
   ],
   targets: [
