@@ -60,6 +60,10 @@ let package = Package(
         // `parseContentDispositionFilename(_:)`.
         "NitroWebViewContentDispositionParser.swift",
         "NitroWebViewDownloadFiles.swift",
+        "NitroWebViewResponseRules.swift",
+        "NitroWebViewWebsiteData.swift",
+        "NitroWebViewHTTPCookie.swift",
+        "NitroWebViewNavigationRequest.swift",
       ]
     ),
     .testTarget(
@@ -125,25 +129,15 @@ let package = Package(
       path: "iosTests/Tests/HybridNitroWebViewHeaderMergeTests"
     ),
     .testTarget(
-      // Verifies that `HybridNitroWebView.setCookie(url:cookie:)`
-      //   1. applies documented defaults (domain → URL host, path → "/",
-      //      expires divided by 1000, secure honored), and
-      //   2. persists the resulting `HTTPCookie` in `WKHTTPCookieStore`
-      //      (observable via `getAllCookies(_:)`).
-      // Uses a `SetCookieProbe` against an isolated
-      // `WKWebsiteDataStore.nonPersistent()` because the hybrid class
-      // cannot be linked into this harness.
+      // Exercises `NitroWebViewHTTPCookie.make` and stores its result in an
+      // isolated `WKHTTPCookieStore`.
       name: "HybridNitroWebViewSetCookieTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewSetCookieTests"
     ),
     .testTarget(
-      // Verifies that `HybridNitroWebView.clearCookies()` invokes
-      // `WKWebsiteDataStore.default().removeData(ofTypes:
-      // [WKWebsiteDataTypeCookies], modifiedSince: .distantPast,
-      // completionHandler:)` and that pre-existing cookies are removed
-      // after the call completes. Uses a `ClearCookiesProbe` against an
-      // isolated `WKWebsiteDataStore.nonPersistent()`.
+      // Exercises `NitroWebViewWebsiteData.clearCookies` on an isolated
+      // `WKWebsiteDataStore.nonPersistent()`.
       name: "HybridNitroWebViewClearCookiesTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewClearCookiesTests"
@@ -165,60 +159,34 @@ let package = Package(
       path: "iosTests/Tests/HybridNitroWebViewApplySourceWireUpTests"
     ),
     .testTarget(
-      // Exercises `HybridNitroWebView.shouldTreatAsDownload(response:
-      // canShowMIMEType:)` against the four cases (attachment header,
-      // inline header, missing header with unsupported MIME, supported
-      // inline MIME) plus close-cousin edges. Uses an
-      // `AttachmentDetectionProbe` that mirrors the production helper.
-      // The probe takes no dependencies beyond `Foundation` (used
-      // implicitly via `HTTPURLResponse`), so it does not technically
-      // need the `NitroWebViewSource` target — kept for consistency
-      // with the surrounding download/cookie/header test targets.
+      // Exercises `NitroWebViewResponseRules.shouldTreatAsDownload`.
       name: "HybridNitroWebViewAttachmentDetectionTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewAttachmentDetectionTests"
     ),
     .testTarget(
-      // Exercises the navigation-interception plumbing introduced for
-      // `onShouldStartLoadWithRequest`:
-      //   1. `navigationType(from:)` raw -> spec-token mapping.
-      //   2. `shouldStartPayload(for:)` URL + mainDocumentURL + target
-      //      frame construction.
-      //   3. The production pending-decisions manager: exactly-once main-thread
-      //      completion and lifecycle cancellation, with no timeout.
-      // Payload/type mapping still uses probes because the hybrid class
-      // cannot be linked into this SwiftPM harness.
+      // Exercises the production helpers behind `onShouldStartLoadWithRequest`:
+      // `NitroWebViewNavigationRequest` and `NitroWebViewNavigationDecisions`.
       name: "HybridNitroWebViewShouldStartTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewShouldStartTests"
     ),
     .testTarget(
-      // cacheEnabled -> URLRequest.cachePolicy mapping; see the test file
-      // header for the mirror-probe rationale.
+      // Exercises `NitroWebViewSourceHandler.cachePolicy(forCacheEnabled:)`.
       name: "HybridNitroWebViewCachePolicyTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewCachePolicyTests"
     ),
     .testTarget(
-      // Exercises `HybridNitroWebView.httpError(from:)` — the 4xx/5xx
-      // main-frame HTTP-error mapper backing `onHttpError`. Uses an
-      // `HttpErrorProbe` that mirrors the production static helper (the
-      // production class cannot be linked into this SwiftPM harness). Covers
-      // 2xx/3xx → nil, 4xx/5xx → mapped, and the 400/599 boundaries.
+      // Exercises `NitroWebViewResponseRules.httpError`, the mapper behind
+      // `onHttpError`.
       name: "HybridNitroWebViewHttpErrorTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewHttpErrorTests"
     ),
     .testTarget(
-      // Exercises the imperative-method + blob-download helpers:
-      //   1. `cacheDataTypes()` — the cache-only record set clearCache uses
-      //      (disk + memory only, never cookies/localStorage).
-      //   2. `isBlobDownload(response:canShowMIMEType:)` — routes a blob:
-      //      navigation response to WKDownloadDelegate.
-      //   3. `NavigationDelegate.blobDownloadDestination(suggestedFilename:)`
-      //      — the unique, non-existent temp-file path a blob is written to.
-      // Uses probe mirrors because the production class cannot be linked
-      // into this SwiftPM host harness.
+      // Exercises the cache data types, blob-download detection, and the
+      // blob temp-file destination.
       name: "HybridNitroWebViewImperativeMethodsTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewImperativeMethodsTests"
