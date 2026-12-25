@@ -18,6 +18,8 @@ const routes = {
     res
       .writeHead(200, { 'Cache-Control': 'no-store' })
       .end(JSON.stringify(log)),
+  '/nav/redirect': (res) =>
+    res.writeHead(302, { Location: '/nav/redirected' }).end(),
   '/slow': (res) =>
     setTimeout(
       () =>

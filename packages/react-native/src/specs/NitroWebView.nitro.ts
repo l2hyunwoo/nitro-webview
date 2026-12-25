@@ -317,11 +317,12 @@ export declare class NitroWebView
    *     iframe decisions.
    *   - Android (WebViewClient): wired through
    *     `shouldOverrideUrlLoading(WebView, WebResourceRequest)`. The native
-   *     side uses a nominal 250 ms monotonic budget, starting before callback
-   *     invocation and Promise subscription. An in-budget result decides.
-   *     Timeout, interruption and recoverable callback/subscription failure
-   *     allow the request. Late results are ignored. Callback execution and
-   *     OS scheduling cannot be preempted, so total UI delay can exceed 250 ms.
+   *     side waits only while JavaScript runs the callback, for about 250 ms at
+   *     most. A later result is applied too: the navigation is canceled first,
+   *     and a late `true` opens the URL again. There is no library timeout, so
+   *     an unresolved Promise keeps the page closed. A late result for an iframe
+   *     request blocks it. A newer navigation, `stopLoading()` and view removal
+   *     drop the pending decision.
    *
    * When the prop is unset every navigation is allowed (allow-all default).
    * Blocked navigations are silently cancelled and do not emit onError.
@@ -351,9 +352,9 @@ export declare class NitroWebView
    * {@linkcode NitroWebViewProps.onShouldStartLoadWithRequest} too, not just
    * main-frame navigations. Default `false`.
    *
-   * Android note: each intercepted sub-frame navigation uses a nominal
-   * 250 ms wait budget (see `onShouldStartLoadWithRequest`). Callback execution
-   * and scheduling can exceed that budget. On an iframe-heavy page these waits
+   * Android note: each intercepted sub-frame navigation waits while JavaScript
+   * runs the callback (see `onShouldStartLoadWithRequest`), and a late result
+   * blocks it. On an iframe-heavy page these waits
    * stack serially and risk jank / ANR — which is why sub-frame
    * interception is off by default on Android. Main-frame navigation is
    * unaffected by this flag within the platform hook's coverage.

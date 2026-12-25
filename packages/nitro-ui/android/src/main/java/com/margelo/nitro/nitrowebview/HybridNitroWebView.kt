@@ -35,7 +35,6 @@ class HybridNitroWebView private constructor(
    */
   private class Host : WebViewEngineHost {
     val engine = WebViewEngine(AndroidHost.context, this)
-    override val runsJavaScriptOnMainThread get() = true
     private val launchers = mutableListOf<ActivityResultLauncher<*>>()
 
     override fun currentActivity(): Activity? = runCatching { AndroidHost.activity }.getOrNull()
@@ -277,7 +276,10 @@ class HybridNitroWebView private constructor(
       // callSync also runs the microtasks, so a settled Promise answers before it returns.
       engine.onShouldStartLoadWithRequest =
         value?.let { hook ->
-          { request, resolve -> hook.callSync(request, ShouldStartLoadDecision(Callback.native(resolve))) }
+          { request, resolve, finish ->
+            hook.callSync(request, ShouldStartLoadDecision(Callback.native(resolve)))
+            finish()
+          }
         }
     }
 

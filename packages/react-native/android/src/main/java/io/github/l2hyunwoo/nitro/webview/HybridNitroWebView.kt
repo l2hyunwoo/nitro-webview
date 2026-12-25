@@ -10,6 +10,7 @@ import com.facebook.react.modules.core.PermissionListener
 import com.facebook.react.uimanager.ThemedReactContext
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.callAsync
 import com.margelo.nitro.core.invoke
 import com.margelo.nitro.nitrowebview.Cookie
 import com.margelo.nitro.nitrowebview.FileDownloadEvent
@@ -292,7 +293,15 @@ class HybridNitroWebView(
     set(value) {
       field = value
       engine.onShouldStartLoadWithRequest =
-        value?.let { hook -> { request, resolve -> hook(request, ShouldStartLoadDecision(Callback.native(resolve))) } }
+        value?.let { hook ->
+          { request, resolve, finish ->
+            hook
+              .callAsync(request, ShouldStartLoadDecision(Callback.native(resolve)))
+              // The JavaScript queue runs this after the microtasks of the hook, so a settled Promise answers first.
+              .then { reactContext.runOnJSQueueThread { finish() } }
+              .catch { resolve(null) }
+          }
+        }
     }
 
   override fun goBack() = engine.goBack()

@@ -174,8 +174,7 @@ export default function SmokeApp() {
           setSource,
           report,
           action => console.log(`SMOKE rn host ${action}`),
-          createOriginWhitelistGuard,
-          Platform.OS === 'android'
+          createOriginWhitelistGuard
         )
       }
       console.log(`SMOKE DONE pass=${pass} fail=${fail}`)

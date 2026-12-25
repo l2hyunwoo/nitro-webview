@@ -28,15 +28,14 @@ The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promi
 
 | Platform | Behavior |
 | --- | --- |
-| Android, `@nitro-webview/react-native` | Nominal 250 ms monotonic wait budget. Timeout, rejection, interruption, and recoverable callback failures allow the request. Late results are ignored. |
-| Android, `@nitro-webview/nitro-ui` | No wait and no library timeout. See [late answers in NitroUI](#late-answers-in-nitroui). |
+| Android | A late answer cancels the navigation first and opens it again after `true`. See [late answers on Android](#late-answers). |
 | iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, view removal, or content-process termination cancel pending decisions. |
 
-On Android, `@nitro-webview/react-native` cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise. The wait stops the main thread, and React Native timers run there. A Promise that needs `setTimeout` or `fetch` always misses the 250 ms, so the request is allowed.
+### Late answers on Android {#late-answers}
 
-### Late answers in NitroUI
+Android applies a `boolean` immediately. The same is true for a Promise that does not wait for a timer, the network, or native code, such as the one from `createOriginWhitelistGuard`.
 
-On Android, `@nitro-webview/nitro-ui` applies a `boolean` immediately. The same is true for a Promise that does not wait for a timer, the network, or native code, such as the one from `createOriginWhitelistGuard`.
+React Native runs JavaScript on another thread, so the main thread waits while your handler runs. The wait ends after about 250 ms. An answer after that, for example because JavaScript is busy, is a late answer. Keep the handler fast.
 
 For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. Exceptions and rejections allow the request. Without an answer, the page does not open.
 

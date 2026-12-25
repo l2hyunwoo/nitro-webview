@@ -42,7 +42,12 @@ const answers: Record<string, () => Decision> = {
   '/nav/denied': () => false,
   '/nav/denied-later': later(false),
   '/nav/allowed-later': later(true),
-  // Slower than the wait of the React Native host on Android.
+  '/nav/unanswered': () => new Promise(() => {}),
+  '/nav/failed-later': () =>
+    sleep(20).then(() => Promise.reject(new Error('smoke'))),
+  '/nav/redirect': later(true),
+  '/nav/redirected': later(true),
+  // Slower than the longest wait of the Android engine.
   '/nav/stale': () => sleep(500).then(() => true),
 }
 const answer = (event: { url: string }): Decision =>
@@ -79,10 +84,7 @@ export async function runEvents(
   askHost: (action: 'tap' | 'kill-web-content') => void,
   createOriginWhitelistGuard: (
     patterns: string[]
-  ) => (event: any) => Promise<boolean>,
-  // React Native on Android stops the main thread while it waits, and its timers run there.
-  // `fetch` also resolves in a timer, so such an answer is always too late and the page opens.
-  lateAnswersAllow = false
+  ) => (event: any) => Promise<boolean>
 ) {
   const evaluate = async (code: string) =>
     JSON.parse(await view.evaluateJavaScript(code))
@@ -274,11 +276,8 @@ export async function runEvents(
   )
   await check(
     'effect:blockNavigationLater',
-    () =>
-      lateAnswersAllow
-        ? navigate('/nav/denied-later')
-        : expectBlocked(`${SERVER}/nav/denied-later`),
-    () => !lateAnswersAllow || opened('/nav/denied-later')
+    () => expectBlocked(`${SERVER}/nav/denied-later`),
+    () => true
   )
   await check(
     'effect:allowNavigationLater',
@@ -289,6 +288,27 @@ export async function runEvents(
       const count = (await requests()).filter((r) => r === url).length
       if (asked(url) !== 1 || count !== 1)
         throw new Error(`asked ${asked(url)} times, requested ${count} times`)
+      return true
+    }
+  )
+  await check(
+    'effect:unansweredNavigation',
+    () => expectBlocked(`${SERVER}/nav/unanswered`),
+    () => true
+  )
+  await check(
+    'effect:failedAnswerAllows',
+    () => navigate('/nav/failed-later'),
+    () => opened('/nav/failed-later')
+  )
+  await check(
+    'effect:redirectedNavigation',
+    () => navigate('/nav/redirect'),
+    async () => {
+      if (!(await opened('/nav/redirected'))) return false
+      for (const path of ['/nav/redirect', '/nav/redirected'])
+        if (asked(SERVER + path) !== 1)
+          throw new Error(`${path} asked ${asked(SERVER + path)} times`)
       return true
     }
   )

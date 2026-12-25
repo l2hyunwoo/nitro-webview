@@ -130,6 +130,8 @@ else
   abi=$("$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
 
   if [[ $host == nitro-ui ]]; then
+    # Gradle does not track the JavaScript outside example-nitro-ui/, so always bundle again.
+    rm -rf "$root/example-nitro-ui/.nitro/android/runtime-build/generated/nitroUI/assets"
     echo "building (log: $build_log)"
     if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare && bun run android --device "$serial" --release) \
       >"$build_log" 2>&1; then
