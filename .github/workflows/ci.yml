@@ -51,7 +51,7 @@ jobs:
               - '!example/scripts/**'
               - '!example/__tests__/**'
               - '!example/src/__tests__/**'
-              - '!.github/workflows/{documentation,e2e,release}.yml'
+              - '!.github/workflows/{documentation,e2e,release,rerun-unacquired-jobs}.yml'
               - '!android/**'
               - '!example/android/**'
               - '!nitrogen/generated/android/**'
@@ -69,7 +69,7 @@ jobs:
               - '!example/scripts/**'
               - '!example/__tests__/**'
               - '!example/src/__tests__/**'
-              - '!.github/workflows/{documentation,e2e,release}.yml'
+              - '!.github/workflows/{documentation,e2e,release,rerun-unacquired-jobs}.yml'
               - '!ios/**'
               - '!iosTests/**'
               - '!Package.swift'
@@ -193,37 +193,6 @@ jobs:
       - name: Check tarball files and isolated public types
         run: yarn test:package
 
-  swift-test:
-    name: Swift tests (XCTest)
-    needs: changes
-    if: ${{ needs.changes.outputs.ios == 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: '22'
-          cache: yarn
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Install dependencies (root)
-        run: yarn install --immutable
-
-      - name: Build TypeScript library (yarn prepare)
-        run: yarn prepare
-
-      - name: Run Swift tests
-        working-directory: iosTests
-        run: swift test --jobs 2
-
   robolectric:
     name: Android unit tests (Robolectric)
     needs: changes
@@ -336,12 +305,13 @@ jobs:
         working-directory: example/android
         run: ./gradlew --stop
 
+  # One macOS job for all iOS checks. A failed check does not skip the checks after it.
   build-ios:
-    name: Example app compile (iOS simulator)
+    name: iOS (Swift tests, example compile)
     needs: changes
     if: ${{ needs.changes.outputs.ios == 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -357,7 +327,18 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
 
+      - name: Install dependencies (root)
+        run: yarn install --immutable
+
+      - name: Build TypeScript library (yarn prepare)
+        run: yarn prepare
+
+      - name: Run Swift tests
+        working-directory: iosTests
+        run: swift test --jobs 2
+
       - name: Setup Ruby (bundler cache)
+        if: ${{ !cancelled() }}
         uses: ruby/setup-ruby@v1
         with:
           # Gemfile only has a range constraint (>= 2.6.10), so setup-ruby
@@ -366,17 +347,13 @@ jobs:
           bundler-cache: true
           working-directory: example
 
-      - name: Install dependencies (root)
-        run: yarn install --immutable
-
-      - name: Build TypeScript library (yarn prepare)
-        run: yarn prepare
-
       - name: Install dependencies (example)
+        if: ${{ !cancelled() }}
         working-directory: example
         run: yarn install --immutable
 
       - name: Pods cache
+        if: ${{ !cancelled() }}
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: example/ios/Pods
@@ -384,10 +361,12 @@ jobs:
           key: pods-${{ runner.os }}-${{ hashFiles('example/ios/Podfile.lock') }}
 
       - name: Install CocoaPods
+        if: ${{ !cancelled() }}
         working-directory: example/ios
         run: bundle exec pod install
 
       - name: Compile app (xcodebuild, no code signing)
+        if: ${{ !cancelled() }}
         working-directory: example/ios
         run: |
           set -euo pipefail
@@ -406,7 +385,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: ${{ always() }}
-    needs: [changes, validate, package-smoke, swift-test, robolectric, build-android, build-ios]
+    needs: [changes, validate, package-smoke, robolectric, build-android, build-ios]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
