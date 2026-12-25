@@ -8,6 +8,7 @@ const groups = [
     [
       ['Installation', '설치', 'start/installation'],
       ['Your first WebView', '첫 WebView', 'start/quick-start'],
+      ['1.0 prerelease', '1.0 사전 배포 버전', 'start/v1-prerelease'],
     ],
   ],
   [
