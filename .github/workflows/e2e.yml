@@ -77,7 +77,7 @@ jobs:
               - '!eslint.config.js'
               - '!example/docs/**'
               - '!example/__tests__/**'
-              - '!.github/workflows/{ci,documentation,release}.yml'
+              - '!.github/workflows/{ci,documentation,release,rerun-unacquired-jobs}.yml'
               - '!ios/**'
               - '!iosTests/**'
               - '!Package.swift'
