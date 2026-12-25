@@ -3,6 +3,7 @@ import { Platform } from 'nitro-ui-core'
 import { Text, View } from 'nitro-ui-renderer'
 import {
   NitroWebView,
+  createOriginWhitelistGuard,
   type NitroWebViewErrorEvent,
   type NitroWebViewType,
   type WebViewLoadEvent,
@@ -59,8 +60,13 @@ export function App() {
       }
       if (view.current) {
         await runMembers(view.current)
-        await runEvents(Platform.OS, view.current, setSource, report, (action) =>
-          console.info(`SMOKE nitro-ui host ${action}`)
+        await runEvents(
+          Platform.OS,
+          view.current,
+          setSource,
+          report,
+          (action) => console.info(`SMOKE nitro-ui host ${action}`),
+          createOriginWhitelistGuard
         )
       }
       setStatus(summary())
