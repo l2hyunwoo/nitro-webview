@@ -40,7 +40,7 @@ webview.injectJavaScript("document.body.dataset.theme = 'dark'")
 />
 ```
 
-iOS는 document-start `WKUserScript`를 사용합니다. Android는 `DOCUMENT_START_SCRIPT`를 지원하면 사용합니다. 이전 WebView는 `onPageStarted`로 대체하며 **첫 inline script보다 먼저 실행된다는 보장이 없습니다.**
+iOS는 document-start `WKUserScript`를 사용합니다. Android는 `DOCUMENT_START_SCRIPT`를 지원하면 사용합니다. 이전 WebView는 페이지를 로드하는 동안 한 번 실행하며 **첫 inline script보다 먼저 실행된다는 보장이 없습니다.**
 
 Script prop 변경은 다음 탐색에 적용합니다. 현재 페이지에서 다시 실행하지 않습니다.
 

@@ -81,6 +81,7 @@ class WebViewEngine(
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val supportsMessageListener = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+  private val supportsDocumentStartScript = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
   private var lastMessagePolicyError: String? = null
   private var messagePolicy = NitroWebViewMessagePolicy.compile(null, supportsMessageListener)
   var allowedMessageOrigins: Array<String>? = null
@@ -336,9 +337,8 @@ class WebViewEngine(
    * load. When the device's WebView supports the `DOCUMENT_START_SCRIPT`
    * feature we register it via `WebViewCompat.addDocumentStartJavaScript`
    * (the same before-any-page-script guarantee as iOS `.atDocumentStart`);
-   * otherwise it is injected in [ClientImpl.onPageStarted], which is early
-   * enough for shim installation but does not strictly beat a page's first
-   * synchronous inline `<script>`.
+   * otherwise [injectStartScripts] runs it once per page, which can be after
+   * the page's own scripts.
    */
   var injectedJavaScriptBeforeContentLoaded: String? = null
     set(value) {
@@ -351,8 +351,7 @@ class WebViewEngine(
    * currently-registered before-content script. Held so a prop change can
    * remove the previous registration before adding the new one (otherwise
    * the scripts would stack across updates). Null on WebViews that lack the
-   * `DOCUMENT_START_SCRIPT` feature — those use the `onPageStarted`
-   * fallback instead.
+   * `DOCUMENT_START_SCRIPT` feature — those use [injectStartScripts] instead.
    */
   private var documentStartScriptHandler: androidx.webkit.ScriptHandler? = null
 
@@ -430,6 +429,7 @@ class WebViewEngine(
     webChromeClient.onLoadProgress = { progress ->
       loadProgress = progress
       if (loadActive) {
+        if (!supportsDocumentStartScript) injectStartScripts()
         val state = snapshotNavigationState()
         onLoadProgress?.invoke(
           WebViewLoadProgressEvent(
@@ -568,14 +568,12 @@ class WebViewEngine(
    * `WebViewCompat.addDocumentStartJavaScript` when the feature is
    * supported. Removes any previous registration first so prop changes
    * don't stack scripts. No-op when the feature is unsupported — those
-   * WebViews fall back to injecting in [ClientImpl.onPageStarted].
+   * WebViews fall back to [injectStartScripts].
    *
    * Must run on the UI thread (callers use `postIfAvailable`).
    */
   private fun applyDocumentStartScript() {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-      return
-    }
+    if (!supportsDocumentStartScript) return
     documentStartScriptHandler?.remove()
     documentStartScriptHandler = null
     val script = injectedJavaScriptBeforeContentLoaded
@@ -587,6 +585,22 @@ class WebViewEngine(
         "if (window.top === window) { (function(){\n$script\n})(); }",
         setOf("*"),
       )
+  }
+
+  /**
+   * Installs the history shim and, without `DOCUMENT_START_SCRIPT`, the before-content script.
+   * Old WebViews (58, for example) call onPageStarted while the previous document is still
+   * active, so a script evaluated there is lost. Those WebViews call this again on each progress
+   * change and when the page finishes; window flags make each script run once per page.
+   */
+  private fun injectStartScripts() {
+    view.evaluateJavascript(HISTORY_SHIM_SCRIPT, null)
+    val before = injectedJavaScriptBeforeContentLoaded
+    if (supportsDocumentStartScript || before.isNullOrEmpty()) return
+    view.evaluateJavascript(
+      "(function(){\nif (window.__nitroStartScriptRan) { return; }\nwindow.__nitroStartScriptRan = true;\n$before\n})();",
+      null,
+    )
   }
 
   // region: Cookie API
@@ -953,23 +967,8 @@ class WebViewEngine(
       // Chromium can report the response error before onPageStarted.
       loadFailed = pendingHttpErrorUrl == url
       pendingHttpErrorUrl = null
-      // Inject the SPA history shim FIRST so history.pushState is wrapped
-      // before the page's own scripts (including injectedJavaScriptBeforeContentLoaded
-      // below) run. Idempotent via `window.__nitroHistoryShimInstalled`, so
-      // re-running it on every onPageStarted (including iframe loads) never
-      // double-wraps.
-      view.evaluateJavascript(HISTORY_SHIM_SCRIPT, null)
-      // Fallback path for WebViews without the DOCUMENT_START_SCRIPT
-      // feature: inject the before-content script here. Supported WebViews
-      // register it via addDocumentStartJavaScript (see
-      // applyDocumentStartScript) and skip this to avoid a double-inject.
-      val before = injectedJavaScriptBeforeContentLoaded
-      if (
-        !before.isNullOrEmpty() &&
-        !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-      ) {
-        view.evaluateJavascript("(function(){\n$before\n})();", null)
-      }
+      // The shim goes first so that history.pushState is wrapped before the page's own scripts run.
+      injectStartScripts()
       emitLoadStart()
       emitNavigationState()
     }
@@ -982,6 +981,7 @@ class WebViewEngine(
       // finishes. Progress is 100 only when the started page is done, so trust it over the URL.
       val completed = loadProgress == 100
       if (destroyed || !loadActive || (!completed && url != loadUrl)) return
+      if (!supportsDocumentStartScript) injectStartScripts()
       val script = injectedJavaScript
       if (!script.isNullOrEmpty()) {
         view.evaluateJavascript(script, null)

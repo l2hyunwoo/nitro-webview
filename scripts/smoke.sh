@@ -133,12 +133,14 @@ else
     # Gradle does not track the JavaScript outside example-nitro-ui/, so always bundle again.
     rm -rf "$root/example-nitro-ui/.nitro/android/runtime-build/generated/nitroUI/assets"
     echo "building (log: $build_log)"
-    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare && bun run android --device "$serial" --release) \
-      >"$build_log" 2>&1; then
+    # The CLI's own launch step uses a `cmd package` option that API 26 does not have.
+    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare &&
+      bun run nitro-ui android --build-only --release --abi "$abi") >"$build_log" 2>&1; then
       tail -20 "$build_log" >&2
       exit 1
     fi
     package=io.github.l2hyunwoo.nitrowebviewexample
+    "$adb" -s "$serial" install -r "$root/example-nitro-ui/android/app/build/outputs/apk/release/app-release.apk" >/dev/null
     log_tag=NitroUI
   else
 
@@ -169,7 +171,8 @@ GRADLE
   log_tag=ReactNativeJS
   fi
   "$adb" -s "$serial" shell am force-stop "$package"
-  "$adb" -s "$serial" logcat -c
+  # API 26 clears the log but exits with an error.
+  "$adb" -s "$serial" logcat -c || true
   "$adb" -s "$serial" reverse tcp:8116 "tcp:$server_port" >/dev/null
   "$adb" -s "$serial" shell am start -n "$package/.MainActivity" >/dev/null
   tapped=0
@@ -180,7 +183,12 @@ GRADLE
       tapped=1
       "$adb" -s "$serial" shell input tap $("$adb" -s "$serial" shell wm size | tail -1 | awk -F'[ x]' '{ print $(NF-1) / 2, $NF / 2 }' | tr -d '\r')
     fi
-    "$adb" -s "$serial" shell pidof "$package" >/dev/null
+    # API 26 sometimes prints no pid for a running app, so ask up to three times.
+    for _ in 1 2 3; do
+      "$adb" -s "$serial" shell pidof "$package" >/dev/null && return 0
+      sleep 1
+    done
+    return 1
   }
 fi
 
