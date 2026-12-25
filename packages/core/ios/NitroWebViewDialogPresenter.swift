@@ -10,16 +10,12 @@ final class NitroDialogWebView: WKWebView {
   }
 }
 
-final class NitroWebViewDialogPresenter {
-  enum Kind {
-    case alert, confirm, prompt(String?)
-  }
-
+final class NitroWebViewDialogPresenter: NitroWebViewDialogPresenting {
   private var active: NitroWebViewDialogCompletion?
   private weak var alert: UIAlertController?
 
   func present(in webView: WKWebView, title: String?, message: String,
-               kind: Kind, completion: @escaping (String?) -> Void) {
+               kind: NitroWebViewDialogKind, completion: @escaping (String?) -> Void) {
     // Suppress overlapping requests instead of leaving WebKit waiting for a
     // presenter occupied by another dialog or an unrelated native modal.
     guard active == nil, webView.window != nil,

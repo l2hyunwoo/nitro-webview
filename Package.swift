@@ -64,6 +64,7 @@ let package = Package(
         "NitroWebViewWebsiteData.swift",
         "NitroWebViewHTTPCookie.swift",
         "NitroWebViewNavigationRequest.swift",
+        "NitroWebViewUIDelegate.swift",
       ]
     ),
     .testTarget(
@@ -95,21 +96,15 @@ let package = Package(
       path: "iosTests/Tests/NitroWebViewEvaluateJavaScriptHandlerTests"
     ),
     .testTarget(
-      // Asserts the file-upload `WKUIDelegate` binding contract on
-      // `HybridNitroWebView`. The real class depends on Nitro-generated
-      // bridge code only available at CocoaPods install time, so the
-      // test uses a `BindingProbe` whose init mirrors the production
-      // wiring step-for-step.
+      // Runs `NitroWebViewUIDelegate` on a live `WKWebView`: page dialogs and
+      // new-window requests.
       name: "HybridNitroWebViewUIDelegateBindingTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewUIDelegateBindingTests"
     ),
     .testTarget(
-      // Runtime introspection guard that asserts no
-      // `runOpenPanelWith:initiatedByFrame:completionHandler:` (a
-      // macOS-only WKUIDelegate selector) is implemented on the
-      // production class. Uses a structural replica (`FileUploadProbe`)
-      // because the production class cannot be linked into this harness.
+      // Asserts that `NitroWebViewUIDelegate` does not implement the open-panel
+      // method, which would replace the default iOS file chooser.
       name: "HybridNitroWebViewFileUploadIntrospectionTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewFileUploadIntrospectionTests"
