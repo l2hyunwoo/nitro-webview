@@ -27,11 +27,6 @@ internal object NitroWebViewMessagePolicy {
     return Compiled(canonical.toSet(), error)
   }
 
-  fun configurationError(
-    origins: Array<String>?,
-    supportsSenderIdentity: Boolean,
-  ): String? = compile(origins, supportsSenderIdentity).error
-
   fun allows(
     origins: Array<String>?,
     sourceOrigin: String?,
