@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Platform } from 'nitro-ui-core'
 import { Text, View } from 'nitro-ui-renderer'
 import {
   NitroWebView,
@@ -6,6 +7,7 @@ import {
   type NitroWebViewType,
   type WebViewLoadEvent,
   type WebViewMessageEvent,
+  type WebViewSource,
 } from '@nitro-webview/nitro-ui'
 import {
   LOAD_TIMEOUT_MS,
@@ -13,11 +15,19 @@ import {
   errorMessage,
   report,
   runMembers,
+  summary,
   withTimeout,
 } from './smoke'
+import {
+  eventProps,
+  recordError,
+  recordLoad,
+  runEvents,
+} from '../../scripts/smoke-events'
 
 export function App() {
   const [status, setStatus] = useState('running')
+  const [source, setSource] = useState<WebViewSource>(SOURCE)
   const view = useRef<NitroWebViewType | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -47,12 +57,18 @@ export function App() {
           error: errorMessage(e),
         })
       }
-      if (view.current) setStatus(await runMembers(view.current))
-      else setStatus('SMOKE DONE without a ref')
+      if (view.current) {
+        await runMembers(view.current)
+        await runEvents(Platform.OS, view.current, setSource, report, (action) =>
+          console.info(`SMOKE nitro-ui host ${action}`)
+        )
+      }
+      setStatus(summary())
     })()
   }, [loadPromise, mountedAt])
 
   const onMessage = (event: WebViewMessageEvent) => {
+    eventProps.onMessage(event)
     console.info(`NITROUI_MESSAGE ${event.nativeEvent.data}`)
     setStatus(event.nativeEvent.data)
   }
@@ -63,9 +79,16 @@ export function App() {
       <NitroWebView
         layout={{ flex: 1 }}
         ref={view}
-        source={SOURCE}
-        onLoad={(event) => loaded.current(event)}
-        onError={(event) => failed.current(event)}
+        {...eventProps}
+        source={source}
+        onLoad={(event) => {
+          recordLoad(event)
+          loaded.current(event)
+        }}
+        onError={(event) => {
+          recordError(event)
+          failed.current(event)
+        }}
         onMessage={onMessage}
       />
     </View>

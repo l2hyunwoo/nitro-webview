@@ -1,0 +1,276 @@
+// Event and method-effect checks shared by both smoke apps (see scripts/smoke.sh).
+// Types are structural because each app imports its own host package.
+type View = {
+  goBack(): void
+  goForward(): void
+  reload(): void
+  stopLoading(): void
+  evaluateJavaScript(code: string): Promise<string>
+  injectJavaScript(code: string): void
+  postMessage(data: string): void
+  getCookies(url: string): Promise<{ name: string; value: string }[]>
+  setCookie(url: string, cookie: { name: string; value: string }): Promise<void>
+  clearCookies(): Promise<void>
+  clearCache(): Promise<void>
+  clearHistory(): Promise<void>
+}
+type Report = (
+  item: string,
+  mode: 'async',
+  ok: boolean,
+  ms: number,
+  payload: unknown
+) => void
+
+// smoke.sh serves this port on the host and forwards the emulator's port.
+const SERVER = 'http://localhost:8116'
+const TIMEOUT_MS = 10000
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+const seen: Record<string, any[]> = {}
+const record = (name: string) => (event: unknown) => {
+  ;(seen[name] ??= []).push(event)
+}
+const events = (name: string) => seen[name] ?? []
+const last = (name: string) => events(name).at(-1)?.nativeEvent
+
+/** Spread into the WebView under test. */
+export const eventProps = {
+  onLoadStart: record('onLoadStart'),
+  onLoadProgress: record('onLoadProgress'),
+  onLoadEnd: record('onLoadEnd'),
+  onNavigationStateChange: record('onNavigationStateChange'),
+  onMessage: record('onMessage'),
+  onHttpError: record('onHttpError'),
+  onFileDownload: record('onFileDownload'),
+  onOpenWindow: record('onOpenWindow'),
+  onRenderProcessGone: record('onRenderProcessGone'),
+  onScroll: record('onScroll'),
+  onShouldStartLoadWithRequest: (event: { url: string }) => {
+    record('onShouldStartLoadWithRequest')(event)
+    return !event.url.endsWith('/blocked')
+  },
+}
+/** Call these from the app's own onLoad and onError handlers. */
+export const recordLoad = record('onLoad')
+export const recordError = record('onError')
+
+export async function runEvents(
+  platform: string,
+  view: View,
+  setSource: (source: { uri: string }) => void,
+  report: Report,
+  // Asks smoke.sh for something the app cannot do itself.
+  askHost: (action: 'tap' | 'kill-web-content') => void
+) {
+  const evaluate = async (code: string) =>
+    JSON.parse(await view.evaluateJavaScript(code))
+  // Runs `trigger`, then polls `read` until it returns a truthy value.
+  const check = async (
+    item: string,
+    trigger: () => unknown,
+    read: () => unknown
+  ) => {
+    const start = Date.now()
+    try {
+      await trigger()
+      let value = await read()
+      while (!value) {
+        if (Date.now() - start > TIMEOUT_MS) throw new Error('timeout')
+        await sleep(50)
+        value = await read()
+      }
+      report(item, 'async', true, Date.now() - start, { value })
+    } catch (e) {
+      report(item, 'async', false, Date.now() - start, { error: String(e) })
+    }
+  }
+  const message = (data: string) =>
+    events('onMessage').find((e) => e.nativeEvent.data.startsWith(data))
+      ?.nativeEvent.data
+
+  // The method checks end with reload(); let that load finish first.
+  for (let i = 0; i < 100 && events('onLoad').length < 2; i++) await sleep(50)
+  for (const name of Object.keys(seen)) delete seen[name]
+  await check(
+    'onLoad',
+    () => setSource({ uri: `${SERVER}/` }),
+    () => last('onLoad')?.url === `${SERVER}/` && last('onLoad')
+  )
+  for (const name of ['onLoadStart', 'onLoadProgress', 'onLoadEnd'])
+    await check(
+      name,
+      () => {},
+      () => last(name)
+    )
+  await check(
+    'onNavigationStateChange',
+    () => {},
+    () => events('onNavigationStateChange').at(-1)
+  )
+
+  await check(
+    'onMessage',
+    () => evaluate(`window.ReactNativeWebView.postMessage('hello'), 1`),
+    () => message('hello')
+  )
+  await check(
+    'effect:postMessage',
+    async () => {
+      const target = platform === 'ios' ? 'window' : 'document'
+      await evaluate(
+        `${target}.addEventListener('message', function (e) { window.ReactNativeWebView.postMessage('echo:' + e.data) }), 1`
+      )
+      view.postMessage(`a"b'c`)
+    },
+    () => message(`echo:a"b'c`)
+  )
+  await check(
+    'effect:injectJavaScript',
+    () => view.injectJavaScript('window.injected = 7'),
+    async () => (await evaluate('window.injected')) === 7
+  )
+  await check(
+    'effect:evaluateJavaScript',
+    () => {},
+    async () => (await evaluate('({ a: [1, "x"] })')).a[1] === 'x'
+  )
+  await check(
+    'onScroll',
+    () => evaluate('window.scrollTo(0, 300), 1'),
+    () => last('onScroll')?.contentOffset.y > 0 && last('onScroll')
+  )
+  await check(
+    'effect:cookies',
+    async () => {
+      await view.clearCookies()
+      await view.setCookie(SERVER, { name: 'effect', value: '1' })
+      const stored = await view.getCookies(SERVER)
+      if (stored[0]?.value !== '1') throw new Error('cookie was not stored')
+      await view.clearCookies()
+    },
+    async () => (await view.getCookies(SERVER)).length === 0
+  )
+  let requests = 0
+  const cached = async () => {
+    const id = `cached${++requests}:`
+    await evaluate(
+      `fetch('/cached').then(function (r) { return r.text() }).then(function (t) { window.ReactNativeWebView.postMessage('${id}' + t) }), 1`
+    )
+    for (let i = 0; i < 100 && !message(id); i++) await sleep(50)
+    return message(id)?.slice(id.length)
+  }
+  await check(
+    'effect:clearCache',
+    async () => {
+      const first = await cached()
+      if (!first || first !== (await cached()))
+        throw new Error('the response was not cached')
+      await view.clearCache()
+      if (first === (await cached())) throw new Error('the cache was kept')
+    },
+    () => true
+  )
+
+  const hash = () => evaluate('location.hash')
+  await check(
+    'effect:goBack',
+    async () => {
+      await evaluate(`history.pushState(null, '', '#a'), 1`)
+      view.goBack()
+    },
+    async () => (await hash()) === ''
+  )
+  await check(
+    'effect:goForward',
+    () => view.goForward(),
+    async () => (await hash()) === '#a'
+  )
+  // iOS has no API for this, so there the history stays.
+  await check(
+    'effect:clearHistory',
+    async () => {
+      await view.clearHistory()
+      view.goBack()
+      await sleep(1000)
+    },
+    async () => (await hash()) === (platform === 'ios' ? '' : '#a')
+  )
+  await check(
+    'effect:reload',
+    async () => {
+      await evaluate('window.beforeReload = 1')
+      view.reload()
+    },
+    async () => (await evaluate('window.beforeReload')) === null
+  )
+  await check(
+    'effect:stopLoading',
+    async () => {
+      await evaluate(`location.href = '/slow', 1`)
+      await sleep(500)
+      view.stopLoading()
+      await sleep(3000)
+    },
+    async () => (await evaluate('document.title')) === 'smoke'
+  )
+
+  await check(
+    'onShouldStartLoadWithRequest',
+    async () => {
+      await evaluate(`location.href = '/blocked', 1`)
+      await sleep(1000)
+      if ((await evaluate('document.title')) !== 'smoke')
+        throw new Error('the navigation was not blocked')
+    },
+    () => events('onShouldStartLoadWithRequest').at(-1)
+  )
+  // Android opens a window only after a real touch.
+  await check(
+    'onOpenWindow',
+    async () => {
+      if (platform === 'ios')
+        return evaluate(`window.open('${SERVER}/popup'), 1`)
+      await evaluate(
+        `document.body.innerHTML = '<a target="_blank" href="/popup" style="position:fixed;inset:0">open</a>', 1`
+      )
+      askHost('tap')
+    },
+    () => last('onOpenWindow')
+  )
+  await check(
+    'onFileDownload',
+    () => evaluate(`location.href = '/file.bin', 1`),
+    () => last('onFileDownload')
+  )
+  await check(
+    'effect:blobDownload',
+    () =>
+      evaluate(
+        `(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['blob'])); a.download = 'blob.txt'; document.body.appendChild(a); a.click(); return 1 })()`
+      ),
+    () =>
+      /^(file|data):/.test(last('onFileDownload')?.url) &&
+      last('onFileDownload')
+  )
+  await check(
+    'onHttpError',
+    () => setSource({ uri: `${SERVER}/missing` }),
+    () => last('onHttpError')?.statusCode === 404 && last('onHttpError')
+  )
+  await check(
+    'onError',
+    () => setSource({ uri: 'https://nonexistent.invalid/' }),
+    () => last('onError')?.url.includes('nonexistent') && last('onError')
+  )
+  // Last, because Android destroys the WebView.
+  await check(
+    'onRenderProcessGone',
+    () =>
+      platform === 'ios'
+        ? askHost('kill-web-content')
+        : setSource({ uri: 'chrome://crash' }),
+    () => events('onRenderProcessGone').at(-1)
+  )
+}
