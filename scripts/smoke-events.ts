@@ -233,7 +233,7 @@ export async function runEvents(
       if (platform === 'ios')
         return evaluate(`window.open('${SERVER}/popup'), 1`)
       await evaluate(
-        `document.body.innerHTML = '<a target="_blank" href="/popup" style="position:fixed;inset:0">open</a>', 1`
+        `document.body.innerHTML = '<a target="_blank" href="/popup" style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', 1`
       )
       askHost('tap')
     },
