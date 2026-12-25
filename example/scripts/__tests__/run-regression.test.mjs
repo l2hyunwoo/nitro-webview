@@ -549,6 +549,21 @@ test('file input taps use fresh button refs and never the preceding text label',
   ]);
 });
 
+test('file input taps find the button by the label before it when the name has no label', async () => {
+  for (const [label, ref] of [
+    ['Upload fixture', '@e9'],
+    ['Capture fixture', '@e11'],
+  ]) {
+    const context = nativeContext();
+    context.agent = async args => {
+      context.calls.push(args);
+      return '@e8 [text] "Upload fixture"\n@e9 [button] "No file chosen"\n@e10 [text] "Capture fixture"\n@e11 [button] "No file chosen"';
+    };
+    await performNativeInteraction({ id: 'input', label }, context);
+    assert.deepEqual(context.calls.at(-1), ['click', ref]);
+  }
+});
+
 test('camera and microphone taps use their actual button refs after fresh snapshots', async () => {
   const context = nativeContext();
   let snapshots = 0;
