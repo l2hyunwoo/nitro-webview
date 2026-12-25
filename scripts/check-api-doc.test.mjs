@@ -9,15 +9,14 @@ const api = {
   },
   'NitroWebViewMethods': { interface: { members: { reload: '' } } },
 }
-const apis = { 'react-native': { ...api, callback: {} }, 'nitro-ui': api }
+const apis = [{ ...api, callback: {}, helper: {}, Helper: {} }, api]
 const doc = `
 ## Exports
 
-| Name | Package | Grade |
+| Export | Reason | Grade |
 | --- | --- | --- |
-| \`NitroWebViewProps\` | both | stable |
-| \`NitroWebViewMethods\` | both | stable |
-| \`callback\` | React Native | stable |
+| \`callback\` | old | deprecated |
+| \`helper\`, \`Helper\` | not for apps | internal |
 
 ## Props
 
@@ -32,15 +31,25 @@ const doc = `
 | \`reload\` | yes | internal |
 `
 
-test('accepts a complete document', () => {
+test('accepts a complete document, with stable exports left out', () => {
   assert.deepEqual(findProblems(doc, apis), [])
 })
 
 for (const [from, to, problem] of [
   [/\| `source`.*\n/, '', 'Props: source is missing'],
   ['`onLoad`', '`onGone`', 'Events: onGone is not in the public API'],
-  ['| internal |', '| maybe |', 'Methods: reload has no valid grade'],
-  ['| React Native |', '| both |', 'Exports: callback names the wrong package'],
+  [
+    '| yes | internal |',
+    '| yes | maybe |',
+    'Methods: reload has no valid grade',
+  ],
+  ['`Helper`', '`Gone`', 'Exports: Gone is not in the public API'],
+  [
+    '| not for apps | internal |',
+    '| x | ? |',
+    'Exports: Helper has no valid grade',
+  ],
+  ['## Methods', '## Other', 'Methods: the table is missing'],
   [/(\| `reload`.*\n)/, '$1$1', 'Methods: reload is listed twice'],
 ])
   test(`reports "${problem}"`, () => {

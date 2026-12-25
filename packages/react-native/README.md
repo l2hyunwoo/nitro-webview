@@ -34,11 +34,11 @@ export function Page() {
 
 Replace the `nitro-webview` import with `@nitro-webview/react-native`. The props, events, and methods are the same.
 
-Pass event handlers directly. `callback()` still exists, but it is deprecated and returns its argument.
+See [what breaks](https://github.com/l2hyunwoo/nitro-webview/blob/next/MIGRATION.md). Pass event handlers directly. `callback()` still exists, but it is deprecated and returns its argument.
 
 ## API
 
-[Public API and stability](https://github.com/l2hyunwoo/nitro-webview/blob/next/API.md) lists every export, prop, event, and method, and what differs between iOS and Android.
+[Public API and stability](https://github.com/l2hyunwoo/nitro-webview/blob/next/API.md) lists every prop, event, and method, the exports that are not stable, and what differs between iOS and Android.
 
 ## License
 

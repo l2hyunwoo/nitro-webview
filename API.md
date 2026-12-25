@@ -2,13 +2,7 @@
 
 This document lists what `@nitro-webview/react-native` and `@nitro-webview/nitro-ui` export, and what 1.0 promises about each item. The rules start with the 1.0.0 release. The current `1.0.0-next` versions can still change.
 
-CI builds the type declarations of both packages and compares them with [`api/react-native.json`](api/react-native.json) and [`api/nitro-ui.json`](api/nitro-ui.json). It also checks that the tables below list every export, prop, event, and method. To change the API on purpose, run this for each package you changed, then update this document:
-
-```sh
-node scripts/compare-public-api.mjs --package react-native --snapshot write
-node scripts/compare-public-api.mjs --package nitro-ui --snapshot write
-node scripts/check-api-doc.mjs
-```
+[`api/react-native.json`](api/react-native.json) and [`api/nitro-ui.json`](api/nitro-ui.json) hold the full list with types. CI builds the type declarations of both packages and fails when they differ from these files.
 
 ## Grades
 
@@ -17,6 +11,7 @@ node scripts/check-api-doc.mjs
 | stable | Breaking changes only in a major version. |
 | experimental | Can change or go away in a minor version. The changelog says so. |
 | internal | Exported, but not for apps. Can change or go away in any version. |
+| deprecated | Still works. A later major version removes it. |
 
 For a stable item, these are breaking changes:
 
@@ -39,81 +34,17 @@ Supported versions of React Native, React, Nitro Modules, NitroUI, iOS, and Andr
 
 ## Exports
 
-"Both" means that the two packages export the same name with the same type. `NitroWebView`, `NitroWebViewProps`, and `NitroWebViewType` differ, see [Component](#component). Only the package root is public. Deep imports are not.
+Exports that are not in this table are stable. For the full list, see `api/*.json`. Only the package root is public. Deep imports are not.
 
-| Export | Package | Purpose | Grade |
-| --- | --- | --- | --- |
-| `callback` | React Native | Returns its argument. Deprecated: pass the function itself | stable |
-| `Cookie` | both | Cookie passed to and from the cookie methods | stable |
-| `createOriginWhitelistGuard` | both | Builds an `onShouldStartLoadWithRequest` handler from patterns | stable |
-| `DEFAULT_ORIGIN_WHITELIST` | both | `http://*` and `https://*` | stable |
-| `FileDownload` | both | Payload of `onFileDownload` | stable |
-| `FileDownloadEvent` | both | Event argument | stable |
-| `HtmlSource` | both | `source` with inline HTML | stable |
-| `isHtmlSource` | both | Type guard for `HtmlSource` | stable |
-| `isUriSource` | both | Type guard for `UriSource` | stable |
-| `NitroWebView` | both | The component | stable |
-| `NitroWebViewErrorEvent` | both | Event argument | stable |
-| `NitroWebViewErrorNativeEvent` | both | The `nativeEvent` of `NitroWebViewErrorEvent` | stable |
-| `NitroWebViewHttpErrorEvent` | both | Event argument | stable |
-| `NitroWebViewHttpErrorNativeEvent` | both | The `nativeEvent` of `NitroWebViewHttpErrorEvent` | stable |
-| `NitroWebViewMethods` | both | Ref methods | stable |
-| `NitroWebViewProps` | both | WebView props, without the layout props of the host | stable |
-| `NitroWebViewRenderProcessGoneEvent` | both | Event argument | stable |
-| `NitroWebViewRenderProcessGoneNativeEvent` | both | The `nativeEvent` of `NitroWebViewRenderProcessGoneEvent` | stable |
-| `NitroWebViewScrollEvent` | both | Event argument | stable |
-| `NitroWebViewScrollNativeEvent` | both | The `nativeEvent` of `NitroWebViewScrollEvent` | stable |
-| `NitroWebViewType` | both | Ref value | stable |
-| `OnShouldStartLoadWithRequest` | both | Handler type | stable |
-| `OpenWindowEvent` | both | Event argument | stable |
-| `OpenWindowNativeEvent` | both | The `nativeEvent` of `OpenWindowEvent` | stable |
-| `originMatches` | both | Tests a URL against origin patterns | stable |
-| `OriginWhitelistGuard` | both | Return type of `createOriginWhitelistGuard` and `wrapWithOriginWhitelist` | stable |
-| `ShouldStartLoadRequest` | both | Payload of `onShouldStartLoadWithRequest` | stable |
-| `UriSource` | both | `source` with a URL | stable |
-| `WebViewErrorEvent` | both | Alias of `NitroWebViewErrorEvent` | stable |
-| `WebViewLoadEvent` | both | Event argument | stable |
-| `WebViewLoadProgressEvent` | both | Event argument | stable |
-| `WebViewLoadProgressNativeEvent` | both | The `nativeEvent` of `WebViewLoadProgressEvent` | stable |
-| `WebViewMessageEvent` | both | Event argument | stable |
-| `WebViewMessageNativeEvent` | both | The `nativeEvent` of `WebViewMessageEvent` | stable |
-| `WebViewNavigationState` | both | Payload of the load events and `onNavigationStateChange` | stable |
-| `WebViewNavigationType` | both | `navigationType` of a navigation request | stable |
-| `WebViewPoint` | both | Scroll geometry | stable |
-| `WebViewSource` | both | `source` prop | stable |
-| `WebViewSourceMethod` | both | `'GET'` or `'POST'` | stable |
-| `wrapWithOriginWhitelist` | both | Adds patterns to an existing handler | stable |
-| `ANDROID_NATIVE_BRIDGE_NAME` | both | Page bridge script and its test sandbox | internal |
-| `AndroidBridgeSandbox` | both | Page bridge script and its test sandbox | internal |
-| `AndroidNativeBridge` | both | Page bridge script and its test sandbox | internal |
-| `BlobDownloadRequest` | both | Android blob reader protocol; no exported function uses it | internal |
-| `BlobDownloadResult` | both | Android blob reader protocol; no exported function uses it | internal |
-| `BRIDGE_NAME` | both | Page bridge script and its test sandbox | internal |
-| `BridgePlatform` | both | Page bridge script and its test sandbox | internal |
-| `buildBridgeScript` | both | Page bridge script and its test sandbox | internal |
-| `buildPostMessageScript` | both | Page bridge script and its test sandbox | internal |
-| `createLoadDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `createLoadEndDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `createLoadStartDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `encodeJsStringLiteral` | both | Page bridge script and its test sandbox | internal |
-| `evaluateBridgeScript` | both | Page bridge script and its test sandbox | internal |
-| `IosBridgeSandbox` | both | Page bridge script and its test sandbox | internal |
-| `LoadDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `LoadEndDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `LoadEndOutcome` | both | Load event deduplication; the component does not use it | internal |
-| `LoadHtmlCommand` | both | Source conversion; the component does not use it | internal |
-| `LoadStartDispatcher` | both | Load event deduplication; the component does not use it | internal |
-| `LoadUrlCommand` | both | Source conversion; the component does not use it | internal |
-| `NativeLoadEndPayload` | both | Load event deduplication; the component does not use it | internal |
-| `NativeLoadPayload` | both | Load event deduplication; the component does not use it | internal |
-| `NativeLoadStartPayload` | both | Load event deduplication; the component does not use it | internal |
-| `NativeViewCommand` | both | Source conversion; the component does not use it | internal |
-| `normalizeHtmlSource` | both | Source conversion; the component does not use it | internal |
-| `OnLoad` | both | Load event deduplication; the component does not use it | internal |
-| `OnLoadEnd` | both | Load event deduplication; the component does not use it | internal |
-| `OnLoadStart` | both | Load event deduplication; the component does not use it | internal |
-| `sourceToCommand` | both | Source conversion; the component does not use it | internal |
-| `WebKitMessageHandler` | both | Page bridge script and its test sandbox | internal |
+| Export | Reason | Grade |
+| --- | --- | --- |
+| `callback` | React Native only. It returns its argument; pass the function itself | deprecated |
+| `BRIDGE_NAME`, `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `buildPostMessageScript`, `encodeJsStringLiteral`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | Page bridge scripts and their test sandbox | internal |
+| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload`, `OnLoadStart`, `OnLoad`, `OnLoadEnd` | Load event deduplication; the component does not use it | internal |
+| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | Source conversion; the component does not use it | internal |
+| `BlobDownloadRequest`, `BlobDownloadResult` | Android blob reader protocol; no exported function uses it | internal |
+
+The two packages export the same names with the same types, except `callback` and the parts in [Component](#component).
 
 ## Component
 
@@ -221,16 +152,6 @@ This is what the methods do today with `javaScriptEnabled={false}`. These result
 | `injectJavaScript`, `postMessage` | Nothing happens, no error | Nothing happens, no error |
 | All other methods | Work as usual | Work as usual |
 
-## Changes from `nitro-webview` 0.x
+## Moving from 0.x
 
-`nitro-webview` 0.x stays on its own release line. These points break when you move to `@nitro-webview/react-native`:
-
-- The package name in every import.
-- `callback()` returns its argument. It no longer creates the `{ f }` object of Nitro Modules 0.x, and event props no longer accept that object. Nitro Modules 1.0 has no `callback` export, so remove imports of it from `react-native-nitro-modules`.
-- `NitroWebViewType` is a plain type with the ref methods. It is no longer a `HybridView` from Nitro Modules 0.x, and `NitroWebViewMethods` no longer extends `HybridViewMethods`.
-- The Nitro Modules peer moves from 0.37 to the exact 1.0 prerelease in `peerDependencies`, and `nitro-core` is a new peer. An app cannot use both Nitro Modules versions, so its other Nitro libraries must support 1.0 too.
-- On iOS it links through Swift Package Manager (`npx react-native spm`), not `pod install`.
-
-Props, events, methods, payloads, and helper functions keep their names and types. CI checks this against the 0.x branch.
-
-`@nitro-webview/nitro-ui` has no 0.x version. It has no `callback` export, and it differs from the React Native package only as [Component](#component) shows.
+See [what breaks when you move from `nitro-webview` 0.x](MIGRATION.md#from-nitro-webview-0x-to-the-1x-packages).
