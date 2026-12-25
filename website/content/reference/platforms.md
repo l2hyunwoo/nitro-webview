@@ -20,6 +20,21 @@ In a NitroUI app, install the React version that NitroUI pins, 19.3.0. Another v
 
 The app deployment minimums are iOS 16 and Android API 24. NitroUI apps need Android API 26. A minimum is not a device-validation result.
 
+## Checked versions
+
+The repository's smoke run calls every method and triggers every event on these versions. All runs used simulators and emulators, not real devices.
+
+| App | Platform | Minimum | Oldest run | Newest run |
+| --- | --- | --- | --- | --- |
+| React Native 0.88.0 | iOS | 16.0 | 26.0.1 | 27.2 |
+| React Native 0.88.0 | Android | API 24 | API 24, WebView 53 | API 36.1, WebView 134 |
+| NitroUI 0.3.0 | iOS | 16.0 | 26.0.1 | 27.2 |
+| NitroUI 0.3.0 | Android | API 26 | API 26, WebView 58 | API 36.1, WebView 134 |
+
+The example apps build for iOS 16.0, but iOS versions below 26.0.1 were not run: Xcode 27.2 cannot download those simulators.
+
+The emulators use the WebView that shipped with the system image. A device that gets WebView updates from Google Play has a newer one.
+
 ## Behavior differences
 
 | Feature | iOS | Android |
@@ -46,6 +61,14 @@ Remount to change `incognito`, `sharedCookiesEnabled`, `javaScriptEnabled`, `med
 ## Android WebView features
 
 The installed System WebView version matters separately from Android API level. Check `WEB_MESSAGE_LISTENER` and `DOCUMENT_START_SCRIPT` behavior on your supported devices. Unsupported configured message policy fails closed; early injection has a timing fallback.
+
+These features work differently on the oldest versions above:
+
+| Feature | API 24, WebView 53 | API 26, WebView 58 |
+| --- | --- | --- |
+| `onRenderProcessGone` | Not available. The app exits when the web content crashes | Works |
+| `allowedMessageOrigins` | Reports `onError` and blocks every message | Same as API 24 |
+| `injectedJavaScriptBeforeContentLoaded` | Runs once per page, but can run after the page's own scripts | Same as API 24 |
 
 The repository's smoke run triggers every event and calls every method on an iOS simulator and an Android emulator. It does not check the effect of `requestFocus()`, or props other than `source` and event props.
 
