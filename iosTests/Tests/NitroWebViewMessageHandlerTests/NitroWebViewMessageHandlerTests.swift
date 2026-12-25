@@ -76,7 +76,7 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
       "https://trusted.test:9999999999999999999999999999999999", "https://trusted.test:",
       "https://[::1]:9999999999999999999999999999999999", "https://[::1]:"] {
       let policy = ["https://trusted.test", invalid]
-      XCTAssertNotNil(NitroWebViewMessagePolicy.configurationError(policy), invalid)
+      XCTAssertNotNil(NitroWebViewMessagePolicy.Compiled(policy).error, invalid)
       XCTAssertFalse(NitroWebViewMessagePolicy.allows(policy, senderOrigin: "https://trusted.test"), invalid)
     }
     XCTAssertFalse(NitroWebViewMessagePolicy.allows(["https://trusted.test"], senderOrigin: "null"))
@@ -91,7 +91,7 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
     let origin = "https://xn--bcher-kva.test"
     let sender = NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "xn--bcher-kva.test", port: 443)
     XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("HTTPS://XN--BCHER-KVA.TEST:443/"), origin)
-    XCTAssertNil(NitroWebViewMessagePolicy.configurationError([origin]))
+    XCTAssertNil(NitroWebViewMessagePolicy.Compiled([origin]).error)
     XCTAssertEqual(sender, origin)
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "xn--bcher-kva.test", port: 0), origin)
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "xn--bcher-kva.test", port: 8443), "\(origin):8443")

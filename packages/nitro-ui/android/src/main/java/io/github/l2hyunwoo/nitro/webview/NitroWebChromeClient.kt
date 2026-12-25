@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -459,60 +458,6 @@ open class NitroWebChromeClient(
       null
     }
 
-  /**
-   * Canonical builder for the camera-capture intent:
-   *
-   * ```
-   * Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-   *   .putExtra(
-   *     MediaStore.EXTRA_OUTPUT,
-   *     FileProvider.getUriForFile(context, "$applicationId.fileprovider", outputFile),
-   *   )
-   * ```
-   *
-   * `EXTRA_OUTPUT` (carrying the FileProvider content URI built from the
-   * given applicationId-derived authority) is written unconditionally so
-   * downstream consumers — and the unit tests — can rely on the extra
-   * being present and bound to the FileProvider URI regardless of any
-   * runtime filtering.
-   *
-   * The URI is constructed via the [uriBuilder] seam so the production code
-   * path goes through `FileProvider.getUriForFile` while plain JVM unit
-   * tests (where `FileProvider.getUriForFile` cannot resolve a real
-   * ContentProvider) can supply a deterministic substitute. Both pathways
-   * derive the authority as `"$applicationId.fileprovider"`.
-   *
-   * The richer, conditional capture pathway used by the live chooser flow
-   * is preserved in [buildCaptureIntents] above; this overload exists so
-   * the canonical shape can be exercised verbatim by tests and embedded
-   * callers without dragging in MIME-pre-filtering or temp-file creation
-   * side-effects.
-   */
-  internal fun buildCameraIntent(
-    context: Context,
-    applicationId: String,
-    outputFile: File,
-    uriBuilder: (Context, String, File) -> Uri = ::defaultCameraOutputUri,
-  ): Intent {
-    val authority = "$applicationId.fileprovider"
-    val outputUri = uriBuilder(context, authority, outputFile)
-    return Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-      .putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
-  }
-
-  /**
-   * Default [buildCameraIntent] URI builder: delegates to the production
-   * [FileProvider.getUriForFile] surface. Pulled out as a named symbol so
-   * the JVM-only tests can compare against the expected authority format
-   * without invoking the real FileProvider (which fails to resolve outside
-   * an Android runtime).
-   */
-  private fun defaultCameraOutputUri(
-    ctx: Context,
-    authority: String,
-    file: File,
-  ): Uri = FileProvider.getUriForFile(ctx, authority, file)
-
   private fun extractUris(
     data: Intent?,
     captureUri: Uri?,
@@ -542,17 +487,5 @@ open class NitroWebChromeClient(
   companion object {
     /** Request code used with `startActivityForResult` for the chooser. */
     const val FILE_CHOOSER_REQUEST_CODE: Int = 0x4E57 // 'NW'
-
-    /**
-     * Library-scoped FileProvider authority suffix. The full authority is
-     * derived per-app as `${applicationId}.nitrowebview.fileprovider` to
-     * avoid collisions when multiple FileProvider entries coexist.
-     *
-     * Build.VERSION is referenced only to keep the field documented as a
-     * SDK-dependent integration point without coupling the class to a
-     * specific platform check at construction time.
-     */
-    @Suppress("unused")
-    private val sdkInt: Int = Build.VERSION.SDK_INT
   }
 }

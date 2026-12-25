@@ -1,5 +1,4 @@
 import type {
-  NitroWebViewErrorEvent,
   NitroWebViewProps,
   WebViewNavigationState,
 } from './specs/NitroWebView.nitro'
@@ -232,84 +231,5 @@ export function createLoadEndDispatcher(
     }
 
     onLoadEnd({ nativeEvent })
-  }
-}
-
-/**
- * Raw payload the native side hands the JS error dispatcher when a
- * navigation fails. Maps directly onto `NitroWebViewErrorEvent.nativeEvent`,
- * plus a transport-only `navigationId` used for dedupe.
- */
-export interface NativeErrorPayload {
-  navigationId: number
-  code: number
-  description: string
-  url: string
-  domain: string
-}
-
-export type OnError = NonNullable<NitroWebViewProps['onError']>
-
-export type ErrorDispatcher = (payload: NativeErrorPayload) => void
-
-/**
- * Build a dispatcher that forwards native error events to the user-supplied
- * `onError` callback, firing exactly once per failed navigation (keyed by
- * `navigationId`).
- */
-export function createErrorDispatcher(
-  onError: OnError | undefined
-): ErrorDispatcher {
-  const dispatched = new Set<number>()
-
-  return function dispatchError(payload: NativeErrorPayload): void {
-    if (payload == null) {
-      throw new TypeError('NitroWebView: onError native payload is required')
-    }
-    if (typeof payload.navigationId !== 'number') {
-      throw new TypeError(
-        'NitroWebView: onError native payload must include a numeric `navigationId`'
-      )
-    }
-    if (typeof payload.code !== 'number') {
-      throw new TypeError(
-        'NitroWebView: onError native payload must include a numeric `code`'
-      )
-    }
-    if (typeof payload.description !== 'string') {
-      throw new TypeError(
-        'NitroWebView: onError native payload must include a string `description`'
-      )
-    }
-    if (typeof payload.url !== 'string') {
-      throw new TypeError(
-        'NitroWebView: onError native payload must include a string `url` (empty string when none is available)'
-      )
-    }
-    if (typeof payload.domain !== 'string') {
-      throw new TypeError(
-        'NitroWebView: onError native payload must include a string `domain`'
-      )
-    }
-
-    if (dispatched.has(payload.navigationId)) {
-      return
-    }
-    dispatched.add(payload.navigationId)
-
-    if (onError === undefined) {
-      return
-    }
-
-    const event: NitroWebViewErrorEvent = {
-      nativeEvent: {
-        code: payload.code,
-        description: payload.description,
-        url: payload.url,
-        domain: payload.domain,
-      },
-    }
-
-    onError(event)
   }
 }

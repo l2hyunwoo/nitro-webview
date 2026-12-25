@@ -49,10 +49,6 @@ enum NitroWebViewMessagePolicy {
     return canonicalOrigin(value) ?? "null"
   }
 
-  static func configurationError(_ origins: [String]?) -> String? {
-    Compiled(origins).error
-  }
-
   static func allows(_ origins: [String]?, senderOrigin: String?) -> Bool {
     Compiled(origins).allows(senderOrigin)
   }
