@@ -22,13 +22,13 @@ npm view @nitro-webview/react-native@next peerDependencies
 npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
 ```
 
-iOS는 CocoaPods가 아니라 Swift Package Manager로 연결합니다. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환하세요.
+iOS는 CocoaPods가 아니라 Swift Package Manager로 연결합니다. 먼저 앱의 iOS 배포 대상을 16.0 이상으로 설정하세요. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환하세요.
 
 ```sh
 npx react-native spm add --deintegrate
 ```
 
-이 명령은 `pod deintegrate`를 실행하고 `Podfile`에서 React Native 관련 줄을 지웁니다. `Podfile`을 고치지 않고 git에 커밋해 둔 새 앱이라면 `npx react-native spm`만 실행하면 됩니다.
+이 명령은 `pod deintegrate`도 실행합니다. 이미 Swift Package Manager를 쓰는 앱이라면 대신 `npx react-native spm update`를 실행하세요.
 
 그런 다음 두 플랫폼의 네이티브 앱을 다시 빌드하세요. NitroUI 앱이라면 대신 [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)를 따르세요.
 

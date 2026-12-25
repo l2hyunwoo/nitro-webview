@@ -49,12 +49,14 @@ See [platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platf
 
 ## Quick start
 
-Version `0.3.0` requires React Native's **New Architecture**, React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`. See the [installation requirements](https://l2hyunwoo.github.io/nitro-webview/start/installation.html) for platform constraints.
+Version `0.3.0` requires React Native's **New Architecture**, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`. See the [installation requirements](https://l2hyunwoo.github.io/nitro-webview/start/installation.html) for platform constraints.
 
 ```sh
 yarn add nitro-webview@0.3.0 react-native-nitro-modules
 cd ios && pod install
 ```
+
+Version 0.x links through CocoaPods on iOS. New React Native 0.89 apps use Swift Package Manager by default, so [switch the app to CocoaPods](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#ios) first.
 
 `react-native-nitro-modules` is a required peer dependency. Rebuild your native app after installation.
 
