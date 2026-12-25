@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -50,13 +51,11 @@ const consumer = mkdtempSync(join(tmpdir(), 'nitro-webview-package-'))
 const run = (command, args, options) =>
   execFileSync(command, args, { cwd: consumer, stdio: 'inherit', ...options })
 try {
-  const [packed] = JSON.parse(
-    run(
-      'npm',
-      ['pack', '--ignore-scripts', '--json', '--pack-destination', consumer],
-      { cwd: directory, stdio: ['ignore', 'pipe', 'inherit'] }
-    )
-  )
+  // npm 10 runs `prepare` even with --ignore-scripts, so do not parse its output.
+  run('npm', ['pack', '--ignore-scripts', '--pack-destination', consumer], {
+    cwd: directory,
+  })
+  const tarball = readdirSync(consumer).find((name) => name.endsWith('.tgz'))
   writeFileSync(
     join(consumer, 'package.json'),
     JSON.stringify({ name: 'nitro-webview-consumer-check', private: true })
@@ -88,12 +87,12 @@ try {
     '--no-audit',
     '--no-fund',
     '--save-exact',
-    `./${packed.filename}`,
+    `./${tarball}`,
     ...Object.entries(versions).map(([name, version]) => `${name}@${version}`),
   ])
   run('npm', ['ls', '--depth=0'])
   run('npx', ['--no-install', 'tsc', '--project', 'tsconfig.json'])
-  console.log(`Package check passed: ${packed.filename}`)
+  console.log(`Package check passed: ${tarball}`)
 } finally {
   rmSync(consumer, { recursive: true, force: true })
 }

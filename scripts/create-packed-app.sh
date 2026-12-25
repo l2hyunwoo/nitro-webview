@@ -16,7 +16,9 @@ app=$(cd "$(dirname "$app")" && pwd)/$(basename "$app")
 tarballs=$(mktemp -d)
 trap 'rm -rf "$tarballs"' EXIT
 
-tarball=$tarballs/$(cd "$root/packages/react-native" && npm pack --ignore-scripts --silent --pack-destination "$tarballs")
+# npm 10 runs `prepare` even with --ignore-scripts, so do not read the file name from its output.
+(cd "$root/packages/react-native" && npm pack --ignore-scripts --pack-destination "$tarballs")
+tarball=$(echo "$tarballs"/*.tgz)
 # Run the CLI outside the repository so that it does not pick up this project's settings.
 (cd "$tarballs" && npx --yes @react-native-community/cli@21.1.2 init PackedApp \
   --version "$PACKAGE_HOST_VERSION" --directory "$app" --pm npm --skip-install --skip-git-init)
