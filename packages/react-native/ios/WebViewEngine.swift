@@ -34,7 +34,7 @@ final class WebViewEngine:
   private let messageHandler = NitroWebViewMessageHandler()
   private let historyHandler = NitroWebViewHistoryHandler()
   private let navigationDelegate: NavigationDelegate
-  private let uiDelegate: UIDelegate
+  private let uiDelegate: NitroWebViewUIDelegate
   private let scrollDelegate: ScrollDelegate
   private var currentInjectedUserScript: WKUserScript?
   private var userScriptsNeedUpdating = false
@@ -74,7 +74,7 @@ final class WebViewEngine:
 
   init() {
     self.navigationDelegate = NavigationDelegate()
-    self.uiDelegate = UIDelegate()
+    self.uiDelegate = NitroWebViewUIDelegate(dialogs: NitroWebViewDialogPresenter())
     self.scrollDelegate = ScrollDelegate()
   }
 
@@ -179,7 +179,11 @@ final class WebViewEngine:
     // WebKit directly. No public TS API is exposed — behavior is fully
     // driven by the HTML input attributes (react-native-webview parity).
     webView.uiDelegate = uiDelegate
-    uiDelegate.owner = self
+    uiDelegate.openWindow = { [weak self] url in
+      guard let self, self.onOpenWindow != nil else { return false }
+      self.emitOpenWindow(targetUrl: url)
+      return true
+    }
     webView.onDetach = { [weak uiDelegate] in
       uiDelegate?.dialogs.cancel()
     }
@@ -328,7 +332,7 @@ final class WebViewEngine:
   private func clearDelegateOwnersAndDispatchers() {
     navigationDelegate.owner = nil
     scrollDelegate.owner = nil
-    uiDelegate.owner = nil
+    uiDelegate.openWindow = nil
     messageHandler.dispatcher = nil
     historyHandler.dispatcher = nil
   }
@@ -1189,85 +1193,11 @@ extension WebViewEngine.NavigationDelegate: WKDownloadDelegate {
   }
 }
 
-// MARK: - WKUIDelegate (file-upload binding)
-
-/// Empty `WKUIDelegate` whose sole purpose is to be installed on the
-/// `WKWebView` so WebKit's internal `_uiDelegate != nil` gate flips and
-/// the built-in `<input type="file">` chooser (camera / photo library /
-/// document picker) becomes available. No optional `WKUIDelegate` method
-/// is implemented — the HTML `accept`, `multiple`, and `capture`
-/// attributes are honored by WebKit directly. No public TS API is
-/// exposed for this feature (react-native-webview parity).
-///
-/// Lives as a separate `NSObject` subclass (instead of letting
-/// `WebViewEngine` adopt `WKUIDelegate` itself) because
-/// `WKUIDelegate` refines `NSObjectProtocol`, and Swift does not allow
-/// adding `NSObjectProtocol` conformance to a class that does not already
-/// inherit from `NSObject`. `WebViewEngine` is a plain Swift class.
-///
-/// IMPORTANT — DO NOT IMPLEMENT
-/// `webView(_:runOpenPanelWith:initiatedByFrame:completionHandler:)`:
-/// that selector is a **macOS-only** `WKUIDelegate` method. It does not
-/// exist on iOS WKWebView and adding it would either fail to compile
-/// under the iOS slice or, if force-shimmed via `@objc`, would be
-/// silently ignored by iOS WebKit while masking the system file picker.
-/// The matching runtime introspection in
-/// `WebViewEngineFileUploadIntrospectionTests` enforces this: the
-/// selector `runOpenPanelWith:initiatedByFrame:completionHandler:` must
-/// NOT be implemented on this class.
-///
-/// `createWebViewWith:for:windowFeatures:` (added below for `onOpenWindow`)
-/// is a DIFFERENT, iOS-valid `WKUIDelegate` selector and coexists with the
-/// file-upload gate — react-native-webview ships both on one delegate. It is
-/// unrelated to the forbidden macOS `runOpenPanelWith` selector.
-fileprivate final class UIDelegate: NSObject, WKUIDelegate {
-  weak var owner: WebViewEngine?
-  let dialogs = NitroWebViewDialogPresenter()
-
-  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-               initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-    dialogs.present(in: webView, title: frame.request.url?.host, message: message,
-                    kind: .alert) { _ in completionHandler() }
-  }
-
-  func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-               initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-    dialogs.present(in: webView, title: frame.request.url?.host, message: message,
-                    kind: .confirm) { completionHandler($0 != nil) }
-  }
-
-  func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
-               defaultText: String?, initiatedByFrame frame: WKFrameInfo,
-               completionHandler: @escaping (String?) -> Void) {
-    dialogs.present(in: webView, title: frame.request.url?.host, message: prompt,
-                    kind: .prompt(defaultText), completion: completionHandler)
-  }
-
-  /// `window.open` / `target=_blank` surface here (with `targetFrame == nil`).
-  /// We NEVER create a second `WKWebView`: when `onOpenWindow` is set we emit
-  /// the event and return nil; otherwise we load the request in-place in the
-  /// current WebView (react-native-webview default).
-  func webView(
-    _ webView: WKWebView,
-    createWebViewWith configuration: WKWebViewConfiguration,
-    for navigationAction: WKNavigationAction,
-    windowFeatures: WKWindowFeatures
-  ) -> WKWebView? {
-    let url = navigationAction.request.url?.absoluteString ?? ""
-    if let owner = owner, owner.onOpenWindow != nil {
-      owner.emitOpenWindow(targetUrl: url)
-    } else {
-      webView.load(navigationAction.request)
-    }
-    return nil
-  }
-}
-
 // MARK: - UIScrollViewDelegate (scroll stream)
 
 /// Dedicated `UIScrollViewDelegate` claimed on `WKWebView.scrollView` to
 /// surface `onScroll`. Kept as a separate `NSObject` subclass (same reason
-/// as `UIDelegate`) rather than adopting `UIScrollViewDelegate` on the
+/// as `NitroWebViewUIDelegate`) rather than adopting `UIScrollViewDelegate` on the
 /// hybrid class. No scroll-driving delegate method is implemented — only the
 /// read-only `scrollViewDidScroll` observation — so claiming the delegate
 /// does not interfere with WKWebView's own scroll behavior.
