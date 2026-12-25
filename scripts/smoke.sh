@@ -131,12 +131,14 @@ else
 
   if [[ $host == nitro-ui ]]; then
     echo "building (log: $build_log)"
-    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare && bun run android --device "$serial" --release) \
-      >"$build_log" 2>&1; then
+    # The CLI's own launch step uses a `cmd package` option that API 26 does not have.
+    if ! (cd "$root/example-nitro-ui" && bun run nitro-ui prepare &&
+      bun run nitro-ui android --build-only --release --abi "$abi") >"$build_log" 2>&1; then
       tail -20 "$build_log" >&2
       exit 1
     fi
     package=io.github.l2hyunwoo.nitrowebviewexample
+    "$adb" -s "$serial" install -r "$root/example-nitro-ui/android/app/build/outputs/apk/release/app-release.apk" >/dev/null
     log_tag=NitroUI
   else
 
@@ -167,7 +169,8 @@ GRADLE
   log_tag=ReactNativeJS
   fi
   "$adb" -s "$serial" shell am force-stop "$package"
-  "$adb" -s "$serial" logcat -c
+  # API 26 clears the log but exits with an error.
+  "$adb" -s "$serial" logcat -c || true
   "$adb" -s "$serial" reverse tcp:8116 "tcp:$server_port" >/dev/null
   "$adb" -s "$serial" shell am start -n "$package/.MainActivity" >/dev/null
   tapped=0
