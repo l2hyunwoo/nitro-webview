@@ -169,11 +169,6 @@ test("pushes to next open the Version PR, publish once it is merged, and pull re
   const { version, publish } = release.jobs;
   assert.equal(version.if, "github.event_name == 'push'");
   assert.equal(version.outputs.release, "${{ steps.release.outputs.needed }}");
-  assert.equal(publish.needs, "version");
-  assert.equal(
-    publish.if,
-    "!cancelled() && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/next' && needs.version.outputs.release == 'true'))",
-  );
   assert.equal(
     publish.env.DRY_RUN,
     "${{ github.event_name == 'pull_request' }}",
@@ -186,6 +181,43 @@ test("pushes to next open the Version PR, publish once it is merged, and pull re
   assert.equal(action.with.publish, undefined);
   assert.equal(action.with["push-git-tags"], false);
   assert.equal(action.with["create-github-releases"], false);
+});
+
+test("a push publishes only after CI passed, and a pull request dry run does not wait", () => {
+  const { publish, "require-ci": gate } = release.jobs;
+  assert.deepEqual(publish.needs, ["version", "require-ci"]);
+  assert.equal(gate.needs, "version");
+  assert.equal(gate.if, "needs.version.outputs.release == 'true'");
+  assert.deepEqual(gate.permissions, {
+    actions: "read",
+    checks: "read",
+    contents: "read",
+  });
+  assert.equal(gate.steps.at(-1).run, "node scripts/require-ci.mjs");
+
+  const starts = new Function(
+    "github",
+    "needs",
+    "cancelled",
+    `return ${publish.if.replaceAll("needs.require-ci", 'needs["require-ci"]')}`,
+  );
+  const publishes = (event_name, release, result, options = {}) =>
+    starts(
+      { event_name, ref: options.ref ?? "refs/heads/next" },
+      { version: { outputs: { release } }, "require-ci": { result } },
+      () => options.cancelled ?? false,
+    );
+  assert.equal(publishes("push", "true", "success"), true);
+  for (const result of ["failure", "cancelled", "skipped"]) {
+    assert.equal(publishes("push", "true", result), false, result);
+  }
+  assert.equal(publishes("push", "", "success"), false);
+  assert.equal(publishes("push", "true", "success", { ref: "refs/heads/main" }), false);
+  assert.equal(publishes("push", "true", "success", { cancelled: true }), false);
+  assert.equal(
+    publishes("pull_request", "", "skipped", { ref: "refs/pull/1/merge" }),
+    true,
+  );
 });
 
 test("both packages publish to the next dist-tag with provenance, and the Release is a prerelease", () => {
