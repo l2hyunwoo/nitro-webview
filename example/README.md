@@ -146,11 +146,11 @@ Stop other Metro processes before starting Harness.
 Run from `example/` with a booted target:
 
 ```sh
-# Use the exact serial and API level of your Android emulator.
-ANDROID_SERIAL=emulator-5554 ANDROID_API=35 yarn test:performance:android
+# Use the serial of a running Android emulator (adb devices).
+ANDROID_SERIAL=emulator-5554 yarn test:performance:android
 
-# These values select the simulator by name and runtime version.
-SIM_DEVICE='Nitro WebView 0.2' SIM_OS=26.5 yarn test:performance:ios
+# Use the name and iOS version of an existing simulator (xcrun simctl list devices available).
+SIM_DEVICE='<simulator-name>' SIM_OS='<ios-version>' yarn test:performance:ios
 
 # Protocol tests run on the host without a device.
 yarn test --runInBand src/__tests__/performanceProtocol.test.ts
