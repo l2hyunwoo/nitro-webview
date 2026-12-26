@@ -24,11 +24,26 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 - iOS links through Swift Package Manager instead of CocoaPods. Convert your app with `npx react-native spm add --deintegrate`; see [installation](../start/installation.md#ios). The minimum is iOS 16.
 - `callback()` is deprecated and returns its argument. Event props no longer accept the `{ f }` object from Nitro Modules 0.x. Nitro Modules 1.0 has no `callback`, so remove that import from `react-native-nitro-modules`.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
+- Helpers that the component used internally are no longer exported. See [removed exports](#removed-exports).
 - On Android, a navigation answer that needs `setTimeout`, `fetch`, or native code now takes effect. Version 0.x allowed the navigation after 250 ms. Version 1.0 blocks it until the answer arrives, so a Promise that never settles keeps the page closed. See [late answers](./navigation.md#late-answers).
 - A navigation handler that throws or returns a rejected Promise now blocks the request on both platforms. Android also blocks it when the handler cannot be called. 0.x allowed these requests. To keep the old behavior, catch the error and return `true`.
 - A navigation opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Any other value, such as `undefined` from a handler without a `return`, blocks the request on both platforms. 0.x allowed values that are not a boolean. Return `true` on every path that should open the page.
 
 `nitro-webview` 0.x stays available on its own release line.
+
+### Removed exports {#removed-exports}
+
+These helpers and types were exported in 0.x but were never needed to use the component:
+
+| Removed | Use instead |
+| --- | --- |
+| `buildPostMessageScript`, `encodeJsStringLiteral` | [`postMessage()`](../reference/methods.md) on the ref |
+| `BRIDGE_NAME` | The string `'ReactNativeWebView'` |
+| `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | Nothing; the component installs the page bridge |
+| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload` | The `onLoadStart`, `onLoad`, and `onLoadEnd` props |
+| `OnLoadStart`, `OnLoad`, `OnLoadEnd` | `NonNullable<NitroWebViewProps['onLoadStart']>`, and the same for the other props |
+| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | The `source` prop, with `isUriSource` and `isHtmlSource` to tell sources apart |
+| `BlobDownloadRequest`, `BlobDownloadResult` | The `onFileDownload` prop |
 
 ## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
 

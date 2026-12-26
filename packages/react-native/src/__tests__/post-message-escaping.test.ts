@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 
 import {
-  buildPostMessageScript,
+  buildAndroidPostMessageScript,
   encodeJsStringLiteral,
   patchAndroidPostMessage,
 } from '../bridgeScript.ts'
@@ -66,50 +66,46 @@ const HOSTILE: string[] = [
 ]
 
 test('emitted postMessage statement round-trips every payload as event.data', () => {
-  for (const platform of ['ios', 'android'] as const) {
-    const target = platform === 'ios' ? 'window' : 'document'
-    for (const payload of HOSTILE) {
-      const stmt = buildPostMessageScript(platform, payload)
+  for (const payload of HOSTILE) {
+    const stmt = buildAndroidPostMessageScript(payload)
 
-      // U+2028/U+2029 must be escaped (else pre-ES2019 engines SyntaxError).
-      assert.ok(
-        !stmt.includes(LS) && !stmt.includes(PS),
-        `raw U+2028/U+2029 must not survive into the statement: ${JSON.stringify(payload)}`
-      )
+    // U+2028/U+2029 must be escaped (else pre-ES2019 engines SyntaxError).
+    assert.ok(
+      !stmt.includes(LS) && !stmt.includes(PS),
+      `raw U+2028/U+2029 must not survive into the statement: ${JSON.stringify(payload)}`
+    )
 
-      // The statement must PARSE (Function ctor = same parse the engine does).
-      assert.doesNotThrow(
-        // eslint-disable-next-line no-new-func
-        () => new Function(stmt),
-        `emitted statement must be valid JS for ${JSON.stringify(payload)}`
-      )
+    // The statement must PARSE (Function ctor = same parse the engine does).
+    assert.doesNotThrow(
+      // eslint-disable-next-line no-new-func
+      () => new Function(stmt),
+      `emitted statement must be valid JS for ${JSON.stringify(payload)}`
+    )
 
-      // And it must DELIVER the payload verbatim as event.data.
-      let received: unknown = null
-      const sink = {
-        dispatchEvent(e: { data: unknown }) {
-          received = e.data
-        },
-      }
-      const ctx = vm.createContext({
-        window: platform === 'ios' ? sink : undefined,
-        document: platform === 'android' ? sink : undefined,
-        MessageEvent: class {
-          type: string
-          data: unknown
-          constructor(type: string, init?: { data?: unknown }) {
-            this.type = type
-            this.data = init?.data
-          }
-        },
-      })
-      vm.runInContext(stmt, ctx)
-      assert.equal(
-        received,
-        payload,
-        `${target}.dispatchEvent must carry payload verbatim: ${JSON.stringify(payload)}`
-      )
+    // And it must DELIVER the payload verbatim as event.data.
+    let received: unknown = null
+    const sink = {
+      dispatchEvent(e: { data: unknown }) {
+        received = e.data
+      },
     }
+    const ctx = vm.createContext({
+      document: sink,
+      MessageEvent: class {
+        type: string
+        data: unknown
+        constructor(type: string, init?: { data?: unknown }) {
+          this.type = type
+          this.data = init?.data
+        }
+      },
+    })
+    vm.runInContext(stmt, ctx)
+    assert.equal(
+      received,
+      payload,
+      `document.dispatchEvent must carry payload verbatim: ${JSON.stringify(payload)}`
+    )
   }
 })
 

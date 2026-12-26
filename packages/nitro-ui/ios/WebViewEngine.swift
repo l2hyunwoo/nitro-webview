@@ -241,11 +241,10 @@ final class WebViewEngine:
   })();
   """
 
-  /// SPA history-API shim. Ships the same body `buildHistoryShimScript('ios')`
-  /// produces in `bridgeScript.ts` (which is the source of truth exercised by
-  /// the node:test suite). Hooks pushState/replaceState/popstate and posts the
-  /// nav-type to the dedicated `ReactNativeHistoryShim` sink. Idempotent via
-  /// `window.__nitroHistoryShimInstalled`.
+  /// SPA history-API shim. `history-shim.test.ts` reads this literal and runs
+  /// it, so keep it free of interpolation. Hooks pushState/replaceState/popstate
+  /// and posts the nav-type to the dedicated `ReactNativeHistoryShim` sink.
+  /// Idempotent via `window.__nitroHistoryShimInstalled`.
   private static let historyShimScript: String = """
   ;(function (history) {
     if (window.__nitroHistoryShimInstalled) { return; }

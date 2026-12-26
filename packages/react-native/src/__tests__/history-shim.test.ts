@@ -1,11 +1,11 @@
 /**
  * SPA history-shim demux and behavior tests.
  *
- * The history shim ({@linkcode buildHistoryShimScript}) hooks
+ * The history shim, read from the native sources, hooks
  * `history.pushState` / `replaceState` / `popstate` and posts the mapped
- * nav-type to a DEDICATED sink ({@linkcode HISTORY_SHIM_NAME} on iOS /
- * {@linkcode ANDROID_HISTORY_SHIM_NAME} on Android) — a channel separate from
- * the page `postMessage` bridge ({@linkcode BRIDGE_NAME}).
+ * nav-type to a DEDICATED sink (`ReactNativeHistoryShim` on iOS /
+ * `ReactNativeHistoryShimNative` on Android) — a channel separate from the
+ * page `postMessage` bridge (`ReactNativeWebView`).
  *
  * The load-bearing invariant these tests pin: a history event NEVER reaches
  * the `onMessage` sink, and a page `postMessage` NEVER reaches the history
@@ -19,16 +19,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  ANDROID_HISTORY_SHIM_NAME,
-  ANDROID_NATIVE_BRIDGE_NAME,
-  BRIDGE_NAME,
-  HISTORY_SHIM_NAME,
-  buildHistoryShimScript,
-  evaluateBridgeScript,
-  evaluateHistoryShim,
-  type AndroidHistorySandbox,
-  type IosHistorySandbox,
-} from '../bridgeScript.ts'
+  evaluate,
+  historyShimScripts,
+  iosBridgeScript,
+} from './native-scripts.ts'
+
+const BRIDGE_NAME = 'ReactNativeWebView'
+const HISTORY_SHIM_NAME = 'ReactNativeHistoryShim'
+const ANDROID_HISTORY_SHIM_NAME = 'ReactNativeHistoryShimNative'
+
+interface HistorySandbox {
+  history: {
+    pushState(data: unknown, unused: string, url?: string | null): void
+    replaceState(data: unknown, unused: string, url?: string | null): void
+  }
+  addEventListener(type: string, cb: () => void): void
+  setTimeout(cb: () => void, ms: number): void
+}
+interface IosHistorySandbox extends HistorySandbox {
+  webkit: { messageHandlers: Record<string, { postMessage(d: string): void }> }
+}
+interface AndroidHistorySandbox extends HistorySandbox {
+  [ANDROID_HISTORY_SHIM_NAME]: { postMessage(type: string): void }
+}
 
 function historySink() {
   const calls: string[] = []
@@ -87,17 +100,11 @@ test('pushState notifies the history sink with "other" — and NOTHING reaches o
   const msg: string[] = []
   const { sandbox } = iosHistorySandbox(nav)
   // Give it the user-message bridge sink too, to prove isolation:
-  ;(
-    sandbox as unknown as {
-      webkit: {
-        messageHandlers: Record<string, { postMessage: (d: string) => void }>
-      }
-    }
-  ).webkit.messageHandlers[BRIDGE_NAME] = {
+  sandbox.webkit.messageHandlers[BRIDGE_NAME] = {
     postMessage: (d: string) => msg.push(d),
   }
 
-  evaluateHistoryShim('ios', sandbox)
+  evaluate(historyShimScripts.ios, sandbox)
   sandbox.history.pushState({}, '', '/route-a') // SPA route change
 
   assert.deepEqual(
@@ -115,7 +122,7 @@ test('pushState notifies the history sink with "other" — and NOTHING reaches o
 test('replaceState → "other", popstate → "backforward"', () => {
   const nav = historySink()
   const { sandbox, fireEvent } = iosHistorySandbox(nav)
-  evaluateHistoryShim('ios', sandbox)
+  evaluate(historyShimScripts.ios, sandbox)
 
   sandbox.history.replaceState({}, '', '/b')
   fireEvent('popstate')
@@ -126,7 +133,7 @@ test('replaceState → "other", popstate → "backforward"', () => {
 test('Android: pushState/replaceState/popstate route to the Android history sink', () => {
   const nav = historySink()
   const { sandbox, fireEvent } = androidHistorySandbox(nav)
-  evaluateHistoryShim('android', sandbox)
+  evaluate(historyShimScripts.android, sandbox)
 
   sandbox.history.pushState({}, '', '/a')
   sandbox.history.replaceState({}, '', '/b')
@@ -144,7 +151,7 @@ test('the wrapped history method still runs (return value + side effect preserve
     return 'sentinel'
   }) as unknown as IosHistorySandbox['history']['pushState']
 
-  evaluateHistoryShim('ios', sandbox)
+  evaluate(historyShimScripts.ios, sandbox)
   const rv = (
     sandbox.history.pushState as unknown as (...a: unknown[]) => unknown
   )({ s: 1 }, '', '/x')
@@ -165,8 +172,8 @@ test('the wrapped history method still runs (return value + side effect preserve
 test('re-injection is idempotent (guard) — pushState fires exactly ONE notification', () => {
   const nav = historySink()
   const { sandbox } = iosHistorySandbox(nav)
-  evaluateHistoryShim('ios', sandbox)
-  evaluateHistoryShim('ios', sandbox) // simulate onPageStarted re-inject
+  evaluate(historyShimScripts.ios, sandbox)
+  evaluate(historyShimScripts.ios, sandbox) // simulate onPageStarted re-inject
   sandbox.history.pushState({}, '', '/c')
   assert.deepEqual(
     nav.calls,
@@ -189,7 +196,7 @@ test('reverse isolation: a page message on ReactNativeWebView never reaches the 
       },
     },
   }
-  evaluateBridgeScript('ios', sandbox as never)
+  evaluate(iosBridgeScript, sandbox)
   // Even a payload that *looks* like a nav envelope must not spill over:
   ;(sandbox as never as Record<string, { postMessage: (d: string) => void }>)[
     BRIDGE_NAME
@@ -202,15 +209,15 @@ test('reverse isolation: a page message on ReactNativeWebView never reaches the 
 })
 
 test('each platform shim targets its own sink and hooks all three history APIs', () => {
-  const ios = buildHistoryShimScript('ios')
+  const ios = historyShimScripts.ios
   assert.ok(ios.includes(`messageHandlers.${HISTORY_SHIM_NAME}`))
   assert.ok(!ios.includes(ANDROID_HISTORY_SHIM_NAME))
   assert.ok(!ios.includes(`messageHandlers.${BRIDGE_NAME}`))
 
-  const android = buildHistoryShimScript('android')
+  const android = historyShimScripts.android
   assert.ok(android.includes(`window.${ANDROID_HISTORY_SHIM_NAME}`))
   assert.ok(!android.includes('webkit.messageHandlers'))
-  assert.ok(!android.includes(ANDROID_NATIVE_BRIDGE_NAME))
+  assert.ok(!android.includes(`window.${BRIDGE_NAME}`))
 
   for (const src of [ios, android]) {
     assert.ok(src.includes('history.pushState'))
