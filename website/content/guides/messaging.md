@@ -40,7 +40,7 @@ Run this in your app folder. It only reads files.
 npx -p @nitro-webview/react-native nitro-webview check
 ```
 
-It lists each `onMessage` handler that has no `allowedMessageOrigins` and never reads `sourceOrigin`. If the handler, the props, or the element come from other code, it prints `info`, and you must check them yourself. It does not test whether your comparison is correct.
+It lists each `onMessage` handler that has no `allowedMessageOrigins` and never reads `sourceOrigin`. If the handler, the props, or the element come from other code, it prints `info`, and you must check them yourself. It also prints `info` for inline HTML without `baseUrl`, because no origin list can match it. It does not test whether your comparison is correct.
 
 Add `--json` for tools. The exit code is 1 for errors and 2 if the check did not finish. The check does not open `build`, `dist`, or symbolic links.
 

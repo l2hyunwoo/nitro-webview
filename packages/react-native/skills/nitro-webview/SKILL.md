@@ -53,7 +53,7 @@ This file describes the installed version. Props and types are in `src/specs/Nit
   ```
 
   Origins are exact: no paths and no `*`. One invalid entry blocks every message. Validate the data too.
-- **Inline HTML with an origin list.** A page from `source.html` without `baseUrl` has the origin `"null"`, which no list can allow. Check `isMainFrame` instead.
+- **Inline HTML with an origin list.** A page from `source.html` without `baseUrl` has the origin `"null"`, which no list can allow. Set `source.baseUrl` to an HTTPS origin that you own, and put that origin in `allowedMessageOrigins`. `isMainFrame` only excludes iframes. It does not show who the sender is, because the main frame can open another page.
 - **Calling methods on `ref`.** Methods such as `reload()` are on `hybridRef={(view) => { webview.current = view }}`. `ref` is the host view.
 - **Reading `evaluateJavaScript` results directly.** The result is a JSON string. Call `JSON.parse` once.
 - **Slow navigation handlers on Android.** `onShouldStartLoadWithRequest` waits about 250 ms. After that it cancels the page and opens it again if the answer is `true`, which loses the user gesture. An iframe is not opened again. Return a `boolean` when you can. The hook does not cover the app's own `source` loads or POST requests on Android.
@@ -80,7 +80,7 @@ Some Android defaults change without a type error:
 - File access is always on, and there is no `allowFileAccess` prop. `react-native-webview` turned it off by default. Tell the user if the app opens pages that it does not trust.
 - Camera, microphone, and location requests are denied. List the pages that need them in `mediaCapturePermissionOrigins` and `geolocationPermissionOrigins`.
 
-Run TypeScript after the change: it reports the props that do not exist. Do not cast them away. If the app needs one, stop and tell the user. Add `allowedMessageOrigins` to each WebView that has `onMessage`.
+Run TypeScript after the change: it reports the props that do not exist. Do not cast them away. If the app needs one, stop and tell the user. Add `allowedMessageOrigins` to each WebView that has `onMessage`. Inline HTML also needs a `baseUrl`, as described above.
 
 ## Upgrade from nitro-webview 0.x
 
