@@ -26,7 +26,7 @@ platform=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
 example=$root/example
 logs=${SMOKE_LOG_DIR:-$root/build/smoke}
-timeout_s=180
+timeout_s=300
 mkdir -p "$logs"
 build_log=$logs/$host-$platform-build.log
 app_log=$logs/$host-$platform.log
@@ -178,9 +178,9 @@ GRADLE
   tapped=0
   alive() {
     "$adb" -s "$serial" logcat -d -s "$log_tag:I" | grep -oE "SMOKE ($host|DONE) .*" >"$app_log" || true
-    # onOpenWindow: touch the middle of the screen, which the page covers with a link.
-    if ((tapped == 0)) && grep -q 'host tap' "$app_log"; then
-      tapped=1
+    # New windows: touch the middle of the screen, which the page covers with a link.
+    if (($(grep -c 'host tap' "$app_log") > tapped)); then
+      tapped=$((tapped + 1))
       "$adb" -s "$serial" shell input tap $("$adb" -s "$serial" shell wm size | tail -1 | awk -F'[ x]' '{ print $(NF-1) / 2, $NF / 2 }' | tr -d '\r')
     fi
     # API 26 sometimes prints no pid for a running app, so ask up to three times.

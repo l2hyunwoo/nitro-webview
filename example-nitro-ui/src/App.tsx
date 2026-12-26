@@ -29,6 +29,7 @@ import {
 export function App() {
   const [status, setStatus] = useState('running')
   const [source, setSource] = useState<WebViewSource>(SOURCE)
+  const [removedProps, setRemovedProps] = useState({})
   const view = useRef<NitroWebViewType | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -66,7 +67,9 @@ export function App() {
           setSource,
           report,
           (action) => console.info(`SMOKE nitro-ui host ${action}`),
-          createOriginWhitelistGuard
+          createOriginWhitelistGuard,
+          (name) =>
+            setRemovedProps((props) => ({ ...props, [name]: undefined }))
         )
       }
       setStatus(summary())
@@ -87,6 +90,7 @@ export function App() {
         layout={{ flex: 1 }}
         ref={view}
         {...eventProps}
+        {...removedProps}
         source={source}
         onLoad={(event) => {
           recordLoad(event)

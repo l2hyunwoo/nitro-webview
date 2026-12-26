@@ -20,6 +20,8 @@ const routes = {
       .end(JSON.stringify(log)),
   '/nav/redirect': (res) =>
     res.writeHead(302, { Location: '/nav/redirected' }).end(),
+  '/nav/window-redirect': (res) =>
+    res.writeHead(302, { Location: '/nav/window-redirected' }).end(),
   '/slow': (res) =>
     setTimeout(
       () =>
