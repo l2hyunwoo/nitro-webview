@@ -5,37 +5,54 @@ import { once } from 'node:events'
 import { spawnSync } from 'node:child_process'
 import { createE2EServer, DOWNLOAD_TEXT } from '../../e2e-server.mjs'
 
-test('harness uses explicit local device selectors and rejects invalid API levels', () => {
+const loadHarnessDevices = (runner, env) => {
   const configUrl = new URL('../../rn-harness.config.mjs', import.meta.url).href
   const script = `import config from ${JSON.stringify(
     configUrl
   )}; console.log(JSON.stringify(config.runners.map(r => r.config.device)));`
-  const env = {
-    ...process.env,
-    ANDROID_SERIAL: '',
-    ANDROID_EMULATOR: 'local_avd',
-    ANDROID_API: '35',
+  return spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', script, '--', '--harnessRunner', runner],
+    {
+      env: {
+        ...process.env,
+        ANDROID_SERIAL: '',
+        ANDROID_EMULATOR: '',
+        SIM_DEVICE: '',
+        SIM_OS: '',
+        ...env,
+      },
+      encoding: 'utf8',
+    }
+  )
+}
+
+test('harness uses only the device that the run names', () => {
+  const ios = loadHarnessDevices('ios', {
     SIM_DEVICE: 'Local iPhone',
     SIM_OS: '26.2',
-  }
-  const result = spawnSync(
-    process.execPath,
-    ['--input-type=module', '-e', script],
-    { env, encoding: 'utf8' }
-  )
-  assert.equal(result.status, 0, result.stderr)
-  const [apple, android] = JSON.parse(result.stdout)
-  assert.equal(apple.name, 'Local iPhone')
-  assert.equal(apple.systemVersion, '26.2')
-  assert.equal(android.name, 'local_avd')
-  assert.equal(android.avd.apiLevel, 35)
-  const invalid = spawnSync(
-    process.execPath,
-    ['--input-type=module', '-e', script],
-    { env: { ...env, ANDROID_API: 'bad' }, encoding: 'utf8' }
-  )
-  assert.notEqual(invalid.status, 0)
-  assert.match(invalid.stderr, /ANDROID_API must be a positive integer/)
+  })
+  assert.equal(ios.status, 0, ios.stderr)
+  assert.deepEqual(JSON.parse(ios.stdout), [
+    { type: 'simulator', name: 'Local iPhone', systemVersion: '26.2' },
+  ])
+  const android = loadHarnessDevices('android', {
+    ANDROID_EMULATOR: 'local_avd',
+  })
+  assert.equal(android.status, 0, android.stderr)
+  // Without AVD settings, Harness cannot create or delete an AVD.
+  assert.deepEqual(JSON.parse(android.stdout), [
+    { type: 'emulator', name: 'local_avd' },
+  ])
+})
+
+test('harness stops with instructions when the run names no device', () => {
+  const ios = loadHarnessDevices('ios', { SIM_DEVICE: 'Local iPhone' })
+  assert.notEqual(ios.status, 0)
+  assert.match(ios.stderr, /Set SIM_DEVICE and SIM_OS/)
+  const android = loadHarnessDevices('android', {})
+  assert.notEqual(android.status, 0)
+  assert.match(android.stderr, /Set ANDROID_SERIAL/)
 })
 
 test('harness fixture serves success, 404, scroll, cache and exact download bytes', async () => {

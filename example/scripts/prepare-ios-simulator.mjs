@@ -29,7 +29,10 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  if (!process.env.GITHUB_ENV) throw new Error('GITHUB_ENV must be set');
+  if (!process.env.GITHUB_ENV)
+    throw new Error(
+      'This script creates a simulator for GitHub Actions. Locally, boot an existing simulator and pass its UDID to run-regression.mjs.',
+    );
   const commands = new Set();
   await prepareSimulator(
     (args, timeoutMs) =>
