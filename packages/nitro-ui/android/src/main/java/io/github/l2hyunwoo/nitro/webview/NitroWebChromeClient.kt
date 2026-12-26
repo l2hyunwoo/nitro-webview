@@ -156,10 +156,8 @@ open class NitroWebChromeClient(
   }
 
   /**
-   * New-window hook. When non-null, `window.open` / `target=_blank` requests
-   * deliver their destination URL here instead of loading — JS decides what
-   * to do. When null, [onCreateWindow] loads the URL in-place in the parent
-   * WebView (react-native-webview default). Wired by the hybrid view.
+   * Receives the destination URL of `window.open` / `target=_blank` requests.
+   * This client never loads it; [WebViewEngine] decides what to do.
    */
   var onOpenWindow: ((url: String) -> Unit)? = null
 
@@ -207,13 +205,7 @@ open class NitroWebChromeClient(
           }
           if (disposed) return true
           val url = request.url?.toString()
-          if (url != null) {
-            if (handler != null) {
-              handler(url) // fire onOpenWindow
-            } else {
-              parent.loadUrl(url) // default: load in the parent WebView in-place
-            }
-          }
+          if (url != null) handler?.invoke(url)
           return true // the child never loads the URL itself
         }
       }
