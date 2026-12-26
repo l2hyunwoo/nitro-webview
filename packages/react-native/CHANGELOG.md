@@ -1,5 +1,11 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.5
+
+### Patch Changes
+
+- ce281f5: The default Android `minSdkVersion` of the library is now 24 instead of 23. React Native already requires 24, so apps do not need to change anything.
+
 ## 1.0.0-next.4
 
 ### Patch Changes
