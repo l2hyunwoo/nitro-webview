@@ -2574,6 +2574,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@react-native-harness/config@patch:@react-native-harness/config@npm%3A1.3.0#~/.yarn/patches/@react-native-harness-config-npm-1.3.0-fb15ec29eb.patch":
+  version: 1.3.0
+  resolution: "@react-native-harness/config@patch:@react-native-harness/config@npm%3A1.3.0#~/.yarn/patches/@react-native-harness-config-npm-1.3.0-fb15ec29eb.patch::version=1.3.0&hash=644c05"
+  dependencies:
+    "@react-native-harness/plugins": "npm:1.3.0"
+    "@react-native-harness/tools": "npm:1.3.0"
+    tslib: "npm:^2.3.0"
+    zod: "npm:^3.25.67"
+  checksum: 10c0/424a57c280fca52a6c91c7f81d0881709c7b1179a7d1f89abc85db6d8a5c988764310af578232ce2a680e9e664e3e968a7b7d5f484dfe3e1d3ce53a883045a30
+  languageName: node
+  linkType: hard
+
 "@react-native-harness/jest@npm:1.3.0":
   version: 1.3.0
   resolution: "@react-native-harness/jest@npm:1.3.0"
@@ -10509,17 +10521,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^3.25.0 || ^4.0.0":
+"zod@npm:^3.25.0 || ^4.0.0, zod@npm:^4.6.7":
   version: 4.6.7
   resolution: "zod@npm:4.6.7"
   checksum: 10c0/4ce2eb14034317b7254e347ca37b5ad591cf8333147030cf05b9b5d31692d45073f7f2747aa50cf8c6b29012194d2b22978cecc89969cf34a0d18e89d0ee7d7b
-  languageName: node
-  linkType: hard
-
-"zod@npm:^3.25.67":
-  version: 3.25.76
-  resolution: "zod@npm:3.25.76"
-  checksum: 10c0/5718ec35e3c40b600316c5b4c5e4976f7fee68151bc8f8d90ec18a469be9571f072e1bbaace10f1e85cf8892ea12d90821b200e980ab46916a6166a4260a983c
   languageName: node
   linkType: hard
 
