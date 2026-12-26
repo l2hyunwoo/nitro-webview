@@ -12,7 +12,7 @@
 
 ## 취소하려던 탐색이 로드됨 {#a-navigation-unexpectedly-loads}
 
-[탐색 적용 범위](./navigation.md)를 확인하세요. Android source 로드와 POST는 가로채기 훅을 거치지 않습니다. Android의 시간 초과·거부는 허용으로 처리합니다. SPA 변경도 이 훅에서 취소할 수 없습니다.
+[탐색 적용 범위](./navigation.md)를 확인하세요. Android source 로드와 POST는 가로채기 훅을 거치지 않습니다. Android에서 시간이 초과되면 요청을 허용합니다. 핸들러가 예외를 던지거나 Promise가 거부되면 두 플랫폼 모두 허용합니다. SPA 변경도 이 훅에서 취소할 수 없습니다.
 
 ## 메시지가 사라짐 {#messages-disappear}
 
