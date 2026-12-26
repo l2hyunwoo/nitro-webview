@@ -26,10 +26,4 @@ internal object NitroWebViewMessagePolicy {
     val error = if (canonical.size == origins.size) null else "allowedMessageOrigins accepts only exact HTTP(S) origins."
     return Compiled(canonical.toSet(), error)
   }
-
-  fun allows(
-    origins: Array<String>?,
-    sourceOrigin: String?,
-    supportsSenderIdentity: Boolean,
-  ): Boolean = compile(origins, supportsSenderIdentity).allows(sourceOrigin)
 }
