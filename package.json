@@ -7,7 +7,10 @@
   "types": "lib/index.d.ts",
   "react-native": "src/index",
   "source": "src/index",
+  "bin": "./bin/cli.js",
   "files": [
+    "bin",
+    "skills",
     "src",
     "react-native.config.js",
     "lib",
