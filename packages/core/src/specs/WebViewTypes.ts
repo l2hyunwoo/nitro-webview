@@ -27,7 +27,8 @@ export type WebViewNavigationType =
  * before the platform commits to a navigation.
  *
  * The public handler returns `boolean | Promise<boolean>`: `true` allows the
- * navigation and `false` silently cancels it. The React component settles the
+ * navigation and `false` silently cancels it. A handler that throws or rejects
+ * also cancels it. The React component settles the
  * result through an internal decision bridge. The payload has no public
  * `lockIdentifier` or decision command.
  *

@@ -43,6 +43,10 @@ const answers: Record<string, () => Decision> = {
   '/nav/denied-later': later(false),
   '/nav/allowed-later': later(true),
   '/nav/unanswered': () => new Promise(() => {}),
+  '/nav/thrown': () => {
+    throw new Error('smoke')
+  },
+  '/nav/rejected': () => Promise.reject(new Error('smoke')),
   '/nav/failed-later': () =>
     sleep(20).then(() => Promise.reject(new Error('smoke'))),
   '/nav/redirect': later(true),
@@ -297,9 +301,19 @@ export async function runEvents(
     () => true
   )
   await check(
-    'effect:failedAnswerAllows',
-    () => navigate('/nav/failed-later'),
-    () => opened('/nav/failed-later')
+    'effect:throwBlocks',
+    () => expectBlocked(`${SERVER}/nav/thrown`),
+    () => true
+  )
+  await check(
+    'effect:rejectionBlocks',
+    () => expectBlocked(`${SERVER}/nav/rejected`),
+    () => true
+  )
+  await check(
+    'effect:lateRejectionBlocks',
+    () => expectBlocked(`${SERVER}/nav/failed-later`),
+    () => true
   )
   await check(
     'effect:redirectedNavigation',

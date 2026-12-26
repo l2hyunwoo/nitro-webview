@@ -22,7 +22,7 @@ export default function Browser() {
 }
 ```
 
-공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `false`는 오류 이벤트 없이 요청을 취소합니다.
+공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `false`는 요청을 취소합니다. 핸들러가 예외를 던지거나 거부된 Promise를 반환해도 취소합니다. 취소한 요청은 `onError`를 보내지 않습니다.
 
 ### 응답 시간 {#timing}
 
@@ -37,7 +37,7 @@ Android는 `boolean` 응답을 바로 적용합니다. `createOriginWhitelistGua
 
 React Native는 JavaScript를 다른 스레드에서 실행하므로 핸들러가 실행되는 동안 메인 스레드가 기다립니다. 이 대기는 약 250ms 뒤에 끝납니다. JavaScript가 바빠서 응답이 그보다 늦으면 늦은 응답으로 처리합니다. 핸들러를 짧게 유지하세요.
 
-응답이 더 늦으면 WebView가 먼저 탐색을 취소합니다. `true`가 오면 같은 URL을 다시 열고, `false`면 아무것도 하지 않습니다. 예외나 거부된 Promise는 요청을 허용합니다. 응답이 오지 않으면 페이지는 열리지 않습니다.
+응답이 더 늦으면 WebView가 먼저 탐색을 취소합니다. `true`가 오면 같은 URL을 다시 열고, `false`거나 Promise가 거부되면 아무것도 하지 않습니다. 응답이 오지 않으면 페이지는 열리지 않습니다.
 
 - 새 탐색, `source` 변경, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, 뷰 제거가 일어나면 기다리던 응답을 버립니다.
 - 페이지가 `location.href`로 URL을 다시 엽니다. 사용자 제스처는 유지되지 않고, `location.replace()`도 히스토리 항목을 추가합니다.

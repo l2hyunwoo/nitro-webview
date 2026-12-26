@@ -303,9 +303,9 @@ export declare class NitroWebView
   /**
    * Internal resolver bridge for requests delivered by the platform navigation
    * hook. The public component accepts boolean or Promise<boolean> and calls
-   * `decision.resolve` after settlement. Undefined indicates a thrown/rejected
-   * callback or invalid result; both platforms allow the request. The completion
-   * object avoids nested function-parameter conversion in Nitrogen 0.35.9.
+   * `decision.resolve` after settlement. A thrown/rejected callback resolves
+   * `false`. Undefined indicates an invalid result; both platforms allow the
+   * request. The completion object avoids nested function-parameter conversion in Nitrogen 0.35.9.
    *
    *   - iOS (WKWebView): wired through
    *     `webView(_:decidePolicyFor:decisionHandler:)`. The native
