@@ -392,13 +392,13 @@ test('the environment has only allowed variables and the log has no personal val
   assert.ok(!JSON.stringify(env).match(/secret|jane/))
   assert.equal(env.DEVELOPER_DIR, '/x')
   assert.equal(
-    redact('/Users/jane/a janet jane@example.com Jane l2jane', [
+    redact('-I/Users/jane/a janet jane@example.com Jane l2jane', [
       ['jane', '<user>'],
       ['/Users/jane', '<home>'],
       ['jane@example.com', '<email>'],
       ['', '<name>'],
     ]),
-    '<home>/a janet <email> <user> l2jane'
+    '-I<home>/a janet <email> <user> l2jane'
   )
 })
 

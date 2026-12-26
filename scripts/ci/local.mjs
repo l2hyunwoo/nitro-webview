@@ -68,6 +68,7 @@ export function cleanEnv(work, source = process.env) {
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Whole words only, so the public repository name stays readable.
+// A path can follow a compiler flag without a space, as in -I/path.
 export function redact(text, secrets) {
   return secrets
     .filter(([value]) => value)
@@ -76,7 +77,7 @@ export function redact(text, secrets) {
       (result, [value, label]) =>
         result.replace(
           new RegExp(
-            `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
+            `${value.startsWith('/') ? '' : '(?<![\\p{L}\\p{N}])'}${escape(value)}(?![\\p{L}\\p{N}])`,
             'giu'
           ),
           label
