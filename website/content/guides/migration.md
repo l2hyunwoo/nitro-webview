@@ -23,11 +23,11 @@ On iOS, 0.x still links through CocoaPods only. New React Native 0.89 apps use S
 
 Props, methods, and TypeScript types are unchanged. These behaviors change:
 
-- `originMatches`, `createOriginWhitelistGuard`, and `wrapWithOriginWhitelist` now read the origin strictly. In 0.3.0 and earlier, a crafted URL could pass the check although its origin was not in your list. See the [security advisory](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9). Your code does not need to change. If you cannot upgrade Nitro Modules yet, use `nitro-webview@0.3.1`: it has this fix and the same peer ranges as 0.3.0.
-- On Android, when `source` changes while a page loads, the new page emits `onLoadStart`, `onLoad`, and `onLoadEnd` once each, in this order. Events from the interrupted page no longer carry the new page's URL.
-- On old Android System WebViews such as 53 and 58, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. `reload()` on an HTML `source` also emits the load events and runs `injectedJavaScript` again.
+- `originMatches`, `createOriginWhitelistGuard`, and `wrapWithOriginWhitelist` now read the origin strictly. In 0.3.0 and earlier, a crafted URL could pass the check although its origin was not in your list. See the [security advisory](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9). Patterns for `http` and `https` origins need no change. For a custom scheme, the host is now part of the origin: write `myapp://*` instead of `myapp://` to allow every host. If you cannot upgrade Nitro Modules yet, use `nitro-webview@0.3.1`: it has this fix and the same peer ranges as 0.3.0.
+- On Android, when `source` changes while a page loads, a new page that loads successfully emits `onLoadStart`, `onLoad`, and `onLoadEnd` once each, in this order. Events from the interrupted page no longer carry the new page's URL.
+- On old Android System WebViews such as 53 and 58, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. The script can still [run after the page's own scripts](./javascript.md#run-on-every-navigation), and history calls made before the library's script runs are not reported. `reload()` on an HTML `source` also emits the load events and runs `injectedJavaScript` again.
 
-If your app works around the missing Android events or scripts, remove the workaround so that the same work does not run twice.
+If your app works around the missing Android events or scripts, check that the same work does not run twice. Keep a workaround that old WebViews need because the script can run late.
 
 ## From 0.2.2 to 0.3.0 {#from-0-2-2-to-0-3-0}
 
