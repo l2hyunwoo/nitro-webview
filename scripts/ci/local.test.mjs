@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   cpSync,
   mkdirSync,
@@ -207,6 +207,10 @@ test('refuses a result for another job or outside the allowed time', () => {
     refusal(item({ replaces: null }), context()),
     'it does not replace a job of this commit'
   )
+  assert.equal(
+    refusal(item({ job: requiredJobs[0] }), context()),
+    'the job is different'
+  )
   const quick = {
     ...waiting,
     status: 'in_progress',
@@ -326,6 +330,27 @@ test('a failure on GitHub wins over a signed result, also after a rerun started'
   assert.match(result.logs, /Local results do not count: job 7 is failure/)
 })
 
+test('a failure in a middle attempt also wins over a signed result', async () => {
+  const unacquired = {
+    ...waiting,
+    status: 'completed',
+    conclusion: 'cancelled',
+  }
+  const options = { ios: { ...waiting, id: 9 } }
+  // The result replaces the job of the first attempt, so only the second attempt can refuse it.
+  const without = await gate([item()], {
+    ...options,
+    earlier: [unacquired, { ...unacquired, id: 8 }],
+  })
+  assert.equal(without.state, 'pass')
+  const result = await gate([item()], {
+    ...options,
+    earlier: [unacquired, { ...failedJob, id: 8 }],
+  })
+  assert.equal(result.state, 'fail')
+  assert.match(result.logs, /Local results do not count: job 8 is failure/)
+})
+
 test('other CI jobs must pass on GitHub', async () => {
   assert.equal((await gate([item()], { linux: 'failure' })).state, 'fail')
   assert.match((await gate([item()], { linux: null })).reason, /^Timed out/)
@@ -373,6 +398,45 @@ test('reads the results of one commit from the ci-evidence branch', () => {
   const results = fetchEvidence(checkout, expected.commit, origin)
   assert.equal(results.length, 1)
   assert.equal(refusal(results[0], context()), undefined)
+})
+
+test('upload stops before it uses the network when a result must not be public', () => {
+  const bin = join(work, 'upload-bin')
+  const calls = join(work, 'upload-calls')
+  mkdirSync(bin)
+  // Reading the local git settings is allowed. Every other call is recorded and fails.
+  const stub = `#!/bin/sh\n[ "$1" = config ] && exit 1\necho "$0 $*" >> '${calls}'\nexit 1\n`
+  for (const name of ['git', 'gh'])
+    writeFileSync(join(bin, name), stub, { mode: 0o755 })
+  const upload = (name, text, { signed = true } = {}) => {
+    const directory = join(work, name)
+    mkdirSync(directory)
+    const compressed = gzipSync(text)
+    const { data, signature } = item({ logSha256: sha256(compressed) })
+    writeFileSync(join(directory, 'result.json'), data)
+    if (signed) writeFileSync(join(directory, 'result.json.sig'), signature)
+    writeFileSync(join(directory, 'log.txt.gz'), compressed)
+    writeFileSync(calls, '')
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [join(root, 'scripts/ci/local.mjs'), 'upload', directory],
+      {
+        encoding: 'utf8',
+        env: { PATH: `${bin}:/usr/bin:/bin`, HOME: '/Users/jane' },
+      }
+    )
+    assert.equal(status, 1)
+    return { stderr, calls: readFileSync(calls, 'utf8') }
+  }
+
+  const personal = upload('personal', 'cd /Users/jane/project')
+  assert.match(personal.stderr, /The log contains personal details/)
+  assert.equal(personal.calls, '')
+  const unsigned = upload('unsigned', 'the log', { signed: false })
+  assert.match(unsigned.stderr, /Sign the result first/)
+  assert.equal(unsigned.calls, '')
+  // An acceptable result reaches git, so the stubs do see the upload.
+  assert.match(upload('acceptable', 'the log').calls, /git clone/)
 })
 
 test('the signing summary shows what is signed', () => {
