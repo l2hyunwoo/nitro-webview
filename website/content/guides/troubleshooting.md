@@ -12,7 +12,7 @@ Version 0.2.1 requires `callback` from `nitro-webview` or `react-native-nitro-mo
 
 ## A navigation unexpectedly loads
 
-Check the [navigation coverage](./navigation.md). Android source loads and POST requests bypass the interception hook. Android timeout/rejection uses an allow fallback. SPA changes cannot be vetoed there.
+Check the [navigation coverage](./navigation.md). Android source loads and POST requests bypass the interception hook. An Android timeout allows the request. A handler that throws or rejects allows it on both platforms. SPA changes cannot be vetoed there.
 
 ## Messages disappear
 
