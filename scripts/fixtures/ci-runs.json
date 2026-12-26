@@ -1,0 +1,99 @@
+{
+  "success": {
+    "run": {"id":51911320722,"run_number":367,"run_attempt":1,"event":"push","status":"completed","conclusion":"success","head_branch":"next","head_sha":"ce281f5d8a30abdb78f0b2dd1d02a4613bfed09b","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51911320722","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [
+      {"id":160504102627,"name":"Detect changed paths","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026576","steps":[{"name":"Set up job"}]},
+      {"id":160504102811,"name":"Public API matches main","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026578","steps":[{"name":"Set up job"}]},
+      {"id":160504102897,"name":"Validate (lint, typecheck, TS tests)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026577","steps":[{"name":"Set up job"}]},
+      {"id":160504155020,"name":"NitroUI example compile (Android)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026581","steps":[{"name":"Set up job"}]},
+      {"id":160504155029,"name":"Example app compile (Android assembleDebug)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026580","steps":[{"name":"Set up job"}]},
+      {"id":160504155037,"name":"iOS (Swift tests, example and NitroUI compile)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026665","steps":[{"name":"Set up job"}]},
+      {"id":160504155075,"name":"Android unit tests (Robolectric)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026582","steps":[{"name":"Set up job"}]},
+      {"id":160504391601,"name":"Packed consumer (nitro-ui, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026583","steps":[{"name":"Set up job"}]},
+      {"id":160504391626,"name":"Packed consumer (nitro-ui, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026585","steps":[{"name":"Set up job"}]},
+      {"id":160504391640,"name":"Packed consumer (react-native, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026584","steps":[{"name":"Set up job"}]},
+      {"id":160504391683,"name":"Packed consumer (react-native, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026586","steps":[{"name":"Set up job"}]},
+      {"id":160504391722,"name":"Packed consumer (react-native, latest 0.88)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026587","steps":[{"name":"Set up job"}]},
+      {"id":160527139872,"name":"CI gate","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026724","steps":[{"name":"Set up job"}]}
+    ],
+    "messages": {}
+  },
+  "failure": {
+    "run": {"id":51828097219,"run_number":305,"run_attempt":1,"event":"push","status":"completed","conclusion":"failure","head_branch":"next","head_sha":"a12dd401965adec298a1756008205fafc12aef8b","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51828097219","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [
+      {"id":160230313538,"name":"Public API matches main","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024283","steps":[{"name":"Set up job"}]},
+      {"id":160230313737,"name":"Validate (lint, typecheck, TS tests)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024284","steps":[{"name":"Set up job"}]},
+      {"id":160230313843,"name":"Detect changed paths","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024285","steps":[{"name":"Set up job"}]},
+      {"id":160230377459,"name":"Swift tests (XCTest)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024331","steps":[{"name":"Set up job"}]},
+      {"id":160230377476,"name":"Example app compile (iOS simulator)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024291","steps":[{"name":"Set up job"}]},
+      {"id":160230377490,"name":"Android unit tests (Robolectric)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024289","steps":[{"name":"Set up job"}]},
+      {"id":160230377496,"name":"Example app compile (Android assembleDebug)","status":"completed","conclusion":"failure","runner_name":"GitHub Actions 1000024290","steps":[{"name":"Set up job"}]},
+      {"id":160230377499,"name":"NitroUI example compile (ios)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024336","steps":[{"name":"Set up job"}]},
+      {"id":160230377546,"name":"NitroUI example compile (android)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024288","steps":[{"name":"Set up job"}]},
+      {"id":160246827470,"name":"CI gate","status":"completed","conclusion":"failure","runner_name":"GitHub Actions 1000024358","steps":[{"name":"Set up job"}]}
+    ],
+    "messages": {}
+  },
+  "cancelledByUser": {
+    "run": {"id":51855633499,"run_number":343,"run_attempt":1,"event":"push","status":"completed","conclusion":"cancelled","head_branch":"next","head_sha":"7392c541884d5fd657ff7655f5e8438ff77b6727","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51855633499","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [
+      {"id":160321946216,"name":"Validate (lint, typecheck, TS tests)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024919","steps":[{"name":"Set up job"}]},
+      {"id":160321946465,"name":"Public API matches main","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024920","steps":[{"name":"Set up job"}]},
+      {"id":160321946679,"name":"Detect changed paths","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024921","steps":[{"name":"Set up job"}]},
+      {"id":160322021890,"name":"iOS (Swift tests, example and NitroUI compile)","status":"completed","conclusion":"cancelled","runner_name":"","steps":[]},
+      {"id":160322021932,"name":"NitroUI example compile (Android)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024928","steps":[{"name":"Set up job"}]},
+      {"id":160322021938,"name":"Android unit tests (Robolectric)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024939","steps":[{"name":"Set up job"}]},
+      {"id":160322021952,"name":"Example app compile (Android assembleDebug)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024936","steps":[{"name":"Set up job"}]},
+      {"id":160322405230,"name":"Packed consumer (react-native, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024945","steps":[{"name":"Set up job"}]},
+      {"id":160322405287,"name":"Packed consumer (nitro-ui, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024949","steps":[{"name":"Set up job"}]},
+      {"id":160322405291,"name":"Packed consumer (react-native, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024947","steps":[{"name":"Set up job"}]},
+      {"id":160322405330,"name":"Packed consumer (react-native, latest 0.88)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024953","steps":[{"name":"Set up job"}]},
+      {"id":160322405352,"name":"Packed consumer (nitro-ui, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024958","steps":[{"name":"Set up job"}]},
+      {"id":160342588479,"name":"CI gate","status":"completed","conclusion":"failure","runner_name":"GitHub Actions 1000025121","steps":[{"name":"Set up job"}]}
+    ],
+    "messages": {"160322021890":["The run was canceled by @maintainer."]}
+  },
+  "rerun": {
+    "run": {"id":51855633499,"run_number":343,"run_attempt":2,"event":"push","status":"completed","conclusion":"success","head_branch":"next","head_sha":"7392c541884d5fd657ff7655f5e8438ff77b6727","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51855633499","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [
+      {"id":160348072380,"name":"iOS (Swift tests, example and NitroUI compile)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000025185","steps":[{"name":"Set up job"}]},
+      {"id":160348073538,"name":"Validate (lint, typecheck, TS tests)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024919","steps":[{"name":"Set up job"}]},
+      {"id":160348074430,"name":"Android unit tests (Robolectric)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024939","steps":[{"name":"Set up job"}]},
+      {"id":160348074730,"name":"Packed consumer (react-native, latest 0.88)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024953","steps":[{"name":"Set up job"}]},
+      {"id":160348074969,"name":"Packed consumer (react-native, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024945","steps":[{"name":"Set up job"}]},
+      {"id":160348074979,"name":"Packed consumer (nitro-ui, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024949","steps":[{"name":"Set up job"}]},
+      {"id":160348075004,"name":"Packed consumer (react-native, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024947","steps":[{"name":"Set up job"}]},
+      {"id":160348075290,"name":"Packed consumer (nitro-ui, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024958","steps":[{"name":"Set up job"}]},
+      {"id":160348105939,"name":"Detect changed paths","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024921","steps":[{"name":"Set up job"}]},
+      {"id":160348112686,"name":"NitroUI example compile (Android)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024928","steps":[{"name":"Set up job"}]},
+      {"id":160348132714,"name":"Public API matches main","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024920","steps":[{"name":"Set up job"}]},
+      {"id":160348137519,"name":"Example app compile (Android assembleDebug)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000024936","steps":[{"name":"Set up job"}]},
+      {"id":160362944601,"name":"CI gate","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000025276","steps":[{"name":"Set up job"}]}
+    ],
+    "messages": {}
+  },
+  "superseded": {
+    "run": {"id":51906811958,"run_number":361,"run_attempt":1,"event":"push","status":"completed","conclusion":"cancelled","head_branch":"next","head_sha":"ea328ec4e60c9f82a0b282857c9c751274905585","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51906811958","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [],
+    "messages": {}
+  },
+  "inProgress": {
+    "run": {"id":51956984969,"run_number":373,"run_attempt":1,"event":"push","status":"in_progress","conclusion":null,"head_branch":"next","head_sha":"e5c8d543c07c95d4ae424d0e582f13768ea56b42","path":".github/workflows/ci.yml","html_url":"https://github.com/l2hyunwoo/nitro-webview/actions/runs/51956984969","head_repository":{"full_name":"l2hyunwoo/nitro-webview"}},
+    "jobs": [
+      {"id":160641428094,"name":"Validate (lint, typecheck, TS tests)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026882","steps":[{"name":"Set up job"}]},
+      {"id":160641428244,"name":"Detect changed paths","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026884","steps":[{"name":"Set up job"}]},
+      {"id":160641428465,"name":"Public API matches main","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026887","steps":[{"name":"Set up job"}]},
+      {"id":160641512079,"name":"Android unit tests (Robolectric)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026916","steps":[{"name":"Set up job"}]},
+      {"id":160641512120,"name":"Example app compile (Android assembleDebug)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026930","steps":[{"name":"Set up job"}]},
+      {"id":160641512150,"name":"NitroUI example compile (Android)","status":"in_progress","conclusion":null,"runner_name":"GitHub Actions 1000026947","steps":[{"name":"Set up job"}]},
+      {"id":160641512170,"name":"iOS (Swift tests, example and NitroUI compile)","status":"in_progress","conclusion":null,"runner_name":"GitHub Actions 1000026892","steps":[{"name":"Set up job"}]},
+      {"id":160641763176,"name":"Packed consumer (nitro-ui, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026976","steps":[{"name":"Set up job"}]},
+      {"id":160641763183,"name":"Packed consumer (react-native, lower)","status":"in_progress","conclusion":null,"runner_name":"GitHub Actions 1000026956","steps":[{"name":"Set up job"}]},
+      {"id":160641763205,"name":"Packed consumer (react-native, upper)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026973","steps":[{"name":"Set up job"}]},
+      {"id":160641763214,"name":"Packed consumer (react-native, latest 0.88)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026968","steps":[{"name":"Set up job"}]},
+      {"id":160641763240,"name":"Packed consumer (nitro-ui, lower)","status":"completed","conclusion":"success","runner_name":"GitHub Actions 1000026970","steps":[{"name":"Set up job"}]}
+    ],
+    "messages": {}
+  },
+  "unacquiredMessages": ["The job was not acquired by Runner of type hosted even after multiple attempts"]
+}

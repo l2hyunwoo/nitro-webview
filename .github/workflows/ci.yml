@@ -54,7 +54,7 @@ jobs:
               - '!packages/nitro-ui/**'
               - '!example-nitro-ui/**'
               - '!packages/react-native/src/__tests__/**'
-              - '!scripts/**'
+              - '!scripts/!(ci){,/**}'
               - '!packages/*/android/**'
               - '!example/android/**'
             android:
@@ -89,7 +89,7 @@ jobs:
               - '!.github/workflows/publish-next.yml'
               - '!packages/react-native/**'
               - '!example/**'
-              - '!scripts/**'
+              - '!scripts/!(ci){,/**}'
               - '!package.json'
               - '!yarn.lock'
               - '!.yarn/**'
@@ -413,7 +413,7 @@ jobs:
 
       - name: Run Swift tests
         if: ${{ needs.changes.outputs.ios == 'true' }}
-        run: swift test --jobs 2
+        run: scripts/ci/ios.sh swift-tests
 
       - name: Setup Node.js
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
@@ -428,11 +428,11 @@ jobs:
 
       - name: Install dependencies
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-        run: yarn install --immutable
+        run: scripts/ci/ios.sh install
 
       - name: Generate nitrogen code
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-        run: yarn nitrogen
+        run: scripts/ci/ios.sh nitrogen
 
       - name: Cache React Native SwiftPM artifacts
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
@@ -443,20 +443,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-rn-spm-
 
-      # Nitro Modules 1.0 builds iOS through Swift Package Manager (react-native spm), not CocoaPods.
       - name: Set up Swift packages
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-        working-directory: example
-        run: yarn react-native spm --yes
+        run: scripts/ci/ios.sh swift-packages
 
       - name: Compile app (xcodebuild, no code signing)
         if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-        working-directory: example/ios
-        run: |
-          set -euo pipefail
-          xcodebuild -project NitroWebViewExample.xcodeproj -scheme NitroWebViewExample \
-            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
+        run: scripts/ci/ios.sh example-build
 
       - name: Setup Bun
         if: ${{ !cancelled() && needs.changes.outputs.nitro_ui == 'true' }}
@@ -464,22 +457,17 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      # The example copies the package through `file:`, so generate its nitrogen code first.
-      # A copy, unlike a link, resolves React and NitroUI from the app, so hooks see one React.
       - name: Install the NitroUI package
         if: ${{ !cancelled() && needs.changes.outputs.nitro_ui == 'true' }}
-        working-directory: packages/nitro-ui
-        run: bun install --frozen-lockfile && bun run specs
+        run: scripts/ci/ios.sh nitro-ui-package
 
       - name: Install the NitroUI example
         if: ${{ !cancelled() && needs.changes.outputs.nitro_ui == 'true' }}
-        working-directory: example-nitro-ui
-        run: bun install --frozen-lockfile && bun run typecheck
+        run: scripts/ci/ios.sh nitro-ui-example
 
       - name: Build the NitroUI example
         if: ${{ !cancelled() && needs.changes.outputs.nitro_ui == 'true' }}
-        working-directory: example-nitro-ui
-        run: bun run nitro-ui ios --build-only
+        run: scripts/ci/ios.sh nitro-ui-build
 
   build-nitro-ui-android:
     name: NitroUI example compile (Android)
