@@ -532,3 +532,28 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
+
+  # A signed local result can publish a commit before its iOS job ends.
+  # This is not in ci-gate, because it only reports what build-ios already shows.
+  report-late-failure:
+    name: Report a failure after publishing
+    if: ${{ always() && github.event_name == 'push' && contains(fromJSON('["failure", "cancelled"]'), needs.build-ios.result) }}
+    needs: build-ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read # why the iOS job ended
+      checks: read
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Open an issue if this commit is on npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/report-late-failure.mjs

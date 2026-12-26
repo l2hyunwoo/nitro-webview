@@ -85,6 +85,8 @@ jobs:
     needs: version
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
+    # Only this environment has the public key for signed local results. A pull request cannot change it.
+    environment: npm
     # The script stops after 90 minutes and prints what it was waiting for.
     timeout-minutes: 100
     permissions:
@@ -106,6 +108,7 @@ jobs:
       - name: Wait for CI of this commit
         env:
           GH_TOKEN: ${{ github.token }}
+          LOCAL_CI_PUBLIC_KEY: ${{ vars.LOCAL_CI_PUBLIC_KEY }}
         run: node scripts/require-ci.mjs
 
   publish:
@@ -122,6 +125,8 @@ jobs:
     # Only a next push publishes; the npm environment admits only next, so pull request dry runs skip it.
     environment: ${{ github.event_name == 'push' && 'npm' || '' }}
     permissions:
+      actions: read # CI runs and jobs
+      checks: read # why a job was cancelled
       contents: write
       id-token: write
     env:
@@ -267,6 +272,15 @@ jobs:
               echo "**Full Changelog**: https://github.com/${{ github.repository }}/commits/v$VERSION"
             fi
           } > release_notes.md
+
+      # The iOS job can fail after a local result let this job start.
+      - name: Check again that no CI job failed
+        if: >-
+          env.DRY_RUN != 'true' &&
+          (steps.version.outputs.rn_published != 'true' || steps.version.outputs.nitro_ui_published != 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/require-ci.mjs --recheck
 
       # npm 11 rejects `publish --dry-run` for a version that is already on npm, so a dry run only packs.
       - name: Publish the React Native package

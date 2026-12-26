@@ -8,7 +8,8 @@ import {
   judge,
   requireCi,
   requiredJobs,
-  selectRun,
+  ignoredJobs,
+  selectRuns,
 } from './require-ci.mjs'
 
 // GitHub API responses of real CI runs on next, reduced to the fields the script reads.
@@ -101,11 +102,9 @@ test('waits for the rerun of a job that no runner picked up', async () => {
   assert.equal(result.state, 'pass')
   assert.equal(result.minutes, 2)
 
-  const last = structuredClone(unacquired)
-  last.run.run_attempt = 3
-  const refused = await run([last])
-  assert.equal(refused.state, 'fail')
-  assert.match(refused.reason, /no runner picked up the job/)
+  const never = await run([unacquired])
+  assert.equal(never.state, 'fail')
+  assert.match(never.reason, /^Timed out\. .*no runner picked up the job/)
 })
 
 test('a failure next to an unacquired job is still a failure', () => {
@@ -141,7 +140,7 @@ test('waits for a run that does not exist yet', async () => {
 test('uses only a push of this commit to next in this repository', () => {
   const good = recorded.success.run
   const target = { repository, sha }
-  assert.equal(selectRun([good], target), good)
+  assert.equal(selectRuns([good], target)[0], good)
   for (const change of [
     { head_sha: recorded.failure.run.head_sha },
     { event: 'pull_request' },
@@ -150,9 +149,9 @@ test('uses only a push of this commit to next in this repository', () => {
     { path: '.github/workflows/documentation.yml' },
     { head_repository: { full_name: 'someone/nitro-webview' } },
   ])
-    assert.equal(selectRun([{ ...good, ...change }], target), undefined)
+    assert.equal(selectRuns([{ ...good, ...change }], target).length, 0)
   const newer = { ...good, run_number: good.run_number + 1 }
-  assert.equal(selectRun([good, newer], target), newer)
+  assert.equal(selectRuns([good, newer], target)[0], newer)
 })
 
 test('a rerun replaces the result of the previous attempt', async () => {
@@ -213,12 +212,15 @@ test('the required jobs are all jobs of ci.yml', () => {
     )
   )
   const names = Object.entries(ci.jobs)
-    .filter(([id]) => id !== 'ci-gate')
+    .filter(([, job]) => !ignoredJobs.includes(job.name))
     .flatMap(([, job]) =>
       (job.strategy?.matrix.include ?? [{}]).map((row) =>
         job.name.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, key) => row[key])
       )
     )
   assert.deepEqual(names.sort(), [...requiredJobs].sort())
-  assert.equal(ci.jobs['ci-gate'].name, 'CI gate')
+  assert.deepEqual(
+    [ci.jobs['ci-gate'].name, ci.jobs['report-late-failure'].name],
+    ignoredJobs
+  )
 })
