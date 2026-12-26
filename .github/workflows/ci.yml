@@ -138,7 +138,9 @@ jobs:
           java -Xmx256m -jar "$RUNNER_TEMP/ktlint" 'packages/*/android/src/**/*.kt' 'example/android/app/src/**/*.kt'
 
       - name: Check host copies of packages/core
-        run: node scripts/materialize.mjs --check
+        run: |
+          node --test scripts/materialize.test.mjs
+          node scripts/materialize.mjs --check
 
       - name: Check documented versions and peer ranges
         run: node scripts/doc-versions.mjs
