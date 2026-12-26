@@ -36,7 +36,8 @@ enum NitroWebViewMessagePolicy {
       parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
       ["", "/"].contains(parts.path),
       // Read the port text from the input: the serialized form of a non-ASCII host drops a port that does not fit in Int.
-      value.range(of: ":[0-9]*/?$", options: .regularExpression) == nil || parts.port != nil,
+      // NSString, because a String search misses a colon that forms one character with the letter before it.
+      (value as NSString).range(of: ":[0-9]*/?$", options: .regularExpression).location == NSNotFound || parts.port != nil,
       parts.port == nil || (1...65535).contains(parts.port!)
     else { return nil }
     let port = parts.port ?? (scheme == "https" ? 443 : 80)
