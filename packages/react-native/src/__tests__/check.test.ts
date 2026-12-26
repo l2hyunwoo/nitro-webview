@@ -230,6 +230,46 @@ test('says when an origin list can be missing', () => {
   ])
 })
 
+test('follows names that are assigned more than once', () => {
+  const { found, errors } = check({
+    'cycle.tsx': screen(
+      'source={{ uri }} onMessage={first}',
+      'let first, second; first = second; second = first'
+    ),
+    'saved.tsx': screen(
+      'render={<Saved source={{ uri }} onMessage={(e) => save(e.nativeEvent.data)} />}',
+      'let Now = Web; const Saved = Now; Now = Other'
+    ),
+  })
+  assert.deepEqual(errors, [])
+  assert.deepEqual(found, [
+    'saved.tsx:3 unchecked-message-origin',
+    'cycle.tsx:3 message-origin-unknown',
+  ])
+})
+
+test('does not trust a sender that the message names', () => {
+  const read = 'const m = JSON.parse(e.nativeEvent.data);'
+  const { found } = check({
+    'alias.tsx': screen(
+      'source={{ uri }} onMessage={(e) => { const event = e.nativeEvent; const { sourceOrigin: from } = event; if (from === ok) save(event.data) }}'
+    ),
+    'optional.tsx': screen(
+      'source={{ uri }} onMessage={(e) => { if (e?.nativeEvent?.sourceOrigin === ok) save(e) }}'
+    ),
+    'keys.tsx': screen(
+      `source={{ uri }} onMessage={(e) => { ${read} const { sourceOrigin } = m; if (sourceOrigin === ok) save(m) }}`
+    ),
+    'member.tsx': screen(
+      `source={{ uri }} onMessage={(e) => { ${read} if (m.sourceOrigin === ok) save(m) }}`
+    ),
+  })
+  assert.deepEqual(found, [
+    'keys.tsx:3 message-origin-unknown',
+    'member.tsx:3 message-origin-unknown',
+  ])
+})
+
 test('changes no file and prints a place and a fix', () => {
   const { stdout } = run(['check'], { 'a.js': SAMPLE })
   assert.match(stdout, /^a\.js:\d+:\d+ {2}\w+ {2}[\w-]+\n {2}.+\n {2}Fix: .+/)

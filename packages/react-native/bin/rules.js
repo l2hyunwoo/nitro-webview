@@ -19,7 +19,7 @@ const PROBLEMS = {
     rule: 'message-origin-unknown',
     severity: 'info',
     message:
-      'The check cannot see whether this WebView limits who can send messages: the handler, the props, or the element come from other code.',
+      'The check cannot see whether this WebView limits who can send messages: the handler, the props, or the element come from other code, or `sourceOrigin` is not read from the event.',
     fix: FIX,
   },
   inline: {
@@ -56,14 +56,15 @@ function memberFunction(owner, key) {
  * The function in this file that an expression refers to, as `{ node, ancestors }`, or
  * null if it comes from a parameter, an import, or any other code.
  */
-function localFunction(expression, ancestors, definitionOf) {
+function localFunction(expression, ancestors, definitionOf, seen = new Set()) {
   const node = unwrap(expression)
-  if (!node) return null
+  if (!node || seen.has(node)) return null
+  seen.add(node)
   if (source.isFunction(node)) return { node, ancestors }
   if (node.type === 'Identifier') {
     const found = definitionOf(node, ancestors)
     return found && found.node !== node
-      ? localFunction(found.node, found.ancestors, definitionOf)
+      ? localFunction(found.node, found.ancestors, definitionOf, seen)
       : null
   }
   if (!source.isMember(node)) return null
@@ -85,6 +86,12 @@ function localFunction(expression, ancestors, definitionOf) {
     : null
 }
 
+/** `x.sourceOrigin` or the key in `{ sourceOrigin } = x`. */
+const readsOrigin = (node, parent = { type: 'ObjectPattern' }) =>
+  (source.isMember(node) ||
+    (node.type === 'ObjectProperty' && parent.type === 'ObjectPattern')) &&
+  source.keyName(node) === 'sourceOrigin'
+
 /** Finds the variables in a handler that hold the event or its `nativeEvent`. */
 function trackEvent(
   { node: handler, ancestors: outer },
@@ -92,6 +99,7 @@ function trackEvent(
   bindingOf
 ) {
   const events = new Set()
+  const originKeys = new Set()
   const isEvent = (node, ancestors) => {
     if (node.type === 'Identifier')
       return events.has(bindingOf(node, ancestors))
@@ -114,7 +122,7 @@ function trackEvent(
       if (property.type === 'RestElement') bind(property, ancestors)
       else if (source.keyName(property) === 'nativeEvent') {
         bind(property.value, ancestors)
-      }
+      } else if (readsOrigin(property)) originKeys.add(property)
     }
   }
   handler.params.forEach((param, index) => {
@@ -136,7 +144,7 @@ function trackEvent(
     outer
   )
   /** True when `value` is, or contains, the whole event and not only a field such as `data`. */
-  return (value, outside) => {
+  const containsEvent = (value, outside) => {
     let found = false
     source.walk(
       value,
@@ -151,24 +159,23 @@ function trackEvent(
     )
     return found
   }
+  const isFromEvent = (node, ancestors) =>
+    originKeys.has(node) ||
+    (source.isMember(node) && isEvent(node.object, ancestors))
+  return { containsEvent, isFromEvent }
 }
-
-/** `x.sourceOrigin` or `{ sourceOrigin } = x`. */
-const readsOrigin = (node, parent) =>
-  (source.isMember(node) ||
-    (node.type === 'ObjectProperty' && parent.type === 'ObjectPattern')) &&
-  source.keyName(node) === 'sourceOrigin'
 
 /**
  * 'checked' if the handler, or a function in this file that it calls, reads
- * `sourceOrigin`; 'unknown' if it is defined elsewhere or passes the event on.
+ * `sourceOrigin` from the event; 'unknown' if it is defined elsewhere, passes the event
+ * on, or reads `sourceOrigin` from an object that can be the message itself.
  */
 function handlerState(expression, ancestors, { bindingOf, definitionOf }) {
   const handler = localFunction(expression, ancestors, definitionOf)
   if (!handler) return 'unknown'
   const seen = new Map()
   const queue = [{ ...handler, eventIndexes: [0] }]
-  let passesEventOn = false
+  let isUnclear = false
   while (queue.length > 0) {
     const current = queue.pop()
     const known = seen.get(current.node)
@@ -177,19 +184,26 @@ function handlerState(expression, ancestors, { bindingOf, definitionOf }) {
     }
     const eventIndexes = [...(known ?? []), ...current.eventIndexes]
     seen.set(current.node, eventIndexes)
-    const containsEvent = trackEvent(current, eventIndexes, bindingOf)
+    const { containsEvent, isFromEvent } = trackEvent(
+      current,
+      eventIndexes,
+      bindingOf
+    )
     let checked = false
     source.walk(
       current.node,
       (node, inside) => {
-        if (readsOrigin(node, inside.at(-1))) checked = true
+        if (readsOrigin(node, inside.at(-1))) {
+          if (isFromEvent(node, inside)) checked = true
+          else isUnclear = true
+        }
         const within = [...inside, node]
         if (
           node.type === 'AssignmentExpression' &&
           source.isMember(node.left) &&
           containsEvent(node.right, within)
         ) {
-          passesEventOn = true
+          isUnclear = true
         }
         if (!/^((Optional)?Call|New)Expression$/.test(node.type)) return
         const indexes = [...node.arguments.keys()].filter((index) =>
@@ -198,14 +212,14 @@ function handlerState(expression, ancestors, { bindingOf, definitionOf }) {
         const local = localFunction(node.callee, inside, definitionOf)
         if (local) queue.push({ ...local, eventIndexes: indexes })
         else if (indexes.length > 0 && node.callee.object?.name !== 'console') {
-          passesEventOn = true
+          isUnclear = true
         }
       },
       current.ancestors
     )
     if (checked) return 'checked'
   }
-  return passesEventOn ? 'unknown' : 'unchecked'
+  return isUnclear ? 'unknown' : 'unchecked'
 }
 
 const isUndefined = ({ name, operator }) =>
