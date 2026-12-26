@@ -1380,15 +1380,13 @@ class WebViewEngine(
 
     /**
      * @JavascriptInterface name for the SPA history sink. Must match
-     * `ANDROID_HISTORY_SHIM_NAME` in `bridgeScript.ts` and the sink the
-     * injected [HISTORY_SHIM_SCRIPT] posts to.
+     * the sink the injected [HISTORY_SHIM_SCRIPT] posts to.
      */
     private const val HISTORY_SHIM_NAME = "ReactNativeHistoryShimNative"
 
     /**
-     * SPA history-API shim. Ships the same body
-     * `buildHistoryShimScript('android')` produces in `bridgeScript.ts`
-     * (the source of truth exercised by the node:test suite). Hooks
+     * SPA history-API shim. `history-shim.test.ts` reads this literal and
+     * runs it, so keep it free of string templates. Hooks
      * pushState/replaceState/popstate and posts the nav-type to the
      * dedicated [HISTORY_SHIM_NAME] interface. Idempotent via
      * `window.__nitroHistoryShimInstalled` so re-injection on every
