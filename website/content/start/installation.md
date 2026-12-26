@@ -103,4 +103,14 @@ React Native 0.88, iOS, and NitroUI apps do not need this step.
 
 Use an Expo development build with native autolinking. **Expo Go does not contain this native module.** This package does not provide a config plugin. Configure app permissions in your native project or your Expo app configuration, then regenerate and rebuild the native app as needed.
 
+## Coding agents {#coding-agents}
+
+The package contains a [skill](https://agentskills.io) for the installed version: when to use the library, common mistakes, and how to migrate. Agents do not look inside `node_modules`, so link it into your project:
+
+```sh
+npx skills sync
+```
+
+This links the skills of all your dependencies into `.agents/skills`. Review them before use. Run the command again after you add a package.
+
 Next: [render your first WebView](./quick-start.md).
