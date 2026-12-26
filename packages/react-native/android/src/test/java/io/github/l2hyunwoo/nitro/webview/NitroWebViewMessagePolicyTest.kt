@@ -24,20 +24,20 @@ class NitroWebViewMessagePolicyTest {
 
   @Test
   fun `omitted policy preserves legacy delivery while opt in requires native identity`() {
-    assertTrue(NitroWebViewMessagePolicy.allows(null, null, false))
-    assertFalse(NitroWebViewMessagePolicy.allows(arrayOf("https://trusted.test"), null, false))
+    assertTrue(NitroWebViewMessagePolicy.compile(null, false).allows(null))
+    assertFalse(NitroWebViewMessagePolicy.compile(arrayOf("https://trusted.test"), false).allows(null))
     assertNotNull(NitroWebViewMessagePolicy.compile(emptyArray(), false).error)
   }
 
   @Test
   fun `policy matches actual sender and canonicalizes case and default ports`() {
     val policy = arrayOf("HTTPS://Trusted.Test:443/")
-    assertTrue(NitroWebViewMessagePolicy.allows(policy, "https://trusted.test", true))
+    assertTrue(NitroWebViewMessagePolicy.compile(policy, true).allows("https://trusted.test"))
     for (origin in listOf("https://other.test", "http://trusted.test", "https://trusted.test:444", "null")) {
-      assertFalse(NitroWebViewMessagePolicy.allows(policy, origin, true))
+      assertFalse(NitroWebViewMessagePolicy.compile(policy, true).allows(origin))
     }
-    assertTrue(NitroWebViewMessagePolicy.allows(arrayOf("http://[::1]:8098"), "http://[::1]:8098", true))
-    assertFalse(NitroWebViewMessagePolicy.allows(emptyArray(), "https://trusted.test", true))
+    assertTrue(NitroWebViewMessagePolicy.compile(arrayOf("http://[::1]:8098"), true).allows("http://[::1]:8098"))
+    assertFalse(NitroWebViewMessagePolicy.compile(emptyArray(), true).allows("https://trusted.test"))
   }
 
   @Test
@@ -55,7 +55,7 @@ class NitroWebViewMessagePolicyTest {
     )) {
       val policy = arrayOf("https://trusted.test", invalid)
       assertNotNull(invalid, NitroWebViewMessagePolicy.compile(policy, true).error)
-      assertFalse(invalid, NitroWebViewMessagePolicy.allows(policy, "https://trusted.test", true))
+      assertFalse(invalid, NitroWebViewMessagePolicy.compile(policy, true).allows("https://trusted.test"))
     }
   }
 }

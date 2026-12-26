@@ -63,8 +63,13 @@ class NitroWebChromeClientLifecycleTest {
     val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
     val page = View(activity)
     activity.setContentView(page)
-    val client = NitroWebChromeClient(context = activity, webViewProvider = { page })
-    client.hostActivity = activity
+    val client =
+      NitroWebChromeClient(
+        context = activity,
+        activityResolver = { activity },
+        chooserLauncher = { _, _ -> false },
+        webViewProvider = { page },
+      )
     val video = FrameLayout(activity)
     var hidden = 0
     client.onShowCustomView(video) { hidden++ }
@@ -74,7 +79,6 @@ class NitroWebChromeClientLifecycleTest {
     client.onHideCustomView()
     assertEquals(1, hidden)
     assertNull(video.parent)
-    assertNull(client.hostActivity)
     assertEquals(View.VISIBLE, page.visibility)
     client.onShowCustomView(FrameLayout(activity)) { hidden++ }
     assertEquals(2, hidden)
@@ -84,7 +88,7 @@ class NitroWebChromeClientLifecycleTest {
   fun `dispose destroys pending popup WebViews and detaches notifications`() {
     val app = RuntimeEnvironment.getApplication()
     val parent = WebView(app)
-    val client = NitroWebChromeClient(context = app)
+    val client = NitroWebChromeClient(context = app, chooserLauncher = { _, _ -> false })
     val transport = parent.WebViewTransport()
     val message = Message.obtain(Handler(Looper.getMainLooper())).apply { obj = transport }
     client.onOpenWindow = { fail("Disposed popup must not emit") }
