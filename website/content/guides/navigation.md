@@ -24,7 +24,7 @@ export default function Browser() {
 
 The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. Blocked requests do not emit `onError`.
 
-If the handler throws or returns a rejected Promise, both platforms allow the request. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`. To block the request instead, catch the error and return `false`.
+If the handler throws or returns a rejected Promise, both platforms allow the request. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`. To block the request instead, catch the error and return `false`. On Android, the answer must arrive within the wait budget below.
 
 ### Timing
 

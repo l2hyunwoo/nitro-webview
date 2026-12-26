@@ -24,7 +24,7 @@ export default function Browser() {
 
 공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `false`는 오류 이벤트 없이 요청을 취소합니다.
 
-핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 허용합니다. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다. 이때 요청을 막으려면 핸들러에서 오류를 잡아 `false`를 반환하세요.
+핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 허용합니다. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다. 이때 요청을 막으려면 핸들러에서 오류를 잡아 `false`를 반환하세요. Android에서는 아래 대기 예산 안에 응답해야 합니다.
 
 ### 응답 시간 {#timing}
 
