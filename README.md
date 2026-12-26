@@ -85,7 +85,7 @@ See the [example app and native regression checks](example/README.md) and [docum
 
 ## Contributing
 
-For changes that need a release, include a [changeset](.changeset/README.md) with your pull request.
+For changes that need a release, include a [changeset](.changeset/README.md) with your pull request. [Contributing](.github/CONTRIBUTING.md) also explains how to continue a release that CI blocked.
 
 ## License
 
