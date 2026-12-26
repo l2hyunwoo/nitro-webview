@@ -24,9 +24,24 @@
 - iOS에서는 CocoaPods 대신 Swift Package Manager로 연결합니다. `npx react-native spm add --deintegrate`로 앱을 전환하세요. 자세한 내용은 [설치](../start/installation.md#ios)에 있습니다. 최소 버전은 iOS 16입니다.
 - `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다. Nitro Modules 1.0에는 `callback`이 없으니 `react-native-nitro-modules`에서 가져오던 코드는 지우세요.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
+- 컴포넌트가 내부에서 쓰던 helper는 더 이상 export하지 않습니다. [제거된 export](#removed-exports)를 확인하세요.
 - Android에서 `setTimeout`, `fetch`, 네이티브 코드를 기다린 탐색 응답도 적용됩니다. 0.x는 250ms 뒤에 탐색을 허용했습니다. 1.0은 응답이 올 때까지 탐색을 막으므로, 끝나지 않는 Promise는 페이지를 열지 않습니다. [늦은 응답](./navigation.md#late-answers)을 확인하세요.
 
 `nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
+
+### 제거된 export {#removed-exports}
+
+0.x에서 export했지만 컴포넌트를 쓰는 데는 필요 없던 helper와 타입입니다.
+
+| 제거된 항목 | 대신 쓸 것 |
+| --- | --- |
+| `buildPostMessageScript`, `encodeJsStringLiteral` | Ref의 [`postMessage()`](../reference/methods.md) |
+| `BRIDGE_NAME` | 문자열 `'ReactNativeWebView'` |
+| `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | 없음. 페이지 bridge는 컴포넌트가 설치합니다 |
+| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload` | `onLoadStart`, `onLoad`, `onLoadEnd` prop |
+| `OnLoadStart`, `OnLoad`, `OnLoadEnd` | `NonNullable<NitroWebViewProps['onLoadStart']>`. 나머지 prop도 같은 방식입니다 |
+| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | `source` prop. Source 종류는 `isUriSource`, `isHtmlSource`로 구분합니다 |
+| `BlobDownloadRequest`, `BlobDownloadResult` | `onFileDownload` prop |
 
 ## 0.2.2에서 0.3.0으로 전환 {#from-0-2-2-to-0-3-0}
 

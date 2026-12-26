@@ -19,7 +19,7 @@ node scripts/compare-public-api.mjs --package react-native --snapshot write
 node scripts/compare-public-api.mjs --package nitro-ui --snapshot write
 ```
 
-A new export counts as stable. If it is internal or experimental, add it to `content/reference/stability.md` and its Korean page.
+A new export counts as stable. If it is experimental, add it to `content/reference/stability.md` and its Korean page.
 
 After changing public types, run `npm run reference:generate` and review both generated type pages. Add a new page to the menu in `.vitepress/site.mts`.
 
