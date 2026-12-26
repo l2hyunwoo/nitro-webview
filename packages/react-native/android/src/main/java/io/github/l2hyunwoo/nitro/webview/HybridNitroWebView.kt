@@ -110,16 +110,6 @@ class HybridNitroWebView(
     engine.destroy()
   }
 
-  /** Forwards a host Activity result to the file chooser. Returns true when consumed. */
-  fun handleFileChooserActivityResult(
-    requestCode: Int,
-    resultCode: Int,
-    data: Intent?,
-  ): Boolean = engine.handleFileChooserActivityResult(requestCode, resultCode, data)
-
-  /** Late-binding setter for the host Activity. */
-  fun bindHostActivity(activity: Activity?) = engine.bindHostActivity(activity)
-
   override var source: WebViewSource
     get() = engine.source
     set(value) {

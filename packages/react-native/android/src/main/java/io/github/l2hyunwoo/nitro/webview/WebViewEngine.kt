@@ -1,7 +1,6 @@
 package io.github.l2hyunwoo.nitro.webview
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -165,8 +164,7 @@ class WebViewEngine(
    * resolved lazily through an [ActivityResolver] that asks
    * [WebViewEngineHost.currentActivity] at each chooser invocation, so the
    * client keeps working after configuration changes that swap the host
-   * Activity. Callers may still override via
-   * [NitroWebChromeClient.hostActivity] for tests / late binding.
+   * Activity.
    */
   internal val webChromeClient: NitroWebChromeClient =
     NitroWebChromeClient(
@@ -326,11 +324,8 @@ class WebViewEngine(
 
   // endregion
 
+  /** Injected on every page load by the onPageFinished hook below. */
   var injectedJavaScript: String? = null
-    set(value) {
-      field = value
-      // Re-injects on every page load via onPageFinished hook below.
-    }
 
   /**
    * JS injected before the page's own scripts run, on every main-frame
@@ -751,15 +746,6 @@ class WebViewEngine(
     resultCode: Int,
     data: android.content.Intent?,
   ): Boolean = webChromeClient.handleFileChooserResult(requestCode, resultCode, data)
-
-  /**
-   * Late-binding setter for the host Activity. Useful when the WebView is
-   * created before the Activity is attached (or
-   * [WebViewEngineHost.currentActivity] was null at construction time).
-   */
-  fun bindHostActivity(activity: Activity?) {
-    if (!destroyed) webChromeClient.hostActivity = activity
-  }
 
   private fun applySource(source: WebViewSource) {
     navigationDecisions.cancel()
@@ -1433,7 +1419,7 @@ class WebViewEngine(
       defaultHeaders: Map<String, String>?,
       loader: UrlLoader,
     ) {
-      val merged = mergeHeaders(defaultHeaders, uriSource.headers)
+      val merged = NitroWebViewSourceHandler.mergeHeaders(defaultHeaders, uriSource.headers)
       val body =
         NitroWebViewSourceHandler.postBody(
           uriSource.uri,
@@ -1502,12 +1488,6 @@ class WebViewEngine(
      */
     @JvmStatic
     internal fun cacheModeFor(enabled: Boolean): Int = if (enabled) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_NO_CACHE
-
-    @JvmStatic
-    internal fun mergeHeaders(
-      defaults: Map<String, String>?,
-      perRequest: Map<String, String>?,
-    ): Map<String, String> = NitroWebViewSourceHandler.mergeHeaders(defaults, perRequest)
 
     /**
      * Parse a raw `name=value; name2=value2` cookie header (as returned by
