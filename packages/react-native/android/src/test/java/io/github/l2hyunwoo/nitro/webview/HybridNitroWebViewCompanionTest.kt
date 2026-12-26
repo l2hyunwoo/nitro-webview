@@ -15,7 +15,6 @@ import kotlin.reflect.jvm.javaField
  * JUnit tests for the pure-Kotlin helper functions on
  * [WebViewEngine.Companion]:
  *
- *   - `mergeHeaders` — default + per-request header merging (per-request wins)
  *   - `parseCookieHeader` — `name=value; name2=value2` round-trip
  *   - `serializeCookie` — `Cookie` -> Set-Cookie–style string
  *
@@ -34,77 +33,6 @@ class HybridNitroWebViewCompanionTest {
     for (url in listOf("", "garbage", "file:///private", "about:blank", "wss://example.com", "https://", "https:///path")) {
       assertFalse(url, WebViewEngine.validCookieUrl(url))
     }
-  }
-
-  // region: mergeHeaders
-
-  @Test
-  fun `mergeHeaders_returnsEmptyMap_whenBothInputsAreNull`() {
-    val merged = WebViewEngine.mergeHeaders(null, null)
-    assertTrue(
-      "neither defaults nor per-request headers should yield an empty map",
-      merged.isEmpty(),
-    )
-  }
-
-  @Test
-  fun `mergeHeaders_returnsDefaults_whenPerRequestIsNullOrEmpty`() {
-    val defaults = mapOf("X-App" to "nitro", "Authorization" to "Bearer t")
-
-    val mergedNull = WebViewEngine.mergeHeaders(defaults, null)
-    val mergedEmpty = WebViewEngine.mergeHeaders(defaults, emptyMap())
-
-    assertEquals(defaults, mergedNull)
-    assertEquals(defaults, mergedEmpty)
-  }
-
-  @Test
-  fun `mergeHeaders_returnsPerRequest_whenDefaultsAreNullOrEmpty`() {
-    val per = mapOf("Authorization" to "Bearer u")
-
-    val a = WebViewEngine.mergeHeaders(null, per)
-    val b = WebViewEngine.mergeHeaders(emptyMap(), per)
-
-    assertEquals(per, a)
-    assertEquals(per, b)
-  }
-
-  @Test
-  fun `mergeHeaders_perRequest_overwrites_defaults_onExactKeyConflict`() {
-    val defaults =
-      mapOf(
-        "Authorization" to "Bearer default",
-        "X-App" to "nitro",
-      )
-    val per = mapOf("Authorization" to "Bearer override")
-
-    val merged = WebViewEngine.mergeHeaders(defaults, per)
-
-    assertEquals(
-      "per-request entries must win on key conflict",
-      "Bearer override",
-      merged["Authorization"],
-    )
-    assertEquals(
-      "non-conflicting default headers must still be preserved",
-      "nitro",
-      merged["X-App"],
-    )
-    assertEquals(2, merged.size)
-  }
-
-  @Test
-  fun `mergeHeaders_preservesAllNonConflictingDefaultsAndPerRequest`() {
-    val defaults = mapOf("X-App" to "nitro", "X-Region" to "kr")
-    val per = mapOf("Authorization" to "Bearer t", "X-Trace" to "abc")
-
-    val merged = WebViewEngine.mergeHeaders(defaults, per)
-
-    assertEquals(4, merged.size)
-    assertEquals("nitro", merged["X-App"])
-    assertEquals("kr", merged["X-Region"])
-    assertEquals("Bearer t", merged["Authorization"])
-    assertEquals("abc", merged["X-Trace"])
   }
 
   // region: parseCookieHeader

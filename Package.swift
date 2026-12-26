@@ -56,8 +56,7 @@ let package = Package(
         "NitroWebViewSessionSettings.swift",
         // Same rationale as the cookie filter — `HybridNitroWebView`
         // can't be linked into this SwiftPM harness, so the parser lives
-        // standalone and is re-exposed on the hybrid class via
-        // `parseContentDispositionFilename(_:)`.
+        // standalone.
         "NitroWebViewContentDispositionParser.swift",
         "NitroWebViewDownloadFiles.swift",
         "NitroWebViewResponseRules.swift",
@@ -139,8 +138,7 @@ let package = Package(
     ),
     .testTarget(
       // Exercises the Content-Disposition filename parser in
-      // `NitroWebViewContentDispositionParser` (which backs
-      // `HybridNitroWebView.parseContentDispositionFilename(_:)`).
+      // `NitroWebViewContentDispositionParser`.
       // Covers RFC 5987 encoded, quoted plain, unquoted plain, and the
       // missing-filename case.
       name: "HybridNitroWebViewContentDispositionParserTests",

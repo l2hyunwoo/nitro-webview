@@ -10,13 +10,9 @@ import XCTest
 ///   4. Missing filename (header present, no `filename` parameter at all)
 ///
 /// The production parser lives in
-/// `ios/NitroWebViewContentDispositionParser.swift` and is re-exposed as a
-/// static helper on `HybridNitroWebView` via
-/// `HybridNitroWebView.parseContentDispositionFilename(_:)`. The hybrid
-/// class itself cannot be linked into the SwiftPM macOS host harness
-/// (Nitro-generated bridge symbols), so the tests call the standalone
-/// parser directly — that is the same call path the hybrid class uses
-/// internally, so the assertions land on the same code.
+/// `ios/NitroWebViewContentDispositionParser.swift`. `WebViewEngine` calls it
+/// directly but cannot be linked into the SwiftPM macOS host harness
+/// (Nitro-generated bridge symbols), so the tests call the parser.
 final class HybridNitroWebViewContentDispositionParserTests: XCTestCase {
 
   // MARK: - Case 1: RFC 5987 encoded `filename*`
