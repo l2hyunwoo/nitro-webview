@@ -15,6 +15,32 @@ Nitro WebView shares familiar WebView concepts, but migration requires API and b
 
 Only documented props are implemented. There is no automatic equivalent for every react-native-webview prop. Check [props](../reference/props.md) and [platform support](../reference/platforms.md).
 
+## From 0.3.2 to 0.4.0 {#from-0-3-2-to-0-4-0}
+
+**Check your `onShouldStartLoadWithRequest` handler before you upgrade.** A navigation now opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Version 0.3.2 and earlier allowed these navigations, and 0.4.0 blocks them on both platforms:
+
+- The handler returns a value that is not a boolean, such as `undefined` from a handler without a `return`.
+- The handler throws or returns a rejected Promise. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`.
+
+Android also blocks a navigation when it cannot call the handler.
+
+Return `true` on every path that should open the page:
+
+```tsx
+// Before: other links opened because the handler returned undefined.
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+}}
+
+// After
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+  return true
+}}
+```
+
+To open the page after an error, catch the error and return `true`. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
+
 ## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
 
 Version 0.3.2 requires Nitro Modules `^0.37.2`. Upgrade `nitro-webview` and `react-native-nitro-modules` together, then rebuild both native apps. The React Native peer range is now `>=0.88.0 <0.90.0`, so you can stay on 0.88 or move to 0.89. React stays at `^19.3.0`.

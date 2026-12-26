@@ -10,9 +10,13 @@
 
 0.2.1에서는 이벤트·`hybridRef`·탐색 콜백을 `nitro-webview` 또는 `react-native-nitro-modules`의 `callback`으로 감싸세요. 0.2.2부터는 일반 함수를 내부에서 감싸고 기존 wrapper도 받습니다. 핸들러가 함수 또는 `undefined`인지 확인하세요.
 
+## 링크가 열리지 않음 {#links-do-not-open}
+
+`onShouldStartLoadWithRequest`가 페이지를 열어야 하는 모든 경로에서 `true`를 반환하는지 확인하세요. 핸들러가 아무 값도 반환하지 않거나, 예외를 던지거나, Promise가 거부되면 요청을 막습니다. [요청 허용·취소](./navigation.md#allow-or-cancel-a-request)를 확인하세요.
+
 ## 취소하려던 탐색이 로드됨 {#a-navigation-unexpectedly-loads}
 
-[탐색 적용 범위](./navigation.md)를 확인하세요. Android source 로드와 POST는 가로채기 훅을 거치지 않습니다. Android에서 시간이 초과되면 요청을 허용합니다. 핸들러가 예외를 던지거나 Promise가 거부되면 두 플랫폼 모두 허용합니다. SPA 변경도 이 훅에서 취소할 수 없습니다.
+[탐색 적용 범위](./navigation.md)를 확인하세요. Android source 로드와 POST는 가로채기 훅을 거치지 않습니다. Android에서 시간이 초과되면 요청을 허용합니다. SPA 변경도 이 훅에서 취소할 수 없습니다.
 
 ## 메시지가 사라짐 {#messages-disappear}
 

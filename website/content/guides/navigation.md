@@ -22,15 +22,15 @@ export default function Browser() {
 }
 ```
 
-The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. Blocked requests do not emit `onError`.
+The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. Only `true` opens the page: `false` or any other value, such as `undefined` from a handler without a `return`, cancels silently. Blocked requests do not emit `onError`.
 
-If the handler throws or returns a rejected Promise, both platforms allow the request. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`. To block the request instead, catch the error and return `false`. On Android, the answer must arrive within the wait budget below.
+If the handler throws or returns a rejected Promise, both platforms block the request. Android also blocks it when it cannot call the handler. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`. To open the page after an error, catch the error and return `true`. On Android, the answer must arrive within the wait budget below.
 
 ### Timing
 
 | Platform | Behavior |
 | --- | --- |
-| Android | Nominal 250 ms monotonic wait budget. Timeout, rejection, interruption, and recoverable callback failures allow the request. Late results are ignored. |
+| Android | Nominal 250 ms monotonic wait budget. Timeout and an interrupted wait allow the request. Late results are ignored. |
 | iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, view removal, or content-process termination cancel pending decisions. |
 
 Android cannot preempt callback execution or OS scheduling. **250 ms is not a maximum UI delay.** Keep the callback fast and resolve every Promise.
