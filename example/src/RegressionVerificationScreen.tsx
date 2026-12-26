@@ -92,6 +92,7 @@ type Observation = {
   messageEvents: MessageRecord[];
   downloads: FileDownloadEvent['nativeEvent'][];
   windows: string[];
+  opensWindowsInPlace?: boolean;
   errors: NitroWebViewErrorEvent['nativeEvent'][];
   httpStatuses: number[];
   states: WebViewNavigationState[];
@@ -1263,6 +1264,41 @@ export function RegressionVerificationScreen({
         },
       ],
       [
+        'window-open-in-place',
+        async () => {
+          const view = create({ uri: url('/window-fixture') }, {}, request =>
+            Promise.resolve(!request.url.includes('/popup-script')),
+          );
+          view.opensWindowsInPlace = true;
+          await show([view]);
+          await ready(view);
+          const asked = (path: string) =>
+            view.decisions.filter(value => value === url(path)).length;
+          const requested = async (path: string) =>
+            (await records()).filter(item => item.path === path).length;
+          await interact('tap', 'Open script');
+          await until(() => asked('/popup-script') > 0, 'blocked popup hook');
+          await delay(650);
+          check(
+            (await evaluate(view, 'location.pathname')) === '/window-fixture',
+            'blocked popup replaced its parent',
+          );
+          check(
+            asked('/popup-script') === 1 &&
+              (await requested('/popup-script')) === 0,
+            `blocked popup hook calls: ${asked('/popup-script')}`,
+          );
+          await interact('tap', 'Open blank');
+          await ready(view, '/popup-blank');
+          check(
+            asked('/popup-blank') === 1 &&
+              (await requested('/popup-blank')) === 1,
+            `allowed popup hook calls: ${asked('/popup-blank')}`,
+          );
+          return 'without onOpenWindow, the hook ran once per popup; the blocked one sent no request and the allowed one opened in place';
+        },
+      ],
+      [
         'background-resume',
         async () => {
           const view = await mount('/lifecycle');
@@ -2329,9 +2365,13 @@ export function RegressionVerificationScreen({
               onFileDownload={(event: FileDownloadEvent) => {
                 view.downloads.push(event.nativeEvent);
               }}
-              onOpenWindow={(event: OpenWindowEvent) => {
-                view.windows.push(event.nativeEvent.url);
-              }}
+              onOpenWindow={
+                view.opensWindowsInPlace
+                  ? undefined
+                  : (event: OpenWindowEvent) => {
+                      view.windows.push(event.nativeEvent.url);
+                    }
+              }
               onRenderProcessGone={(
                 event: NitroWebViewRenderProcessGoneEvent,
               ) => {

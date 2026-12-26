@@ -407,8 +407,8 @@ class WebViewEngine(
    * Fired when the page requests a new window (`window.open` /
    * `target=_blank`), surfaced via [NitroWebChromeClient.onCreateWindow].
    * When set, the destination URL is delivered to JS and the WebView does
-   * NOT load it. When unset, [NitroWebChromeClient] loads the URL in-place
-   * in this WebView (react-native-webview default).
+   * NOT load it. When unset, the URL goes through [onShouldStartLoadWithRequest]
+   * and loads in this WebView (react-native-webview default).
    */
   var onOpenWindow: ((event: OpenWindowEvent) -> Unit)? = null
 
@@ -467,10 +467,28 @@ class WebViewEngine(
   private fun bindOpenWindowEvents() {
     webChromeClient.onOpenWindow = { url ->
       postIfAvailable {
-        onOpenWindow?.invoke(OpenWindowEvent(OpenWindowNativeEvent(url)))
+        val notify = onOpenWindow
+        if (notify != null) notify(OpenWindowEvent(OpenWindowNativeEvent(url))) else openWindowInPlace(url)
       }
     }
   }
+
+  /** Loads a new-window URL here if the navigation hook allows it. The platform does not ask the hook about `loadUrl`. */
+  private fun openWindowInPlace(url: String) {
+    val hook = onShouldStartLoadWithRequest
+    if (hook == null || dispatchShouldStart(hook, startLoadRequest(url, isMainFrame = true))) view.loadUrl(url)
+  }
+
+  private fun startLoadRequest(
+    url: String,
+    isMainFrame: Boolean,
+  ) = ShouldStartLoadRequest(
+    url = url,
+    navigationType = WebViewNavigationType.OTHER,
+    mainDocumentURL = null,
+    isTopFrame = isMainFrame,
+    hasTargetFrame = null, // Android has no target-frame concept here
+  )
 
   private fun bindScrollEvents() {
     // WebView's protected content-range APIs are unavailable without subclassing it.
@@ -1020,14 +1038,7 @@ class WebViewEngine(
       if (!request.isForMainFrame && interceptSubframeNavigation != true) {
         return false // allow
       }
-      val payload =
-        ShouldStartLoadRequest(
-          url = url,
-          navigationType = WebViewNavigationType.OTHER,
-          mainDocumentURL = null,
-          isTopFrame = request.isForMainFrame, // was null; now meaningful
-          hasTargetFrame = null, // Android has no target-frame concept here
-        )
+      val payload = startLoadRequest(url, request.isForMainFrame)
       val allow = dispatchShouldStart(hook, payload)
       // Convention: shouldOverrideUrlLoading returns `true` to BLOCK.
       return !allow
