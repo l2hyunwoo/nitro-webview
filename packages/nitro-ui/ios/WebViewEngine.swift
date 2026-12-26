@@ -743,7 +743,11 @@ final class WebViewEngine:
 
     private let pendingDecisions = NitroWebViewNavigationDecisions()
 
+    /// A new-window URL that the hook allowed and that now loads in this view.
+    private var allowedWindowURL: URL?
+
     func cancelPendingDecisions() {
+      allowedWindowURL = nil
       pendingDecisions.cancelAll()
     }
 
@@ -836,12 +840,28 @@ final class WebViewEngine:
       let allowPolicy: WKNavigationActionPolicy =
         navigationAction.request.url?.scheme?.lowercased() == "blob" && navigationAction.shouldPerformDownload
           ? .download : .allow
+      let request = navigationAction.request
+      if navigationAction.targetFrame?.isMainFrame == true, let allowed = allowedWindowURL {
+        // Only the next main-frame request can match, so redirects and later loads ask the hook.
+        allowedWindowURL = nil
+        if request.url == allowed {
+          decisionHandler(allowPolicy)
+          return
+        }
+      }
       guard owner.onShouldStartLoadWithRequest != nil else {
         decisionHandler(allowPolicy)
         return
       }
-      let id = pendingDecisions.park { allow in
-        decisionHandler(allow ? allowPolicy : .cancel)
+      let id = pendingDecisions.park { [weak self, weak webView] allow in
+        guard allow, allowPolicy == .allow, navigationAction.targetFrame == nil else {
+          decisionHandler(allow ? allowPolicy : .cancel)
+          return
+        }
+        // `.allow` would call `createWebViewWith`, whose load asks the hook again.
+        decisionHandler(.cancel)
+        self?.allowedWindowURL = request.url
+        webView?.load(request)
       }
       let payload = WebViewEngine.shouldStartPayload(for: navigationAction)
       owner.dispatchShouldStart(payload) { [weak pendingDecisions] allow in

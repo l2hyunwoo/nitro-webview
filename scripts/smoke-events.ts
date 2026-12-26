@@ -49,6 +49,10 @@ const answers: Record<string, () => Decision> = {
   '/nav/redirected': later(true),
   // Slower than the longest wait of the Android engine.
   '/nav/stale': () => sleep(500).then(() => true),
+  '/nav/window-denied': () => false,
+  '/nav/window-script-denied': () => false,
+  '/nav/window-denied-later': later(false),
+  '/nav/window-allowed-later': later(true),
 }
 const answer = (event: { url: string }): Decision =>
   answers[event.url.replace(/^https?:\/\/[^/]+/, '')]?.() ?? true
@@ -84,7 +88,8 @@ export async function runEvents(
   askHost: (action: 'tap' | 'kill-web-content') => void,
   createOriginWhitelistGuard: (
     patterns: string[]
-  ) => (event: any) => Promise<boolean>
+  ) => (event: any) => Promise<boolean>,
+  removeProp: (name: keyof typeof eventProps) => void
 ) {
   const evaluate = async (code: string) =>
     JSON.parse(await view.evaluateJavaScript(code))
@@ -339,17 +344,126 @@ export async function runEvents(
     () => opened('/nav/next')
   )
   // Android opens a window only after a real touch.
+  const openWindow = async (url: string, script = false) => {
+    if (platform === 'ios') {
+      await evaluate(
+        script
+          ? `window.open('${url}'), 1`
+          : `(function () { var a = document.createElement('a'); a.target = '_blank'; a.href = '${url}'; document.body.appendChild(a); a.click(); return 1 })()`
+      )
+      return
+    }
+    const target = script
+      ? `onclick="window.open(\\'${url}\\')"`
+      : `target="_blank" href="${url}"`
+    await evaluate(
+      `document.body.innerHTML = '<a ${target} style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', 1`
+    )
+    askHost('tap')
+  }
   await check(
     'onOpenWindow',
-    async () => {
-      if (platform === 'ios')
-        return evaluate(`window.open('${SERVER}/popup'), 1`)
-      await evaluate(
-        `document.body.innerHTML = '<a target="_blank" href="/popup" style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', 1`
-      )
-      askHost('tap')
-    },
+    () => openWindow(`${SERVER}/popup`, platform === 'ios'),
     () => last('onOpenWindow')
+  )
+  await check(
+    'effect:openWindowKeepsPage',
+    async () => {
+      const page = await evaluate('location.href')
+      for (const script of [false, true]) {
+        const url = `${SERVER}/nav/popup-${script}`
+        await openWindow(url, script)
+        for (let i = 0; i < 200 && last('onOpenWindow')?.url !== url; i++)
+          await sleep(50)
+        await sleep(500)
+        const count = events('onOpenWindow').filter(
+          (e) => e.nativeEvent.url === url
+        ).length
+        if (count !== 1 || asked(url) || (await requests()).includes(url))
+          throw new Error(`notified ${count} times, asked ${asked(url)} times`)
+      }
+      if ((await evaluate('location.href')) !== page)
+        throw new Error('the page changed')
+    },
+    () => true
+  )
+  // Without this prop, new windows open in the same view.
+  removeProp('onOpenWindow')
+  await sleep(500)
+  // The touch comes later, so wait until the hook runs or the page opens.
+  const expectWindow = async (
+    path: string,
+    opens: boolean,
+    script = false,
+    { asks = 1, server = SERVER } = {}
+  ) => {
+    const url = server + path
+    await openWindow(url, script)
+    for (let i = 0; i < 200; i++) {
+      if (asked(url) || (await evaluate('location.href')) === url) break
+      await sleep(50)
+    }
+    await sleep(1000)
+    const count = (await requests()).filter((r) => r === url).length
+    const state = `asked ${asked(url)} times, requested ${count} times, page ${await evaluate('location.href')}`
+    if (
+      asked(url) !== asks ||
+      count !== (opens ? 1 : 0) ||
+      (await opened(path)) !== opens
+    )
+      throw new Error(state)
+    return state
+  }
+  const windows: [string, string, boolean, boolean?][] = [
+    ['effect:blockWindow', '/nav/window-denied', false],
+    ['effect:blockScriptWindow', '/nav/window-script-denied', false, true],
+    ['effect:blockWindowLater', '/nav/window-denied-later', false],
+    ['effect:allowWindow', '/nav/window-allowed', true],
+    ['effect:allowScriptWindow', '/nav/window-script-allowed', true, true],
+    ['effect:allowWindowLater', '/nav/window-allowed-later', true],
+  ]
+  for (const [item, path, opens, script] of windows) {
+    let state = ''
+    await check(
+      item,
+      async () => {
+        state = await expectWindow(path, opens, script)
+      },
+      () => state
+    )
+  }
+  await check(
+    'effect:redirectedWindow',
+    () => openWindow(`${SERVER}/nav/window-redirect`),
+    async () => {
+      if (!(await opened('/nav/window-redirected'))) return false
+      for (const path of ['/nav/window-redirect', '/nav/window-redirected'])
+        if (asked(SERVER + path) !== 1)
+          throw new Error(`${path} asked ${asked(SERVER + path)} times`)
+      return true
+    }
+  )
+  await check(
+    'effect:windowOriginGuard',
+    async () => {
+      decide = createOriginWhitelistGuard([SERVER])
+      const server = SERVER.replace('localhost', '127.0.0.1')
+      await expectWindow('/nav/window-origin', false, false, { server })
+      await expectWindow('/nav/script-origin', false, true, { server })
+      await expectWindow('/nav/window-origin', true)
+    },
+    () => true
+  )
+  decide = answer
+  await check(
+    'effect:windowWithoutHook',
+    async () => {
+      removeProp('onShouldStartLoadWithRequest')
+      await sleep(500)
+      await expectWindow('/nav/window-no-hook', true, false, { asks: 0 })
+      await expectWindow('/nav/script-no-hook', true, true, { asks: 0 })
+    },
+    () => true
   )
   await check(
     'onFileDownload',
