@@ -7,6 +7,29 @@ const DOCS = 'https://l2hyunwoo.github.io/nitro-webview/guides/messaging'
 const MODULES = new Set([PACKAGE])
 const FIX =
   "Set `allowedMessageOrigins={['https://app.example.com']}` with your own origins, or return early unless `nativeEvent.sourceOrigin` is one of them."
+const PROBLEMS = {
+  unchecked: {
+    rule: 'unchecked-message-origin',
+    severity: 'error',
+    message:
+      'This handler accepts messages from every page and iframe that the WebView loads. `nativeEvent.url` is the top-level page, not the sender.',
+    fix: FIX,
+  },
+  unknown: {
+    rule: 'message-origin-unknown',
+    severity: 'info',
+    message:
+      'The check cannot see whether this WebView limits who can send messages: the handler, the props, or the element come from other code.',
+    fix: FIX,
+  },
+  inline: {
+    rule: 'inline-html-origin',
+    severity: 'info',
+    message:
+      'Inline HTML without `baseUrl` has the origin "null". If the WebView opens another page, that page can send messages too.',
+    fix: 'Set `source.baseUrl` to an HTTPS origin that you own and list that origin in `allowedMessageOrigins`.',
+  },
+}
 
 /** Removes `callback(fn)`, `useCallback(fn, deps)`, and TypeScript casts around a function. */
 function unwrap(node) {
@@ -62,94 +85,115 @@ function localFunction(expression, ancestors, definitionOf) {
     : null
 }
 
-/** The names in `handler` that hold the event or its `nativeEvent`. */
-function eventNames(handler, eventIndexes) {
-  const names = new Set()
-  const bind = (target) => {
-    if (target?.type === 'Identifier') names.add(target.name)
-    if (target?.type === 'AssignmentPattern') bind(target.left)
-    if (target?.type === 'RestElement') bind(target.argument)
-    if (target?.type !== 'ObjectPattern') return
+/** Finds the variables in a handler that hold the event or its `nativeEvent`. */
+function trackEvent(
+  { node: handler, ancestors: outer },
+  eventIndexes,
+  bindingOf
+) {
+  const events = new Set()
+  const isEvent = (node, ancestors) => {
+    if (node.type === 'Identifier')
+      return events.has(bindingOf(node, ancestors))
+    if (source.isCast(node)) return isEvent(node.expression, ancestors)
+    return (
+      source.isMember(node) &&
+      source.keyName(node) === 'nativeEvent' &&
+      isEvent(node.object, ancestors)
+    )
+  }
+  const bind = (target, ancestors) => {
+    if (target.type === 'Identifier') {
+      const binding = bindingOf(target, ancestors)
+      if (binding) events.add(binding)
+    }
+    if (target.type === 'AssignmentPattern') bind(target.left, ancestors)
+    if (target.type === 'RestElement') bind(target.argument, ancestors)
+    if (target.type !== 'ObjectPattern') return
     for (const property of target.properties) {
-      if (property.type === 'RestElement') bind(property)
-      else if (source.keyName(property) === 'nativeEvent') bind(property.value)
+      if (property.type === 'RestElement') bind(property, ancestors)
+      else if (source.keyName(property) === 'nativeEvent') {
+        bind(property.value, ancestors)
+      }
     }
   }
   handler.params.forEach((param, index) => {
-    if (eventIndexes.includes(index) || param.type === 'RestElement')
-      bind(param)
-  })
-  source.walk(handler, ({ type, id, init, left, right }) => {
-    if (type === 'VariableDeclarator' && init && isWholeEvent(init, names)) {
-      bind(id)
+    if (eventIndexes.includes(index) || param.type === 'RestElement') {
+      bind(param, [...outer, handler])
     }
-    if (type === 'AssignmentExpression' && isWholeEvent(right, names))
-      bind(left)
   })
-  return names
-}
-
-function isWholeEvent(node, names) {
-  if (node.type === 'Identifier') return names.has(node.name)
-  if (source.isCast(node)) return isWholeEvent(node.expression, names)
-  return (
-    source.isMember(node) &&
-    source.keyName(node) === 'nativeEvent' &&
-    isWholeEvent(node.object, names)
+  source.walk(
+    handler,
+    (node, ancestors) => {
+      const { type, id, init, left, right } = node
+      if (type === 'VariableDeclarator' && init && isEvent(init, ancestors)) {
+        bind(id, ancestors)
+      }
+      if (type === 'AssignmentExpression' && isEvent(right, ancestors)) {
+        bind(left, ancestors)
+      }
+    },
+    outer
   )
+  /** True when `value` is, or contains, the whole event and not only a field such as `data`. */
+  return (value, outside) => {
+    let found = false
+    source.walk(
+      value,
+      (node, ancestors) => {
+        const parent = ancestors.at(-1)
+        const isObject = source.isMember(parent) && parent.object === node
+        const isName =
+          !source.isMember(node) && !source.isReference(node, ancestors)
+        if (!isObject && !isName && isEvent(node, ancestors)) found = true
+      },
+      outside
+    )
+    return found
+  }
 }
 
-/** True when `value` is, or contains, the whole event and not only a field such as `data`. */
-function containsEvent(value, names) {
-  let found = false
-  source.walk(value, (node, ancestors) => {
-    const parent = ancestors.at(-1)
-    const isObject = parent && source.isMember(parent) && parent.object === node
-    const isName =
-      parent && !source.isMember(node) && !source.isReference(node, ancestors)
-    if (!isObject && !isName && isWholeEvent(node, names)) found = true
-  })
-  return found
-}
+/** `x.sourceOrigin` or `{ sourceOrigin } = x`. */
+const readsOrigin = (node, parent) =>
+  (source.isMember(node) ||
+    (node.type === 'ObjectProperty' && parent.type === 'ObjectPattern')) &&
+  source.keyName(node) === 'sourceOrigin'
 
 /**
  * 'checked' if the handler, or a function in this file that it calls, reads
  * `sourceOrigin`; 'unknown' if it is defined elsewhere or passes the event on.
  */
-function handlerState(expression, ancestors, definitionOf) {
+function handlerState(expression, ancestors, { bindingOf, definitionOf }) {
   const handler = localFunction(expression, ancestors, definitionOf)
   if (!handler) return 'unknown'
-  const seen = new Set()
+  const seen = new Map()
   const queue = [{ ...handler, eventIndexes: [0] }]
   let passesEventOn = false
   while (queue.length > 0) {
-    const { node: current, ancestors: outer, eventIndexes } = queue.pop()
-    if (seen.has(current)) continue
-    seen.add(current)
-    const names = eventNames(current, eventIndexes)
+    const current = queue.pop()
+    const known = seen.get(current.node)
+    if (known && current.eventIndexes.every((index) => known.includes(index))) {
+      continue
+    }
+    const eventIndexes = [...(known ?? []), ...current.eventIndexes]
+    seen.set(current.node, eventIndexes)
+    const containsEvent = trackEvent(current, eventIndexes, bindingOf)
     let checked = false
     source.walk(
-      current,
+      current.node,
       (node, inside) => {
-        const parent = inside.at(-1)
-        if (
-          (node.type === 'Identifier' && node.name === 'sourceOrigin') ||
-          (source.isMember(parent) &&
-            parent.property === node &&
-            node.value === 'sourceOrigin')
-        ) {
-          checked = true
-        }
+        if (readsOrigin(node, inside.at(-1))) checked = true
+        const within = [...inside, node]
         if (
           node.type === 'AssignmentExpression' &&
           source.isMember(node.left) &&
-          containsEvent(node.right, names)
+          containsEvent(node.right, within)
         ) {
           passesEventOn = true
         }
         if (!/^((Optional)?Call|New)Expression$/.test(node.type)) return
         const indexes = [...node.arguments.keys()].filter((index) =>
-          containsEvent(node.arguments[index], names)
+          containsEvent(node.arguments[index], within)
         )
         const local = localFunction(node.callee, inside, definitionOf)
         if (local) queue.push({ ...local, eventIndexes: indexes })
@@ -157,14 +201,28 @@ function handlerState(expression, ancestors, definitionOf) {
           passesEventOn = true
         }
       },
-      outer
+      current.ancestors
     )
     if (checked) return 'checked'
   }
   return passesEventOn ? 'unknown' : 'unchecked'
 }
 
-/** `source={{ html: ... }}` without a `uri`: the sender origin is "null", so no origin can match. */
+const isUndefined = ({ name, operator }) =>
+  name === 'undefined' || operator === 'void'
+
+/** False when the prop is missing or can be `undefined`, which allows every sender. */
+function limitsSenders(expression) {
+  if (!expression) return false
+  const node = source.isCast(expression) ? expression.expression : expression
+  if (node.type === 'ConditionalExpression') {
+    return limitsSenders(node.consequent) && limitsSenders(node.alternate)
+  }
+  if (node.type === 'LogicalExpression' && node.operator === '&&') return false
+  return !isUndefined(node)
+}
+
+/** `source={{ html: ... }}` without a `baseUrl`: the sender origin is "null", so no origin can match. */
 function isInlineHtml(attribute, ancestors, definitionOf) {
   const expression = attribute?.value?.expression
   const value =
@@ -184,33 +242,26 @@ function findProblems(root) {
     root,
     usesPackage,
     (file, ast) => {
-      const { valueOf, definitionOf } = source.createResolver(ast, MODULES)
+      const resolver = source.createResolver(ast, MODULES)
+      const { valueOf, definitionOf } = resolver
       const report = (node, state) =>
         findings.push({
-          rule:
-            state === 'unchecked'
-              ? 'unchecked-message-origin'
-              : 'message-origin-unknown',
-          severity: state === 'unchecked' ? 'error' : 'info',
+          ...PROBLEMS[state],
           file,
           line: node.loc.start.line,
           column: node.loc.start.column + 1,
-          message:
-            state === 'unchecked'
-              ? 'This handler accepts messages from every page and iframe that the WebView loads. `nativeEvent.url` is the top-level page, not the sender.'
-              : 'The check cannot see whether this WebView limits who can send messages: the handler, the props, or the element come from other code.',
-          fix: FIX,
           docs: DOCS,
         })
       source.walk(ast.program, (node, ancestors) => {
         const isUsedAsValue =
           source.isMember(node) || source.isReference(node, ancestors)
+        const from = node.source ?? ancestors.at(-1)?.source
         const isExported =
-          node.type === 'ExportSpecifier' &&
-          (ancestors.at(-1).source
-            ? MODULES.has(ancestors.at(-1).source.value) &&
-              node.local.name === 'NitroWebView'
-            : valueOf(node.local, ancestors) === 'NitroWebView')
+          (node.type === 'ExportAllDeclaration' && MODULES.has(from.value)) ||
+          (node.type === 'ExportSpecifier' &&
+            (from
+              ? MODULES.has(from.value) && node.local.name === 'NitroWebView'
+              : valueOf(node.local, ancestors) === 'NitroWebView'))
         if (
           isExported ||
           (isUsedAsValue &&
@@ -226,31 +277,32 @@ function findProblems(root) {
         ) {
           return
         }
+        const { attributes } = node
+        const spreadIndex = attributes.findLastIndex(
+          ({ type }) => type === 'JSXSpreadAttribute'
+        )
+        const spread = attributes[spreadIndex]
         const attribute = (name) =>
-          node.attributes.find(
+          attributes.find(
             (item) => item.type === 'JSXAttribute' && item.name.name === name
           )
-        const spread = node.attributes.find(
-          (item) => item.type === 'JSXSpreadAttribute'
-        )
+        // A later spread can replace the prop.
+        const isFinal = (item) => attributes.indexOf(item) > spreadIndex
         const onMessage = attribute('onMessage')
-        const allowed = attribute('allowedMessageOrigins')?.value?.expression
-        const isOptional = [allowed?.consequent, allowed?.alternate].some(
-          (branch) => branch?.name === 'undefined'
-        )
-        const isAllowlistSet =
-          allowed && allowed.name !== 'undefined' && !isOptional
-        if (
-          isAllowlistSet ||
-          isInlineHtml(attribute('source'), ancestors, definitionOf)
-        )
-          return
+        const allowed = attribute('allowedMessageOrigins')
+        const origins = allowed?.value?.expression
+        if (limitsSenders(origins) && isFinal(allowed)) return
         if (!onMessage && !spread) return
         const state = onMessage
-          ? handlerState(onMessage.value?.expression, ancestors, definitionOf)
+          ? handlerState(onMessage.value?.expression, ancestors, resolver)
           : 'unknown'
-        if (state === 'checked') return
-        report(onMessage ?? spread, spread || isOptional ? 'unknown' : state)
+        if (state === 'checked' && isFinal(onMessage)) return
+        const isUnsure =
+          spread || (origins && !isUndefined(origins)) || state === 'checked'
+        if (isUnsure) report(onMessage ?? spread, 'unknown')
+        else if (isInlineHtml(attribute('source'), ancestors, definitionOf)) {
+          report(onMessage, 'inline')
+        } else report(onMessage, state)
       })
     }
   )
