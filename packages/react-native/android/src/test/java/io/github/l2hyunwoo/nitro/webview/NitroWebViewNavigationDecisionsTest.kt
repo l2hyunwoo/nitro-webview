@@ -94,8 +94,16 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
-  fun `a failing hook allows the navigation`() {
+  fun `a failing hook blocks the navigation`() {
     engine.onShouldStartLoadWithRequest = { _, _, _ -> throw IllegalStateException("no runtime") }
+    assertFalse(navigate(NEXT))
+    idle()
+    assertNull(reopened())
+  }
+
+  @Test
+  fun `without a hook the navigation is allowed`() {
+    engine.onShouldStartLoadWithRequest = null
     assertTrue(navigate(NEXT))
   }
 
