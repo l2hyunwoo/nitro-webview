@@ -25,6 +25,7 @@
 - `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다. Nitro Modules 1.0에는 `callback`이 없으니 `react-native-nitro-modules`에서 가져오던 코드는 지우세요.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
 - Android에서 `setTimeout`, `fetch`, 네이티브 코드를 기다린 탐색 응답도 적용됩니다. 0.x는 250ms 뒤에 탐색을 허용했습니다. 1.0은 응답이 올 때까지 탐색을 막으므로, 끝나지 않는 Promise는 페이지를 열지 않습니다. [늦은 응답](./navigation.md#late-answers)을 확인하세요.
+- 탐색 핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 막습니다. 0.x는 허용했습니다. 이전처럼 허용하려면 핸들러에서 오류를 잡아 `true`를 반환하세요.
 
 `nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
 

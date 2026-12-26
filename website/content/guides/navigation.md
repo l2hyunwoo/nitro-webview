@@ -22,7 +22,7 @@ export default function Browser() {
 }
 ```
 
-The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. Blocked requests do not emit `onError`.
+The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. A handler that throws or returns a rejected Promise also cancels the request. Blocked requests do not emit `onError`.
 
 ### Timing
 
@@ -37,7 +37,7 @@ Android applies a `boolean` immediately. The same is true for a Promise that doe
 
 React Native runs JavaScript on another thread, so the main thread waits while your handler runs. The wait ends after about 250 ms. An answer after that, for example because JavaScript is busy, is a late answer. Keep the handler fast.
 
-For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. Exceptions and rejections allow the request. Without an answer, the page does not open.
+For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. A rejection also does nothing. Without an answer, the page does not open.
 
 - A new navigation, a `source` change, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, or view removal discards the pending answer.
 - The page opens the URL again with `location.href`. The user gesture is lost, and `location.replace()` adds a history entry.

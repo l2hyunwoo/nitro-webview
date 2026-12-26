@@ -25,6 +25,7 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 - `callback()` is deprecated and returns its argument. Event props no longer accept the `{ f }` object from Nitro Modules 0.x. Nitro Modules 1.0 has no `callback`, so remove that import from `react-native-nitro-modules`.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
 - On Android, a navigation answer that needs `setTimeout`, `fetch`, or native code now takes effect. Version 0.x allowed the navigation after 250 ms. Version 1.0 blocks it until the answer arrives, so a Promise that never settles keeps the page closed. See [late answers](./navigation.md#late-answers).
+- A navigation handler that throws or returns a rejected Promise now blocks the request on both platforms. 0.x allowed it. To keep the old behavior, catch the error and return `true`.
 
 `nitro-webview` 0.x stays available on its own release line.
 
