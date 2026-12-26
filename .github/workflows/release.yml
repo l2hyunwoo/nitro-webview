@@ -622,3 +622,21 @@ jobs:
         env:
           TAG_NAME: ${{ needs.create-version-tag.outputs.tag }}
         run: echo "dry_run=true — skipping GitHub Release verification for ${TAG_NAME}."
+
+  # GITHUB_TOKEN tags and releases start no workflows, but workflow_dispatch does.
+  publish-docs:
+    name: Publish the documentation
+    if: inputs.dry_run != 'true'
+    needs:
+      - create-version-commit
+      - publish-npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the documentation workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.create-version-commit.outputs.version }}
+        run: gh workflow run documentation.yml --ref main --repo "$GITHUB_REPOSITORY" -f version="$VERSION"
