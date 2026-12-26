@@ -85,7 +85,7 @@ export function redact(text, secrets) {
     )
 }
 
-function personalValues(work) {
+export function personalValues(work) {
   const optional = (command, args) => {
     try {
       return output(command, args, { stdio: ['ignore', 'pipe', 'ignore'] })
@@ -95,6 +95,8 @@ function personalValues(work) {
   }
   return [
     [work, '<work>'],
+    // Some tools print the temporary directory without /private.
+    [work.replace(/^\/private/, ''), '<work>'],
     [homedir(), '<home>'],
     [userInfo().username, '<user>'],
     [optional('id', ['-F']), '<name>'],
