@@ -20,7 +20,6 @@ const files = {
   'README.md': Object.keys(peers),
   'website/content/start/installation.md': Object.keys(peers),
   'website/content/ko/start/installation.md': Object.keys(peers),
-  'website/.vitepress/theme/Layout.vue': [],
 }
 
 let stale = false

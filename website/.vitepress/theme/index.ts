@@ -1,13 +1,12 @@
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
-import Layout from './Layout.vue'
-import HomePage from './HomePage.vue'
-import './style.css'
+import LibraryHome from './LibraryHome.vue'
+import './family.css'
+import './site.css'
 
 export default {
   extends: DefaultTheme,
-  Layout,
   enhanceApp({ app }) {
-    app.component('HomePage', HomePage)
+    app.component('LibraryHome', LibraryHome)
   },
 } satisfies Theme

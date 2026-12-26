@@ -1,62 +1,52 @@
-import { defineConfig, type DefaultTheme } from 'vitepress'
+import { defineConfig, type DefaultTheme, type HeadConfig } from 'vitepress'
+import { generateLlmDocs } from '../scripts/llms.mjs'
+import {
+  anchor,
+  content,
+  description,
+  editPattern,
+  groups,
+  name,
+  nav,
+  output,
+  prerelease,
+  repository,
+  siteUrl,
+  versions,
+} from './site.mts'
 
-const repository = 'https://github.com/l2hyunwoo/nitro-webview'
-const groups = [
-  [
-    'Get started',
-    '시작하기',
-    [
-      ['Installation', '설치', 'start/installation'],
-      ['Your first WebView', '첫 WebView', 'start/quick-start'],
-      ['1.0 prerelease', '1.0 사전 배포 버전', 'start/v1-prerelease'],
-    ],
-  ],
-  [
-    'Guides',
-    '가이드',
-    [
-      ['Navigation', '탐색 제어', 'guides/navigation'],
-      ['Messages & origins', '메시지와 origin', 'guides/messaging'],
-      ['JavaScript', 'JavaScript 실행', 'guides/javascript'],
-      ['Cookies & sessions', '쿠키와 세션', 'guides/cookies'],
-      ['Downloads & uploads', '다운로드와 업로드', 'guides/downloads'],
-      ['Media & permissions', '미디어와 권한', 'guides/permissions'],
-      ['Migration', '마이그레이션', 'guides/migration'],
-      ['Troubleshooting', '문제 해결', 'guides/troubleshooting'],
-    ],
-  ],
-  [
-    'Reference',
-    'API Reference',
-    [
-      ['Props', 'Props', 'reference/props'],
-      ['Methods', 'Methods', 'reference/methods'],
-      ['Events', 'Events', 'reference/events'],
-      ['Types', 'Types', 'reference/types'],
-      ['Utilities', '유틸리티', 'reference/utilities'],
-      ['Platform support', '플랫폼 지원', 'reference/platforms'],
-    ],
-  ],
-] as const
+const base = new URL(siteUrl).pathname
 
-function locale(korean: boolean): DefaultTheme.Config {
+function theme(korean: boolean): DefaultTheme.Config {
   const prefix = korean ? '/ko/' : '/'
   return {
     nav: [
       {
-        text: korean ? '문서' : 'Documentation',
-        link: `${prefix}start/installation`,
-        activeMatch: 'start|guides',
+        text: korean ? '문서' : 'Docs',
+        link: prefix + nav.docs,
+        activeMatch: `^${prefix}(guide|examples)/`,
       },
       {
-        text: 'API',
-        link: `${prefix}reference/props`,
-        activeMatch: 'reference',
+        text: korean ? 'API 레퍼런스' : 'API reference',
+        link: prefix + nav.reference,
+        activeMatch: `^${prefix}${nav.reference}`,
       },
+      ...(versions.length > 1
+        ? [
+            {
+              text: versions.find(({ url }) => url === siteUrl)!.name,
+              items: versions.map((version) => ({
+                text: version.name,
+                link: korean ? `${version.url}ko/` : version.url,
+                target: '_self',
+              })),
+            },
+          ]
+        : []),
     ],
-    sidebar: groups.map(([en, ko, items]) => ({
+    sidebar: groups.map(([en, ko, pages]) => ({
       text: korean ? ko : en,
-      items: items.map(([english, translated, path]) => ({
+      items: pages.map(([english, translated, path]) => ({
         text: korean ? translated : english,
         link: prefix + path,
       })),
@@ -66,13 +56,15 @@ function locale(korean: boolean): DefaultTheme.Config {
       level: [2, 3],
     },
     editLink: {
-      pattern: `${repository}/edit/main/website/content/:path`,
-      text: korean ? 'GitHub에서 수정' : 'Edit this page on GitHub',
+      pattern: editPattern,
+      text: korean ? 'GitHub에서 이 페이지 수정' : 'Edit this page on GitHub',
     },
+    footer: { message: korean ? 'MIT 라이선스' : 'MIT License' },
     docFooter: {
       prev: korean ? '이전' : 'Previous',
       next: korean ? '다음' : 'Next',
     },
+    lastUpdated: { text: korean ? '마지막 수정' : 'Last updated' },
     sidebarMenuLabel: korean ? '메뉴' : 'Menu',
     returnToTopLabel: korean ? '맨 위로' : 'Return to top',
     darkModeSwitchLabel: korean ? '테마' : 'Appearance',
@@ -85,62 +77,69 @@ function locale(korean: boolean): DefaultTheme.Config {
 }
 
 export default defineConfig({
-  title: 'Nitro WebView',
-  description:
-    'A React Native WebView built on Nitro Modules. Typed callbacks, native controls, and explicit platform behavior.',
-  srcDir: 'content',
-  base: '/nitro-webview/',
-  appearance: true,
-  cleanUrls: false,
-  sitemap: { hostname: 'https://l2hyunwoo.github.io/nitro-webview/' },
+  title: name,
+  description: description.en,
+  srcDir: content,
+  outDir: output,
+  base,
+  lastUpdated: true,
+  sitemap: { hostname: siteUrl },
   head: [
-    [
-      'link',
-      {
-        rel: 'icon',
-        type: 'image/png',
-        href: '/nitro-webview/nitro-webview.png',
-      },
-    ],
-    ['meta', { name: 'theme-color', content: '#09090b' }],
-    [
-      'meta',
-      {
-        property: 'og:image',
-        content: 'https://l2hyunwoo.github.io/nitro-webview/nitro-webview.png',
-      },
-    ],
+    ['link', { rel: 'icon', type: 'image/png', href: `${base}mascot.png` }],
+    ['meta', { property: 'og:image', content: `${siteUrl}mascot.png` }],
+    // Search results must lead to the stable docs.
+    ...(prerelease
+      ? [['meta', { name: 'robots', content: 'noindex' }] as HeadConfig]
+      : []),
   ],
-  markdown: { theme: { light: 'github-light', dark: 'github-dark' } },
+  markdown: {
+    theme: {
+      light: 'github-light-high-contrast',
+      dark: 'github-dark-high-contrast',
+    },
+    anchor,
+  },
+  transformHead({ pageData }) {
+    const file = pageData.relativePath
+    if (file === '404.md') return []
+    const prefix = file.startsWith('ko/') ? 'ko/' : ''
+    const head: HeadConfig[] = [
+      ['link', { rel: 'describedby', href: `${siteUrl}${prefix}llms.txt` }],
+    ]
+    if (file !== `${prefix}index.md`) {
+      head.push([
+        'link',
+        { rel: 'alternate', type: 'text/markdown', href: siteUrl + file },
+      ])
+    }
+    return head
+  },
+  buildEnd: (config) =>
+    generateLlmDocs(config, { name, description, groups, siteUrl }),
   locales: {
-    root: { label: 'English', lang: 'en', themeConfig: locale(false) },
+    root: { label: 'English', lang: 'en', themeConfig: theme(false) },
     ko: {
       label: '한국어',
       lang: 'ko',
-      description:
-        'Nitro Modules 기반 React Native WebView. 타입이 있는 콜백과 네이티브 제어, 플랫폼별 동작을 확인하세요.',
-      themeConfig: locale(true),
+      description: description.ko,
+      themeConfig: theme(true),
     },
   },
   themeConfig: {
-    logo: { src: '/nitro-webview.png', alt: '', width: 36, height: 36 },
+    logo: { src: '/mascot.png', alt: '', width: 36, height: 36 },
     socialLinks: [{ icon: 'github', link: repository }],
-    footer: {
-      message: 'MIT licensed · Built with Nitro Modules',
-      copyright: 'Nitro WebView',
-    },
     search: {
       provider: 'local',
       options: {
         locales: {
           ko: {
             translations: {
-              button: { buttonText: '문서 검색', buttonAriaLabel: '문서 검색' },
+              button: { buttonText: '검색', buttonAriaLabel: '문서 검색' },
               modal: {
-                noResultsText: '검색 결과가 없습니다',
-                resetButtonTitle: '검색어 지우기',
                 displayDetails: '자세히 보기',
+                resetButtonTitle: '검색어 지우기',
                 backButtonTitle: '검색으로 돌아가기',
+                noResultsText: '검색 결과가 없습니다',
                 footer: {
                   selectText: '선택',
                   navigateText: '이동',
