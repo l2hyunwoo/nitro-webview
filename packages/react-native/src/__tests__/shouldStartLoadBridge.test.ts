@@ -42,7 +42,7 @@ describe('createShouldStartLoadBridge', () => {
   }
 
   for (const failure of ['throw', 'reject']) {
-    it(`reports undefined exactly once for a callback ${failure}`, async () => {
+    it(`blocks exactly once for a callback ${failure}`, async () => {
       const error = new Error('callback failed')
       const decisions: (boolean | undefined)[] = []
       const bridge = createShouldStartLoadBridge(() => {
@@ -58,7 +58,7 @@ describe('createShouldStartLoadBridge', () => {
         })
       })
       await setImmediate()
-      assert.deepEqual(decisions, [undefined])
+      assert.deepEqual(decisions, [false])
     })
   }
 
@@ -82,6 +82,16 @@ describe('createShouldStartLoadBridge', () => {
 
   it('forwards an origin guard denial through the native resolver', async () => {
     const guard = createOriginWhitelistGuard(['https://allowed.example'])
+    const allow = await new Promise<boolean | undefined>((resolve) => {
+      createShouldStartLoadBridge(guard)(request, { resolve })
+    })
+    assert.equal(allow, false)
+  })
+
+  it('blocks when the handler inside an origin guard throws', async () => {
+    const guard = createOriginWhitelistGuard(['https://example.com'], () => {
+      throw new Error('callback failed')
+    })
     const allow = await new Promise<boolean | undefined>((resolve) => {
       createShouldStartLoadBridge(guard)(request, { resolve })
     })
