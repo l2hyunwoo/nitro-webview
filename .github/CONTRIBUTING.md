@@ -8,6 +8,12 @@
 
 Merging the version pull request starts the **Publish next** workflow. Its **Require CI** job waits up to 90 minutes until every CI job has passed for the merged commit. Results of the pull request or of another commit do not count.
 
+CI runs one push to `next` at a time, so keep this order:
+
+1. Wait until CI for the earlier commits on `next` finishes.
+2. Merge the version pull request.
+3. Do not merge anything else into `next` until CI for that commit finishes. Another merge cancels CI that has not started yet.
+
 ### When Require CI fails
 
 Nothing is published yet. The job summary names the CI job and links to the CI run.
