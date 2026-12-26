@@ -42,8 +42,6 @@ internal class NitroWebViewBlobDownloads {
 
   companion object {
     // shortcut: blobs use base64 up to 8 MiB, add file streaming if larger blobs are required.
-    private fun quote(value: String): String = JSONObject.quote(value).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-
     const val MAX_BYTES = 8 * 1024 * 1024
     const val MAX_DATA_URL_CHARS = 4 * ((MAX_BYTES + 2) / 3) + 512
     const val MAX_ENVELOPE_CHARS = MAX_DATA_URL_CHARS + 8192
@@ -130,11 +128,11 @@ internal class NitroWebViewBlobDownloads {
 
     fun cancelScript(requestId: String): String =
       "(function(){var r=window.__nitroBlobReader;if(r&&r.requestId===" +
-        quote(requestId) + "){r.cancel();}})();"
+        WebViewEngine.encodeJsStringLiteral(requestId) + "){r.cancel();}})();"
 
     fun readerScript(request: Request): String {
-      val idLiteral = quote(request.requestId)
-      val urlLiteral = quote(request.url)
+      val idLiteral = WebViewEngine.encodeJsStringLiteral(request.requestId)
+      val urlLiteral = WebViewEngine.encodeJsStringLiteral(request.url)
       return """;(function () {
   var id = $idLiteral, url = $urlLiteral, done = false, reader = null, timer = null;
   var controller = null;

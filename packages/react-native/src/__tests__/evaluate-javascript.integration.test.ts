@@ -1,10 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-  createLoadEndDispatcher,
-  type NativeLoadEndPayload,
-} from '../events.ts'
 import type {
   NitroWebViewMethods,
   WebViewNavigationState,
@@ -25,7 +21,9 @@ function createHybridRef(): HybridRefContainer {
  * queued and flushed once the page finishes loading.
  */
 class FakeLoadedWebView implements NitroWebViewMethods {
-  private readonly dispatchLoadEnd: (payload: NativeLoadEndPayload) => void
+  private readonly onLoadEnd: (event: {
+    nativeEvent: WebViewNavigationState
+  }) => void
 
   // Scripted results — anything not registered throws so test typos surface.
   private readonly scripts: Map<string, string>
@@ -41,7 +39,7 @@ class FakeLoadedWebView implements NitroWebViewMethods {
     onLoadEnd: (event: { nativeEvent: WebViewNavigationState }) => void
     scripts: Record<string, string>
   }) {
-    this.dispatchLoadEnd = createLoadEndDispatcher(opts.onLoadEnd)
+    this.onLoadEnd = opts.onLoadEnd
     this.scripts = new Map(Object.entries(opts.scripts))
   }
 
@@ -77,11 +75,11 @@ class FakeLoadedWebView implements NitroWebViewMethods {
   }
 
   /**
-   * Fire `onLoadEnd` through the production dispatcher and flip the
-   * loaded gate so any queued `evaluateJavaScript` calls flush in order.
+   * Fire `onLoadEnd` and flip the loaded gate so any queued
+   * `evaluateJavaScript` calls flush in order.
    */
-  simulateLoadEnd(payload: NativeLoadEndPayload): void {
-    this.dispatchLoadEnd(payload)
+  simulateLoadEnd(nativeEvent: WebViewNavigationState): void {
+    this.onLoadEnd({ nativeEvent })
     this.loaded = true
     const queued = this.pending.splice(0, this.pending.length)
     for (const { code, resolve, reject } of queued) {
@@ -128,8 +126,6 @@ test('hybridRef.current.evaluateJavaScript("1 + 1") against a LOADED WebView res
   )
 
   view.simulateLoadEnd({
-    navigationId: 1,
-    outcome: 'success',
     url: 'https://example.com',
     title: 'Example Domain',
     loading: false,
@@ -176,8 +172,6 @@ test('hybridRef.current.evaluateJavaScript("document.title") resolves to the loa
   hybridRef.current = view
 
   view.simulateLoadEnd({
-    navigationId: 1,
-    outcome: 'success',
     url: 'https://example.com',
     title: 'Example Domain',
     loading: false,
@@ -225,8 +219,6 @@ test('a call issued BEFORE load-end resolves to the expected string AFTER the pa
   )
 
   view.simulateLoadEnd({
-    navigationId: 1,
-    outcome: 'success',
     url: 'https://example.com',
     title: 'Example Domain',
     loading: false,

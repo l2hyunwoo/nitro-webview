@@ -38,21 +38,6 @@ final class NitroWebViewEvaluateJavaScriptHandler {
   /// JSON result. `nil` and `NSNull` map to `"null"`.
   func evaluate(
     code: String,
-    in evaluator: JavaScriptEvaluator
-  ) async throws -> String {
-    try await withCheckedThrowingContinuation { continuation in
-      evaluate(
-        code: code, in: evaluator,
-        resolve: { continuation.resume(returning: $0) },
-        reject: { continuation.resume(throwing: $0) }
-      )
-    }
-  }
-
-  /// Completion-handler variant for callers that cannot await (e.g. the
-  /// Nitro promise-bridge sites that hand us a (resolve, reject) pair).
-  func evaluate(
-    code: String,
     in evaluator: JavaScriptEvaluator,
     resolve: @escaping (String) -> Void,
     reject: @escaping (Error) -> Void

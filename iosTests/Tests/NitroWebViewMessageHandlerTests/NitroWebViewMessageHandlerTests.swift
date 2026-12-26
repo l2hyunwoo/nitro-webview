@@ -80,10 +80,10 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
       "https://bücher.test\u{0D4E}:", "https://bücher.test\u{0D4E}:9999999999999999999999999999999999"] {
       let policy = ["https://trusted.test", invalid]
       XCTAssertNotNil(NitroWebViewMessagePolicy.Compiled(policy).error, invalid)
-      XCTAssertFalse(NitroWebViewMessagePolicy.allows(policy, senderOrigin: "https://trusted.test"), invalid)
+      XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(policy).allows("https://trusted.test"), invalid)
     }
-    XCTAssertFalse(NitroWebViewMessagePolicy.allows(["https://trusted.test"], senderOrigin: "null"))
-    XCTAssertFalse(NitroWebViewMessagePolicy.allows(["https://trusted.test"], senderOrigin: nil))
+    XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(["https://trusted.test"]).allows("null"))
+    XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(["https://trusted.test"]).allows(nil))
     XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("HTTPS://Trusted.Test:443/"), "https://trusted.test")
     XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("https://bücher.test:443/"), "https://xn--bcher-kva.test")
     XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("https://bücher.test:65535"), "https://xn--bcher-kva.test:65535")
@@ -100,8 +100,8 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
     XCTAssertEqual(sender, origin)
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "xn--bcher-kva.test", port: 0), origin)
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "xn--bcher-kva.test", port: 8443), "\(origin):8443")
-    XCTAssertTrue(NitroWebViewMessagePolicy.allows([origin], senderOrigin: sender))
-    XCTAssertFalse(NitroWebViewMessagePolicy.allows([origin], senderOrigin: "\(origin):8443"))
+    XCTAssertTrue(NitroWebViewMessagePolicy.Compiled([origin]).allows(sender))
+    XCTAssertFalse(NitroWebViewMessagePolicy.Compiled([origin]).allows("\(origin):8443"))
 
     let spy = SpyMessageDispatcher()
     let handler = NitroWebViewMessageHandler(dispatcher: spy)

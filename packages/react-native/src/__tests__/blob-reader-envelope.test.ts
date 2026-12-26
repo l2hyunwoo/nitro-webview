@@ -7,10 +7,10 @@ import {
   MAX_BLOB_DOWNLOAD_BYTES,
   MAX_BLOB_ENVELOPE_CHARS,
   buildBlobReaderScript,
-  encodeJsStringLiteral,
   parseBlobEnvelope,
   type BlobDownloadRequest,
-} from '../bridgeScript.ts'
+} from './blob-reader.ts'
+import { encodeJsStringLiteral } from '../bridgeScript.ts'
 
 const pending: BlobDownloadRequest = {
   requestId: 'c91c19ee-09b0-4bfd-b711-f9cf8d9cb283',

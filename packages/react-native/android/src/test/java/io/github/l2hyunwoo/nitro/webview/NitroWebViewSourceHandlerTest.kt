@@ -47,7 +47,9 @@ class NitroWebViewSourceHandlerTest {
     )
     assertEquals(emptyMap<String, String>(), NitroWebViewSourceHandler.mergeHeaders(null, null))
     assertEquals(defaults, NitroWebViewSourceHandler.mergeHeaders(defaults, null))
+    assertEquals(defaults, NitroWebViewSourceHandler.mergeHeaders(defaults, emptyMap()))
     assertEquals(request, NitroWebViewSourceHandler.mergeHeaders(null, request))
+    assertEquals(request, NitroWebViewSourceHandler.mergeHeaders(emptyMap(), request))
     assertEquals(mapOf("x" to ""), NitroWebViewSourceHandler.mergeHeaders(mapOf("X" to "1"), mapOf("x" to "")))
   }
 
