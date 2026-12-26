@@ -40,6 +40,7 @@ const commonCases = [
   'message-native-frame-origins',
   'message-origin-policy',
   'window-open-parent-unchanged',
+  'window-open-in-place',
   'background-resume',
   'file-chooser-cancel',
   'fullscreen-exit-unmount',
