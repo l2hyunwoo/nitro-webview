@@ -13,6 +13,7 @@ type View = {
   clearCookies(): Promise<void>
   clearCache(): Promise<void>
   clearHistory(): Promise<void>
+  onShouldStartLoadWithRequest?: (event: any, decision: any) => void
 }
 type Report = (
   item: string,
@@ -313,6 +314,23 @@ export async function runEvents(
   await check(
     'effect:lateRejectionBlocks',
     () => expectBlocked(`${SERVER}/nav/failed-later`),
+    () => true
+  )
+  // A handler set on the hybrid ref skips the component's bridge, so the native call itself fails.
+  await check(
+    'effect:failedCallBlocks',
+    async () => {
+      const handler = view.onShouldStartLoadWithRequest
+      view.onShouldStartLoadWithRequest = (event) => {
+        record('onShouldStartLoadWithRequest')(event)
+        throw new Error('smoke')
+      }
+      try {
+        await expectBlocked(`${SERVER}/nav/failed-call`)
+      } finally {
+        view.onShouldStartLoadWithRequest = handler
+      }
+    },
     () => true
   )
   await check(
