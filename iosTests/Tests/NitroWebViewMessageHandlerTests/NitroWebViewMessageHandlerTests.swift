@@ -76,7 +76,8 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
       "https://trusted.test:9999999999999999999999999999999999", "https://trusted.test:",
       "https://[::1]:9999999999999999999999999999999999", "https://[::1]:",
       "https://bücher.test:0", "https://bücher.test:65536", "https://bücher.test:",
-      "https://bücher.test:9999999999999999999999999999999999", "https://bücher.test:9999999999999999999999999999999999/"] {
+      "https://bücher.test:9999999999999999999999999999999999", "https://bücher.test:9999999999999999999999999999999999/",
+      "https://bücher.test\u{0D4E}:", "https://bücher.test\u{0D4E}:9999999999999999999999999999999999"] {
       let policy = ["https://trusted.test", invalid]
       XCTAssertNotNil(NitroWebViewMessagePolicy.configurationError(policy), invalid)
       XCTAssertFalse(NitroWebViewMessagePolicy.allows(policy, senderOrigin: "https://trusted.test"), invalid)
