@@ -12,8 +12,10 @@ npm run preview
 
 The site uses `/nitro-webview/` as its base for GitHub Pages. Open the URL printed by VitePress with that base. Markdown links use `.md`; generated HTML links use `.html` so direct requests work on static hosting.
 
-After changing public types, run `npm run reference:generate` and review both generated type pages. The build rejects stale type excerpts, missing prop/method documentation, missing translations, and broken built links or anchors.
+After changing public types, run `npm run reference:generate` and review both generated type pages. Add a new page to the menu in `.vitepress/site.mts`.
+
+The build also writes `llms.txt`, `llms-full.txt`, and a Markdown copy of each page. It rejects stale type excerpts, missing prop/method documentation, missing translations, and broken built links or anchors.
 
 The Documentation workflow installs only this package and uploads a site artifact on pull requests. To publish after merge, enable GitHub Pages with the **GitHub Actions** source, then dispatch the workflow on `main` with `deploy=true`. Pull requests and ordinary pushes do not publish.
 
-The version and peer ranges in the root README, the installation pages, and the version banner come from the root `package.json`. After changing peer ranges, run `node scripts/doc-versions.mjs --write` from the repository root; CI fails when they differ. `yarn version-packages` updates them for a release. Update the migration guide by hand.
+The version and peer ranges in the root README and the installation pages come from the root `package.json`. After changing peer ranges, run `node scripts/doc-versions.mjs --write` from the repository root; CI fails when they differ. `yarn version-packages` updates them for a release. Update the migration guide by hand.
