@@ -15,6 +15,20 @@
 
 문서에 있는 prop만 구현합니다. react-native-webview의 모든 prop에 대응하는 기능이 있는 것은 아닙니다. [Props](../reference/props.md)와 [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
+## 0.3.0에서 0.3.2로 전환 {#from-0-3-0-to-0-3-2}
+
+0.3.2에는 Nitro Modules `^0.37.2`가 필요합니다. `nitro-webview`와 `react-native-nitro-modules`를 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native peer 범위는 `>=0.88.0 <0.90.0`으로 넓어져 0.88을 유지해도 되고 0.89로 올려도 됩니다. React 범위는 `^19.3.0` 그대로입니다.
+
+iOS에서 0.x는 여전히 CocoaPods로만 연결합니다. React Native 0.89로 만든 새 앱은 Swift Package Manager를 기본으로 사용합니다. 앱이 Swift Package Manager를 쓴다면 먼저 [CocoaPods로 전환](../start/installation.md#ios)하세요.
+
+Prop·메서드·TypeScript 타입은 같습니다. 달라지는 동작은 다음과 같습니다.
+
+- `originMatches`, `createOriginWhitelistGuard`, `wrapWithOriginWhitelist`가 origin을 엄격하게 해석합니다. 0.3.0까지는 조작된 URL의 origin이 허용 목록에 없어도 검사를 통과할 수 있었습니다. 자세한 내용은 [보안 권고](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9)에 있습니다. 앱 코드는 바꾸지 않아도 됩니다. Nitro Modules를 아직 올릴 수 없다면 `nitro-webview@0.3.1`을 사용하세요. 이 수정이 들어 있고 peer 범위는 0.3.0과 같습니다.
+- Android에서 페이지를 로드하는 중에 `source`가 바뀌면 새 페이지의 `onLoadStart`, `onLoad`, `onLoadEnd`가 이 순서로 한 번씩 발생합니다. 중단된 페이지의 이벤트에 새 페이지의 URL이 들어가지 않습니다.
+- 53, 58 같은 오래된 Android System WebView에서도 `injectedJavaScriptBeforeContentLoaded`가 페이지마다 한 번 실행되고, `onNavigationStateChange`가 `history.pushState`와 `history.replaceState`를 알립니다. HTML `source`를 `reload()`할 때도 로드 이벤트가 발생하고 `injectedJavaScript`가 다시 실행됩니다.
+
+Android에서 빠진 이벤트나 스크립트를 앱에서 따로 처리했다면 그 코드를 지우세요. 그대로 두면 같은 작업이 두 번 실행될 수 있습니다.
+
 ## 0.2.2에서 0.3.0으로 전환 {#from-0-2-2-to-0-3-0}
 
 0.3.0의 peer 범위는 React Native `~0.88.0`, React `^19.3.0`, Nitro Modules `^0.37.1`입니다. 세 의존성을 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native 0.85를 유지해야 한다면 `nitro-webview@0.2.2`를 사용하세요.
