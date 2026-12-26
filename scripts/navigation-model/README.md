@@ -7,7 +7,7 @@ The unit test `NitroWebViewNavigationModelTest` takes the paths of the model on 
 
 Safety:
 
-- WebView loads a URL only if the hook allowed that request, or allowed the same URL late. A result that is not a boolean allows.
+- WebView loads a URL only if the hook allowed that request, or allowed the same URL late.
 - An allow opens the URL once: at once, or by opening it again later. The reopened URL passes once without a second question.
 - The first answer of a request counts, before, during or after the wait, on any thread.
 - After `cancel()`, a newer main-frame navigation or a new page, a late answer changes nothing.
@@ -41,7 +41,7 @@ Exit code 0 means the check holds, 1 that it does not, and 2 that a tool failed.
 | `Cancel` | `cancel`, from `goBack`, `goForward`, `reload`, `stopLoading`, a `source` change and `destroy` |
 | `PageStarted` | `onPageStarted` with `WebViewEngine.committedPage` |
 
-The model has the rule for a handler that throws or rejects in one place: `ERROR_ANSWER` in `run.py`. It must match `shouldStartLoadBridge.ts`.
+The rule for a handler that gives no boolean, throws or rejects is one constant, `OTHER_RESULT` in `run.py`. When `shouldStartLoadBridge.ts` and `Answer.resolve` change that rule, change the constant and run the script with `--write`.
 
 The replay compares the held request, its approval, the queued late answers and the reopened URLs after each step. The main thread cannot be stopped between the end of the wait and `held = current`, so a separate race test covers an answer at that moment. It uses random timing and is not exhaustive.
 

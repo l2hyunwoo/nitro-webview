@@ -4,8 +4,7 @@
 EXTENDS Naturals, Sequences
 CONSTANTS MaxRequests, \* navigations that ask the hook
           MaxAnswers,  \* calls of resolve per request
-          Outcomes,    \* subset of {"allow", "deny", "invalid", "error"}: how the JavaScript handler ends
-          ErrorAnswer, \* what a handler that throws or rejects reports: "invalid" (no boolean) or "deny"
+          OtherResult, \* "allow" or "deny": what a handler means that gives no boolean, throws or rejects
           Broken       \* "none" or a named defect
 Requests == 1..MaxRequests
 Urls == {"a", "b"}
@@ -30,10 +29,12 @@ VARIABLES
 code == <<page, main, current, held, approved, count, url, at, mainFrame, value, finished, waiting, posting, queue, result>>
 vars == <<code, answers, first, replaced, reopened, used>>
 
-\* A result that is not a boolean allows the navigation.
-Rule(outcome) == LET o == IF outcome = "error" THEN ErrorAnswer ELSE outcome
-                 IN IF o = "deny" THEN "deny" ELSE "allow"
-CodeRule(outcome) == IF Broken = "invalid-denies" /\ outcome = "invalid" THEN "deny" ELSE Rule(outcome)
+\* How the JavaScript handler ends, and what that means.
+Outcomes == {"allow", "deny", "other"}
+Rule(outcome) == IF outcome = "other" THEN OtherResult ELSE outcome
+CodeRule(outcome) == IF Broken = "other-result-flipped" /\ outcome = "other"
+                     THEN IF OtherResult = "allow" THEN "deny" ELSE "allow"
+                     ELSE Rule(outcome)
 All(v) == [r \in Requests |-> v]
 Asked(r) == r <= count
 ReplaceAll == replaced' = [r \in Requests |-> replaced[r] \/ Asked(r)]

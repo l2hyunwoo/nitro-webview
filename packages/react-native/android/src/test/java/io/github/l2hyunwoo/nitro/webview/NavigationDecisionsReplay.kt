@@ -83,8 +83,6 @@ internal object NavigationDecisionsReplay {
     private var openFromApp = false
     private var decision: Future<Boolean>? = null
     private var askReturns = CountDownLatch(0)
-    private var answers = 0
-    private val firstAnswers = mutableMapOf<Int, Boolean>()
     private var wakingStep: Int? = null
 
     fun run(): String? {
@@ -148,7 +146,7 @@ internal object NavigationDecisionsReplay {
         }
 
         "answer" -> {
-          answer(action[1].toInt(), action[2])
+          answer(action[1].toInt(), action[2].toBooleanStrictOrNull())
         }
 
         "post" -> {
@@ -248,22 +246,14 @@ internal object NavigationDecisionsReplay {
 
     private fun answer(
       request: Int,
-      answer: String,
+      allow: Boolean?,
     ) {
-      // An allow alternates with a result that is not a boolean. A second answer is the opposite of the first.
-      val value =
-        when (answer) {
-          "allow" -> if (answers++ % 2 == 0) true else null
-          "deny" -> false
-          else -> firstAnswers[request] == false
-        }
-      firstAnswers.putIfAbsent(request, value ?: true)
       val posting = Posting()
       posting.call =
         elsewhere {
           answering.set(posting)
           try {
-            requests[request - 1].resolve(value)
+            requests[request - 1].resolve(allow)
           } finally {
             answering.remove()
           }

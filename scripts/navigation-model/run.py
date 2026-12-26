@@ -13,9 +13,9 @@ REPLAY = TESTS / JAVA_DIR / 'NavigationDecisionsReplay.kt'
 PATHS = TESTS / 'resources/navigation-decisions-paths.txt'
 SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 
-# What a handler that throws or rejects reports to native code, see shouldStartLoadBridge.ts:
-# "invalid" is resolve(undefined), "deny" is resolve(false).
-ERROR_ANSWER = 'invalid'
+# What a handler means that gives no boolean, throws or rejects: "allow" or "deny".
+# It must match shouldStartLoadBridge.ts and Answer.resolve. After a change, run with --write.
+OTHER_RESULT = 'allow'
 
 SAFETY = 'INVARIANTS LoadsNeedAnAllow AllowIsUsedOnce FirstAnswerCounts SubframesNeverReopen ReopenedNavigationPasses\nPROPERTY ReplacedRequestHasNoEffect\n'
 LIVENESS = 'PROPERTY AllowedNavigationOpens\n'
@@ -25,7 +25,7 @@ MODEL_DEFECTS = [
     'approval-without-answer', 'approval-for-any-url', 'approval-kept', 'newer-navigation-keeps-held',
     'late-answer-dropped', 'wait-ends-in-two-steps', 'timeout-allows', 'subframe-held',
     'late-answer-for-any-request', 'late-deny-opens', 'cancel-ignored', 'new-page-ignored',
-    'same-page-cancels', 'last-answer-wins', 'late-answer-skips-main-queue', 'invalid-denies',
+    'same-page-cancels', 'last-answer-wins', 'late-answer-skips-main-queue', 'other-result-flipped',
 ]
 # name: (text in NitroWebViewNavigationDecisions.kt, replacement)
 CODE_DEFECTS = {
@@ -45,7 +45,7 @@ CODE_DEFECTS = {
     'same-page-cancels': ('if (current.page != committedPage()) cancel()', 'cancel()'),
     'last-answer-wins': ('        if (value != null) return\n', ''),
     'late-answer-skips-main-queue': ('        runOnMain {', '        run {'),
-    'invalid-denies': ('allow ?: true', 'allow ?: false'),
+    'other-result-flipped': ('allow ?: true', 'allow ?: false') if OTHER_RESULT == 'allow' else ('allow ?: false', 'allow ?: true'),
     'answer-does-not-wake': ('        value = answer\n        lock.notifyAll()', '        value = answer'),
     'finish-does-not-wake': ('        finished = true\n        lock.notifyAll()', '        finished = true'),
 }
@@ -55,10 +55,9 @@ class ToolError(Exception):
     pass
 
 
-def config(requests, answers, outcomes, checks, broken='none'):
-    names = ', '.join(f'"{outcome}"' for outcome in outcomes)
-    return (f'SPECIFICATION Spec\nCONSTANTS\n  MaxRequests = {requests}\n  MaxAnswers = {answers}\n  Outcomes = {{{names}}}\n'
-            f'  ErrorAnswer = "{ERROR_ANSWER}"\n  Broken = "{broken}"\n{checks}')
+def config(requests, answers, checks, broken='none'):
+    return (f'SPECIFICATION Spec\nCONSTANTS\n  MaxRequests = {requests}\n  MaxAnswers = {answers}\n'
+            f'  OtherResult = "{OTHER_RESULT}"\n  Broken = "{broken}"\n{checks}')
 
 
 def tlc(out, jar, name, cfg, *options, workers=4):
@@ -200,8 +199,30 @@ def cover(moves):
                 missing.discard(taken)
                 path.append(taken[1])
             at = found[2]
-        paths.append(' '.join(shorten(path)))
+        paths.append(path)
     return total, paths
+
+
+def spell_answers(paths):
+    """Writes the arguments of resolve. A result that is not a boolean stands for every second answer with its
+    meaning, and a second answer is the opposite of the first."""
+    others = 0
+    for path in paths:
+        first, spelled = {}, []
+        for name in path:
+            if answer := re.match(r'answer:(\d+):(\w+)', name):
+                request, meaning = answer.groups()
+                if meaning == 'again':
+                    value = 'false' if first[request] == 'allow' else 'true'
+                else:
+                    first[request] = meaning
+                    value = 'true' if meaning == 'allow' else 'false'
+                    others += meaning == OTHER_RESULT
+                    if meaning == OTHER_RESULT and others % 2 == 0:
+                        value = 'null'
+                name = f'answer:{request}:{value}{name[answer.end():]}'
+            spelled.append(name)
+        yield spelled
 
 
 def shorten(path):
@@ -220,10 +241,10 @@ def test_paths(out, jar):
     steps = 0
     for requests, answers in GRAPHS:
         name = f'paths-{requests}-{answers}'
-        tlc(out, jar, name, config(requests, answers, ['allow', 'deny'], ''), '-dump', 'dot,actionlabels', 'graph.dot', workers=1)
+        tlc(out, jar, name, config(requests, answers, ''), '-dump', 'dot,actionlabels', 'graph.dot', workers=1)
         total, paths = cover(merged(*graph(out / name / 'graph.dot')))
         steps += total
-        lines += paths
+        lines += (' '.join(shorten(path)) for path in spell_answers(paths))
     return steps, '\n'.join(lines) + '\n'
 
 
@@ -251,7 +272,7 @@ def replay(out, name, source):
 
 def self_test(out, jar, source):
     for name in MODEL_DEFECTS:
-        yield model(out, jar, name, config(2, 2, ['allow', 'deny', 'invalid'], SAFETY + LIVENESS, name))
+        yield model(out, jar, name, config(2, 2, SAFETY + LIVENESS, name))
     ok, text = replay(out, 'unchanged', source)
     if not ok:
         raise ToolError(f'the unchanged code must pass first\n{text}')
@@ -282,11 +303,10 @@ def main():
         print(f'{missed} injected defects were missed.' if missed else 'Every injected defect was found.')
         return 1 if missed else 0
     if args.wide:
-        holds, text = model(out, jar, 'three-requests', config(3, 1, ['allow', 'deny'], SAFETY))
+        holds, text = model(out, jar, 'three-requests', config(3, 1, SAFETY))
         print(text)
         return 0 if holds else 1
-    outcomes = ['allow', 'deny', 'invalid', 'error']
-    holds, text = model(out, jar, 'two-requests', config(2, 2, outcomes, SAFETY + LIVENESS))
+    holds, text = model(out, jar, 'two-requests', config(2, 2, SAFETY + LIVENESS))
     print(text, flush=True)
     steps, paths = test_paths(out, jar)
     if args.write:
