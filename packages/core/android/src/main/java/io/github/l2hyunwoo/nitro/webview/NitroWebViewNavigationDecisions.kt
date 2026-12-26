@@ -29,7 +29,7 @@ internal class NitroWebViewNavigationDecisions(
     private var waiting = true
 
     fun resolve(allow: Boolean?) {
-      val answer = allow ?: true
+      val answer = allow ?: false
       synchronized(lock) {
         if (value != null) return
         value = answer
@@ -81,7 +81,7 @@ internal class NitroWebViewNavigationDecisions(
 
   /**
    * Returns whether [url] can load now. [page] identifies the committed document.
-   * [ask] calls `finish` when the hook ran without an immediate answer.
+   * [ask] calls `finish` when the hook ran without an immediate answer. If [ask] throws, the URL is blocked.
    * [reopen] runs if the hook allows the navigation later. Only the main frame can be
    * reopened, so a subframe without an immediate answer stays blocked.
    */
@@ -115,7 +115,7 @@ internal class NitroWebViewNavigationDecisions(
     try {
       ask(answer::resolve, answer::finish)
     } catch (_: Exception) {
-      answer.resolve(null)
+      answer.resolve(false)
     }
     answer.await(timeoutMs)?.let { return it }
     if (isMainFrame) held = current

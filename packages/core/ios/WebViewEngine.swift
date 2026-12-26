@@ -1028,7 +1028,7 @@ final class WebViewEngine:
       complete(true)
       return
     }
-    hook(payload) { allow in complete(allow ?? true) }
+    hook(payload) { allow in complete(allow ?? false) }
   }
 
   static func shouldStartPayload(

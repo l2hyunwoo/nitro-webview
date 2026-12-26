@@ -299,7 +299,7 @@ class HybridNitroWebView(
               .callAsync(request, ShouldStartLoadDecision(Callback.native(resolve)))
               // The JavaScript queue runs this after the microtasks of the hook, so a settled Promise answers first.
               .then { reactContext.runOnJSQueueThread { finish() } }
-              .catch { resolve(null) }
+              .catch { resolve(false) }
           }
         }
     }
