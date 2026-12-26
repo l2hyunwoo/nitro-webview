@@ -107,7 +107,7 @@ values.
 CI uses the `ios-core` profile for iOS. It builds a Release app with an embedded
 JavaScript bundle, then creates a dedicated simulator. The runner launches the app
 with `SIMCTL_CHILD_NITRO_REGRESSION_PROFILE=ios-core`; the AppRegistry root starts
-the checks without Metro or an XCTest UI driver. The runner requires all 29 core
+the checks without Metro or an XCTest UI driver. The runner requires all 30 core
 cases within 180 seconds after launch and stops on the first failure. History and
 download controls use DOM clicks through the production `evaluateJavaScript` API.
 This profile does not verify trusted user gestures.

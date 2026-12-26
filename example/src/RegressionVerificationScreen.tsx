@@ -758,6 +758,10 @@ export function RegressionVerificationScreen({
         'navigation-handler-reject',
         () => Promise.reject(new Error('fixture navigation handler reject')),
       ],
+      [
+        'navigation-handler-no-value',
+        () => undefined as unknown as boolean,
+      ],
     ] as const) {
       tests.push([
         name,
@@ -782,16 +786,21 @@ export function RegressionVerificationScreen({
           );
           check(
             view.decisions.filter(target => target.includes('/target'))
-              .length === 1 && decision.error !== undefined,
-            `target hook did not fail exactly once: ${decision.error ?? 'no error'}`,
+              .length === 1 && decision.allowed === undefined,
+            `target hook did not run exactly once without a boolean: ${JSON.stringify(decision)}`,
           );
-          await ready(view, '/target');
+          // Longer than the Android wait, so a late load would be visible.
+          await delay(650);
           const requests = (await records()).filter(
             request => request.path === '/target',
           );
           check(
-            requests.length === 1 && requests[0]?.method === 'GET',
+            requests.length === 0,
             `failed handler target requests: ${JSON.stringify(requests)}`,
+          );
+          check(
+            view.events.filter(event => event === 'load').length === 1,
+            'blocked navigation emitted another successful load',
           );
           const eventCount = view.events.length;
           await unmount();
@@ -800,7 +809,7 @@ export function RegressionVerificationScreen({
             view.events.length === eventCount,
             'unmount emitted an extra load event after the failed handler',
           );
-          return `target hook failed once (${decision.error}); fail-open loaded one GET target and unmount emitted no extra event`;
+          return `target hook gave no boolean once (${decision.error ?? 'no value'}); no target request and unmount emitted no extra event`;
         },
       ]);
     }
@@ -2368,9 +2377,9 @@ export function RegressionVerificationScreen({
                       };
                       try {
                         const result = view.decide!(request);
-                        return typeof result === 'boolean'
-                          ? settled(result)
-                          : result.then(settled, failed);
+                        return result instanceof Promise
+                          ? result.then(settled, failed)
+                          : settled(result);
                       } catch (error) {
                         return failed(error);
                       }

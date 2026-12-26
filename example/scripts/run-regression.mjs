@@ -31,6 +31,7 @@ const commonCases = [
   'navigation-delayed-false',
   'navigation-handler-throw',
   'navigation-handler-reject',
+  'navigation-handler-no-value',
   'origin-whitelist-block',
   'post-body-once',
   'redirect-once',
