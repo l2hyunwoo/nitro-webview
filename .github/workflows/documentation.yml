@@ -51,18 +51,3 @@ jobs:
           name: documentation-site
           path: website/.vitepress/dist
           retention-days: 7
-
-  # The site has one deployment, and the workflow on main builds both versions.
-  publish:
-    name: Publish from main
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Start the workflow on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run documentation.yml --ref main --repo "$GITHUB_REPOSITORY"
