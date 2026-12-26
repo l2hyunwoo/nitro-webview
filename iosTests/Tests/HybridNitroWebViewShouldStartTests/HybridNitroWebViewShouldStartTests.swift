@@ -202,6 +202,68 @@ import XCTest
       XCTAssertEqual(pending.count, 0)
     }
 
+    /// Every order of up to six calls, with handlers that call back into the manager.
+    /// WebKit raises an exception when a handler runs twice or never.
+    func test_everyShortSequenceCallsEachHandlerOnce() {
+      enum Call: CaseIterable { case park, allowFirst, denySecond, cancelAll }
+      enum Reaction: CaseIterable { case none, resolveAgain, cancelAll, park }
+
+      func check(_ sequence: [Call], _ reaction: Reaction) {
+        let pending = NitroWebViewNavigationDecisions()
+        var ids: [UUID] = []
+        var answers: [[Bool]] = []
+        var expected: [Bool?] = []
+
+        func park(reacting: Bool) {
+          let index = answers.count
+          answers.append([])
+          expected.append(nil)
+          ids.append(pending.park { allow in
+            answers[index].append(allow)
+            guard reacting else { return }
+            switch reaction {
+            case .none: break
+            case .resolveAgain: pending.resolve(ids[index], allow: !allow)
+            case .cancelAll: cancelAll()
+            case .park: park(reacting: false)
+            }
+          })
+        }
+        func resolve(_ index: Int, allow: Bool) {
+          guard index < ids.count else { return }
+          expected[index] = expected[index] ?? allow
+          pending.resolve(ids[index], allow: allow)
+        }
+        func cancelAll() {
+          expected = expected.map { $0 ?? false }
+          pending.cancelAll()
+        }
+
+        for call in sequence {
+          switch call {
+          case .park: park(reacting: true)
+          case .allowFirst: resolve(0, allow: true)
+          case .denySecond: resolve(1, allow: false)
+          case .cancelAll: cancelAll()
+          }
+          XCTAssertEqual(answers, expected.map { $0.map { [$0] } ?? [] }, "\(sequence) \(reaction)")
+        }
+        // Teardown. The handlers it calls can park once more.
+        cancelAll()
+        cancelAll()
+        XCTAssertEqual(answers.map(\.count), ids.map { _ in 1 }, "\(sequence) \(reaction)")
+        XCTAssertEqual(pending.count, 0)
+      }
+
+      var sequences: [[Call]] = [[]]
+      for _ in 1...6 {
+        sequences = sequences.flatMap { sequence in Call.allCases.map { sequence + [$0] } }
+        for sequence in sequences {
+          for reaction in Reaction.allCases { check(sequence, reaction) }
+        }
+      }
+    }
+
     func test_unresolvedDecisionHasNoAndroidTimeout() {
       let pending = NitroWebViewNavigationDecisions()
       var calls: [Bool] = []
