@@ -36,7 +36,8 @@ export type WebViewNavigationType =
  * before the platform commits to a navigation.
  *
  * The public handler returns `boolean | Promise<boolean>`: `true` allows the
- * navigation and `false` silently cancels it. The React component settles the
+ * navigation and `false` silently cancels it. A handler that throws,
+ * rejects, or gives another value also cancels it. The React component settles the
  * result through an internal decision bridge. The payload has no public
  * `lockIdentifier` or decision command.
  *
@@ -402,9 +403,9 @@ export interface NitroWebViewProps extends HybridViewProps {
   /**
    * Internal resolver bridge for requests delivered by the platform navigation
    * hook. The public component accepts boolean or Promise<boolean> and calls
-   * `decision.resolve` after settlement. Undefined indicates a thrown/rejected
-   * callback or invalid result; both platforms allow the request. The completion
-   * object avoids nested function-parameter conversion in Nitrogen 0.35.9.
+   * `decision.resolve` after settlement. Only `true` allows the request:
+   * a thrown/rejected callback or another result resolves `false`, and both
+   * platforms block `undefined`. The completion object avoids nested function-parameter conversion in Nitrogen 0.35.9.
    *
    *   - iOS (WKWebView): wired through
    *     `webView(_:decidePolicyFor:decisionHandler:)`. The native
@@ -418,8 +419,8 @@ export interface NitroWebViewProps extends HybridViewProps {
    *     `shouldOverrideUrlLoading(WebView, WebResourceRequest)`. The native
    *     side uses a nominal 250 ms monotonic budget, starting before callback
    *     invocation and Promise subscription. An in-budget result decides.
-   *     Timeout, interruption and recoverable callback/subscription failure
-   *     allow the request. Late results are ignored. Callback execution and
+   *     Timeout and an interrupted wait allow the request. A callback that
+   *     cannot be called blocks it. Late results are ignored. Callback execution and
    *     OS scheduling cannot be preempted, so total UI delay can exceed 250 ms.
    *
    * When the prop is unset every navigation is allowed (allow-all default).
