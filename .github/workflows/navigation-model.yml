@@ -1,0 +1,54 @@
+name: Navigation model
+
+on:
+  pull_request:
+    branches: [next]
+    paths: &paths
+      - 'scripts/navigation-model/**'
+      - 'packages/core/android/src/main/java/io/github/l2hyunwoo/nitro/webview/NitroWebViewNavigationDecisions.kt'
+      - 'packages/react-native/android/src/test/java/io/github/l2hyunwoo/nitro/webview/NavigationDecisionsReplay.kt'
+      - 'packages/react-native/android/src/test/resources/navigation-decisions-paths.txt'
+      - '.github/workflows/navigation-model.yml'
+  push:
+    branches: [next]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navigation-model-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check the model and its test paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TLA2TOOLS: ${{ github.workspace }}/../tla2tools.jar
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Download TLC 1.7.4
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 10 --max-time 180 \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar --output "$TLA2TOOLS"
+          printf '%s  %s\n' 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88 "$TLA2TOOLS" | sha256sum --check
+
+      - name: Check the model and compare the test paths
+        run: python3 scripts/navigation-model/run.py
+
+      # The runner image includes kotlinc.
+      - name: Find every injected defect
+        run: python3 scripts/navigation-model/run.py --self-test
