@@ -8,25 +8,19 @@ on:
       - 'api/**'
       - '.github/workflows/documentation.yml'
   push:
-    branches: [main, next]
+    branches: [next]
     paths:
       - 'website/**'
       - 'packages/*/src/**'
       - 'api/**'
       - '.github/workflows/documentation.yml'
-  workflow_dispatch:
-    inputs:
-      deploy:
-        description: Deploy the validated main branch to GitHub Pages
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: documentation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -38,6 +32,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          # lastUpdated reads the commit dates.
+          fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
@@ -55,24 +51,18 @@ jobs:
           name: documentation-site
           path: website/.vitepress/dist
           retention-days: 7
-      - name: Upload Pages artifact
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        with:
-          path: website/.vitepress/dist
 
-  deploy:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+  # The site has one deployment, and the workflow on main builds both versions.
+  publish:
+    name: Publish from main
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      actions: write
     steps:
-      - name: Deploy documentation
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Start the workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run documentation.yml --ref main --repo "$GITHUB_REPOSITORY"
