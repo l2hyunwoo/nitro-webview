@@ -87,9 +87,6 @@ test('accepts an origin list and handlers that read the sender', () => {
       'onMessage={(e) => handle(e)}',
       "function handle({ nativeEvent: { sourceOrigin } }: any) { return sourceOrigin === 'https://a.com' }"
     ),
-    'html.tsx': screen(
-      "source={{ html: '<p>' }} onMessage={(e) => save(e.nativeEvent.data)}"
-    ),
     'none.tsx': screen('source={{ uri }}'),
     'other.tsx':
       "import { WebView } from 'react-native-webview'\nexport const A = () => <WebView onMessage={(e) => save(e.nativeEvent.data)} />",
@@ -190,7 +187,46 @@ test('finds the element under another name', () => {
   })
   assert.deepEqual(found, [
     'alias.tsx:2 unchecked-message-origin',
+    'html.tsx:3 inline-html-origin',
     'wrapped.tsx:2 message-origin-unknown',
+  ])
+})
+
+test('counts only reads of the sender, in the right scope', () => {
+  const { found } = check({
+    'quoted.tsx': screen(
+      "onMessage={({ nativeEvent: { 'sourceOrigin': o, data } }) => { if (o === ok) save(data) }}"
+    ),
+    'local.tsx': screen(
+      "onMessage={(e) => { const sourceOrigin = 'x'; save(e.nativeEvent.data) }}"
+    ),
+    'shadow.tsx': screen(
+      'onMessage={(e) => { items.forEach((e) => store(e)) }}'
+    ),
+    'twice.tsx': screen(
+      'onMessage={(e) => { route(e, 0); route(0, e) }}',
+      'function route(a, b) { trust(a) }'
+    ),
+  })
+  assert.deepEqual(found, [
+    'local.tsx:3 unchecked-message-origin',
+    'shadow.tsx:3 unchecked-message-origin',
+    'twice.tsx:3 message-origin-unknown',
+  ])
+})
+
+test('says when an origin list can be missing', () => {
+  const save = 'onMessage={(e) => save(e.nativeEvent.data)}'
+  const { found } = check({
+    'after.tsx': screen(`{...props} allowedMessageOrigins={origins} ${save}`),
+    'before.tsx': screen(`allowedMessageOrigins={origins} ${save} {...props}`),
+    'void.tsx': screen(`allowedMessageOrigins={on ? origins : void 0} ${save}`),
+    'star.ts': "export * from 'nitro-webview'",
+  })
+  assert.deepEqual(found, [
+    'before.tsx:3 message-origin-unknown',
+    'star.ts:1 message-origin-unknown',
+    'void.tsx:3 message-origin-unknown',
   ])
 })
 
