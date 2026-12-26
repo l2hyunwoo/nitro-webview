@@ -33,6 +33,13 @@ jobs:
           persist-credentials: false
           # lastUpdated reads the commit dates.
           fetch-depth: 0
+      - name: Checkout the prerelease docs
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: next
+          path: next
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
@@ -43,7 +50,17 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build and check documentation
         working-directory: website
+        env:
+          NEXT_DOCS: ${{ hashFiles('next/website/.vitepress/site.mts') != '' }}
         run: npm run build
+      # Until the prerelease branch has this site, only the stable docs are published.
+      - name: Build the prerelease docs
+        if: hashFiles('next/website/.vitepress/site.mts') != ''
+        working-directory: next/website
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          mv .vitepress/dist "$GITHUB_WORKSPACE/website/.vitepress/dist/next"
       - name: Upload preview artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
