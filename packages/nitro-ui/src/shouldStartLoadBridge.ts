@@ -6,7 +6,8 @@ import type {
 
 /**
  * Send the settled JS result through a native resolver, never as a return value.
- * A handler that throws or rejects blocks the navigation. Native code allows `undefined`.
+ * Only `true` allows the navigation. A handler that throws, rejects, or settles with
+ * another value blocks it.
  */
 export function createShouldStartLoadBridge(
   handler: OnShouldStartLoadWithRequest
@@ -23,8 +24,7 @@ export function createShouldStartLoadBridge(
       return
     }
     Promise.resolve(result).then(
-      (allow) =>
-        decision.resolve(typeof allow === 'boolean' ? allow : undefined),
+      (allow) => decision.resolve(allow === true),
       () => decision.resolve(false)
     )
   }

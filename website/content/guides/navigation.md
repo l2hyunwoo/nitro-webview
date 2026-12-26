@@ -22,7 +22,7 @@ export default function Browser() {
 }
 ```
 
-The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. A handler that throws or returns a rejected Promise also cancels the request. So does Android when it cannot call the handler. Blocked requests do not emit `onError`.
+The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. Only `true` opens the page: `false` or any other value cancels silently. A handler that throws or returns a rejected Promise also cancels the request. So does Android when it cannot call the handler. Blocked requests do not emit `onError`.
 
 ### Timing
 

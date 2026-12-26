@@ -29,7 +29,7 @@ internal class NitroWebViewNavigationDecisions(
     private var waiting = true
 
     fun resolve(allow: Boolean?) {
-      val answer = allow ?: true
+      val answer = allow ?: false
       synchronized(lock) {
         if (value != null) return
         value = answer

@@ -88,6 +88,16 @@ describe('createShouldStartLoadBridge', () => {
     assert.equal(allow, false)
   })
 
+  it('allows a listed origin through an origin guard', async () => {
+    for (const inner of [undefined, () => true, async () => true]) {
+      const guard = createOriginWhitelistGuard(['https://example.com'], inner)
+      const allow = await new Promise<boolean | undefined>((resolve) => {
+        createShouldStartLoadBridge(guard)(request, { resolve })
+      })
+      assert.equal(allow, true)
+    }
+  })
+
   it('blocks when the handler inside an origin guard throws', async () => {
     const guard = createOriginWhitelistGuard(['https://example.com'], () => {
       throw new Error('callback failed')
@@ -99,22 +109,24 @@ describe('createShouldStartLoadBridge', () => {
   })
 
   for (const value of [undefined, null, 0, 1, 'true', {}, []]) {
-    it(`normalizes a runtime ${JSON.stringify(value)} result to undefined`, async () => {
+    it(`blocks a runtime ${JSON.stringify(value)} result`, async () => {
       const handler = (() => value) as unknown as OnShouldStartLoadWithRequest
       const allow = await new Promise<boolean | undefined>((resolve) => {
         createShouldStartLoadBridge(handler)(request, { resolve })
       })
-      assert.equal(allow, undefined)
+      assert.equal(allow, false)
     })
   }
 
-  it('normalizes an invalid async result to undefined', async () => {
-    const handler = (() =>
-      Promise.resolve('false')) as unknown as OnShouldStartLoadWithRequest
-    const allow = await new Promise<boolean | undefined>((resolve) => {
-      createShouldStartLoadBridge(handler)(request, { resolve })
-    })
-    assert.equal(allow, undefined)
+  it('blocks an async result that is not a boolean', async () => {
+    for (const value of [undefined, 'true']) {
+      const handler = (() =>
+        Promise.resolve(value)) as unknown as OnShouldStartLoadWithRequest
+      const allow = await new Promise<boolean | undefined>((resolve) => {
+        createShouldStartLoadBridge(handler)(request, { resolve })
+      })
+      assert.equal(allow, false)
+    }
   })
 
   it('settles the native resolver once even when a thenable settles repeatedly', async () => {

@@ -39,6 +39,9 @@ const last = (name: string) => events(name).at(-1)?.nativeEvent
 type Decision = boolean | Promise<boolean>
 const later = (allow: boolean) => () => fetch(`${SERVER}/log`).then(() => allow)
 const answers: Record<string, () => Decision> = {
+  '/nav/no-value': () => undefined as unknown as boolean,
+  '/nav/async-no-value': () =>
+    Promise.resolve(undefined) as unknown as Promise<boolean>,
   '/blocked': () => false,
   '/nav/denied': () => false,
   '/nav/denied-later': later(false),
@@ -55,8 +58,10 @@ const answers: Record<string, () => Decision> = {
   // Slower than the longest wait of the Android engine.
   '/nav/stale': () => sleep(500).then(() => true),
 }
-const answer = (event: { url: string }): Decision =>
-  answers[event.url.replace(/^https?:\/\/[^/]+/, '')]?.() ?? true
+const answer = (event: { url: string }): Decision => {
+  const handler = answers[event.url.replace(/^https?:\/\/[^/]+/, '')]
+  return handler ? handler() : true
+}
 let decide = answer
 
 /** Spread into the WebView under test. */
@@ -314,6 +319,14 @@ export async function runEvents(
   await check(
     'effect:lateRejectionBlocks',
     () => expectBlocked(`${SERVER}/nav/failed-later`),
+    () => true
+  )
+  await check(
+    'effect:missingValueBlocks',
+    async () => {
+      await expectBlocked(`${SERVER}/nav/no-value`)
+      await expectBlocked(`${SERVER}/nav/async-no-value`)
+    },
     () => true
   )
   // A handler set on the hybrid ref skips the component's bridge, so the native call itself fails.

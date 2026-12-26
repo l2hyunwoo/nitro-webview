@@ -22,7 +22,7 @@ export default function Browser() {
 }
 ```
 
-공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `false`는 요청을 취소합니다. 핸들러가 예외를 던지거나 거부된 Promise를 반환해도 취소합니다. Android는 핸들러를 호출하지 못했을 때도 취소합니다. 취소한 요청은 `onError`를 보내지 않습니다.
+공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `true`일 때만 페이지를 엽니다. `false`나 다른 값은 요청을 취소합니다. 핸들러가 예외를 던지거나 거부된 Promise를 반환해도 취소합니다. Android는 핸들러를 호출하지 못했을 때도 취소합니다. 취소한 요청은 `onError`를 보내지 않습니다.
 
 ### 응답 시간 {#timing}
 
