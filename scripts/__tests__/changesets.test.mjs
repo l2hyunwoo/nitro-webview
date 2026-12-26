@@ -23,7 +23,6 @@ const docs = [
   'README.md',
   'website/content/start/installation.md',
   'website/content/ko/start/installation.md',
-  'website/.vitepress/theme/Layout.vue',
 ]
 const bump = release.jobs['create-version-commit'].steps.find(
   (step) => step.id === 'bump'

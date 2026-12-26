@@ -3,11 +3,12 @@ import { readFile, readdir } from 'node:fs/promises'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { siteUrl } from '../.vitepress/site.mts'
 
 const website = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(website, '.vitepress/dist')
 const content = resolve(website, 'content')
-const base = '/nitro-webview/'
+const base = new URL(siteUrl).pathname
 
 async function files(directory, suffix) {
   const result = []
@@ -119,6 +120,34 @@ for (const [path, html] of pages) {
   }
 }
 assert(pages.size >= sources.length + 1, 'Missing built pages or 404 page.')
+
+// The AI text uses absolute links to the Markdown copies.
+const { version } = JSON.parse(
+  await readFile(resolve(website, '../package.json'), 'utf8')
+)
+for (const suffix of ['.md', '.txt'])
+  for (const path of await files(dist, suffix)) {
+    const text = (await readFile(path, 'utf8')).replace(
+      /^```[\s\S]*?^```$|`[^`\n]+`/gm,
+      ''
+    )
+    assert(text.includes(version), `${path} must name the current version`)
+    for (const [, href] of text.matchAll(/\]\((https?:[^)\s]+)\)/g)) {
+      if (!href.startsWith(siteUrl)) continue
+      const url = new URL(href)
+      const target = resolve(
+        dist,
+        decodeURIComponent(url.pathname.slice(base.length))
+      )
+      await readFile(target)
+      const html = target.replace(/\.md$/, '.html')
+      if (url.hash && pages.has(html))
+        assert(
+          ids.get(html).has(decodeURIComponent(url.hash.slice(1))),
+          `Missing anchor ${href} in ${path}`
+        )
+    }
+  }
 console.log(
   `${sources.length} bilingual pages, all native props/methods, and ${links} built links/assets passed.`
 )
