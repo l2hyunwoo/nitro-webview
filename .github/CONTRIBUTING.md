@@ -47,7 +47,7 @@ node scripts/ci/local.mjs sign <result directory> --key ~/.ssh/nitro-webview-ci
 node scripts/ci/local.mjs upload <result directory>
 ```
 
-- `run` uses a new checkout, empty caches and the versions in `scripts/ci/.tool-versions`. It needs Apple silicon, that Xcode and `gh`. If builds on the Mac share a queue, pass its command with `--slot` and its directory with `--queue`. A run that still waits in the queue stops when GitHub finishes first.
+- `run` uses a new checkout, an empty home directory and the versions in `scripts/ci/.tool-versions`. It needs Apple silicon, that Xcode and `gh`. If builds on the Mac share a queue, pass its command with `--slot` and its directory with `--queue`. A run that still waits in the queue stops when GitHub finishes first.
 - `sign` must be run by hand in a terminal. It shows the repository, commit, version and result from the file that it signs, and asks for confirmation. Only then does the Touch ID window open.
 - `upload` adds the result and the log to the `ci-evidence` branch. **Require CI** reads it within a minute. If that job has already stopped, rerun the failed jobs of **Publish next**. The commit status `macOS (local)` is only for readers.
 

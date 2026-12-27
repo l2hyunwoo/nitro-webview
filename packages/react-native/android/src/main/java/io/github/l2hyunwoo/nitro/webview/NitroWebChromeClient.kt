@@ -62,11 +62,6 @@ fun interface ActivityResolver {
  * [FileProvider.getUriForFile] is supplied as the capture output; the
  * FileProvider entry is declared in the library AndroidManifest.xml and
  * mapped by `res/xml/file_provider_paths.xml`.
- *
- * The legacy [hostActivity] property remains for backward compatibility
- * with call sites that wish to override the resolver imperatively (e.g. via
- * a late-binding setter on the hybrid view). When non-null it shadows the
- * [activityResolver] result.
  */
 open class NitroWebChromeClient(
   private val context: Context,
@@ -76,18 +71,9 @@ open class NitroWebChromeClient(
    * hybrid view so the call can be routed through React Native's
    * `ReactContext.startActivityForResult`, which guarantees that
    * `onActivityResult` is forwarded to every registered
-   * `ActivityEventListener`. The legacy default falls back to
-   * `Activity.startActivityForResult` for tests / standalone usage.
+   * `ActivityEventListener`.
    */
-  private val chooserLauncher: (Intent, Int) -> Boolean = { intent, code ->
-    val activity = activityResolver.resolveActivity()
-    if (activity != null) {
-      activity.startActivityForResult(intent, code)
-      true
-    } else {
-      false
-    }
-  },
+  private val chooserLauncher: (Intent, Int) -> Boolean,
   private val webViewProvider: () -> View? = { null },
   permissionRequest: RuntimePermissionRequest = { _, _, _, _ -> false },
 ) : WebChromeClient() {
@@ -119,15 +105,6 @@ open class NitroWebChromeClient(
 
   override fun onHideCustomView() = fullscreenVideo.hide()
 
-  /**
-   * Optional explicit override for the resolved Activity. When non-null,
-   * this value wins over [activityResolver]; when null the resolver is
-   * consulted. Existing call sites that construct the client without an
-   * [activityResolver] continue to work by assigning this property after
-   * construction.
-   */
-  var hostActivity: Activity? = null
-
   internal val permissions =
     NitroWebViewPermissions(context, { currentHostActivity() }, permissionRequest)
 
@@ -142,18 +119,7 @@ open class NitroWebChromeClient(
 
   override fun onGeolocationPermissionsHidePrompt() = permissions.cancelLocation()
 
-  /**
-   * Convenience secondary constructor preserving the historical
-   * `(context, hostActivity)` shape. Internally seeds the explicit
-   * [hostActivity] override; the [activityResolver] property is set to a
-   * sentinel that defers to that override.
-   */
-  constructor(context: Context, hostActivity: Activity?) : this(
-    context = context,
-    activityResolver = ActivityResolver { hostActivity },
-  ) {
-    this.hostActivity = hostActivity
-  }
+  private fun currentHostActivity(): Activity? = if (disposed) null else activityResolver.resolveActivity()
 
   /**
    * New-window hook. When non-null, `window.open` / `target=_blank` requests
@@ -225,9 +191,6 @@ open class NitroWebChromeClient(
     child.destroy()
   }
 
-  /** Resolve the effective host Activity for the next chooser invocation. */
-  private fun currentHostActivity(): Activity? = if (disposed) null else hostActivity ?: activityResolver.resolveActivity()
-
   private var pendingCallback: ValueCallback<Array<Uri>>? = null
   private var pendingCaptureUri: Uri? = null
 
@@ -241,17 +204,16 @@ open class NitroWebChromeClient(
   internal fun dispose() {
     if (disposed) return
     disposed = true
-    clearCallbacksAndHost()
+    clearCallbacks()
     cancelFileChooser()
     permissions.dispose()
     fullscreenVideo.hide()
     destroyChildWindows()
   }
 
-  private fun clearCallbacksAndHost() {
+  private fun clearCallbacks() {
     onLoadProgress = null
     onOpenWindow = null
-    hostActivity = null
   }
 
   private fun destroyChildWindows() {
@@ -313,22 +275,7 @@ open class NitroWebChromeClient(
       false
     }
 
-  /**
-   * Launches the chooser through the resolved host Activity. Extracted as an
-   * `internal open` seam so unit tests can substitute a deterministic
-   * implementation without instantiating a real [android.app.Activity]
-   * (the JVM android stub jar rejects construction of `Activity`).
-   *
-   * The default implementation consults [currentHostActivity]:
-   *
-   *  - returns `false` when no host Activity is currently available — the
-   *    caller is responsible for invoking `onReceiveValue(null)` on the
-   *    pending callback;
-   *  - calls [Activity.startActivityForResult] with
-   *    [FILE_CHOOSER_REQUEST_CODE] and returns `true` on success;
-   *  - propagates any [Throwable] from the platform call so
-   *    [onShowFileChooser] can apply unified failure cleanup.
-   */
+  /** Unit tests override this to choose the launch result. */
   internal open fun launchChooser(chooser: Intent): Boolean = chooserLauncher(chooser, FILE_CHOOSER_REQUEST_CODE)
 
   /**
@@ -378,30 +325,6 @@ open class NitroWebChromeClient(
     if (allowMultiple) {
       intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
     }
-    return intent
-  }
-
-  /**
-   * Canonical builder shape for the GET_CONTENT chooser intent.
-   *
-   * Builds an [Intent] with `ACTION_GET_CONTENT`, `CATEGORY_OPENABLE`, type
-   * set to `*` + `/` + `*`, and unconditional `EXTRA_MIME_TYPES` /
-   * `EXTRA_ALLOW_MULTIPLE` extras so downstream consumers and unit tests can
-   * rely on both extras being present regardless of input. The richer,
-   * conditional pathway used by the live chooser flow is preserved in the
-   * sibling [buildContentIntent] overload above; this overload exists so
-   * the canonical shape can be exercised verbatim by tests and embedded
-   * callers without dragging in MIME-pre-filtering side-effects.
-   */
-  internal fun buildContentIntent(fileChooserParams: WebChromeClient.FileChooserParams): Intent {
-    val intent = Intent(Intent.ACTION_GET_CONTENT)
-    intent.addCategory(Intent.CATEGORY_OPENABLE)
-    intent.type = "*/*"
-    intent.putExtra(Intent.EXTRA_MIME_TYPES, fileChooserParams.acceptTypes)
-    intent.putExtra(
-      Intent.EXTRA_ALLOW_MULTIPLE,
-      fileChooserParams.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE,
-    )
     return intent
   }
 

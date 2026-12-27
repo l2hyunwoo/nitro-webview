@@ -68,6 +68,7 @@ export function cleanEnv(work, source = process.env) {
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Whole words only, so the public repository name stays readable.
+// A path can follow a compiler flag without a space, as in -I/path.
 export function redact(text, secrets) {
   return secrets
     .filter(([value]) => value)
@@ -76,7 +77,7 @@ export function redact(text, secrets) {
       (result, [value, label]) =>
         result.replace(
           new RegExp(
-            `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
+            `${value.startsWith('/') ? '' : '(?<![\\p{L}\\p{N}])'}${escape(value)}(?![\\p{L}\\p{N}])`,
             'giu'
           ),
           label
@@ -85,7 +86,7 @@ export function redact(text, secrets) {
     )
 }
 
-function personalValues(work) {
+export function personalValues(work) {
   const optional = (command, args) => {
     try {
       return output(command, args, { stdio: ['ignore', 'pipe', 'ignore'] })
@@ -95,6 +96,8 @@ function personalValues(work) {
   }
   return [
     [work, '<work>'],
+    // Some tools print the temporary directory without /private.
+    [work.replace(/^\/private/, ''), '<work>'],
     [homedir(), '<home>'],
     [userInfo().username, '<user>'],
     [optional('id', ['-F']), '<name>'],
