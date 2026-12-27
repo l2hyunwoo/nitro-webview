@@ -12,7 +12,12 @@
     },
     "./package.json": "./package.json"
   },
+  "bin": {
+    "nitro-webview": "./bin/cli.js"
+  },
   "files": [
+    "bin",
+    "skills",
     "CHANGELOG.md",
     "README.md",
     "src",
