@@ -45,10 +45,14 @@ function unwrap(node) {
 /** The function that `key` names in an object literal or a class, or null. */
 function memberFunction(owner, key) {
   const members = owner.properties ?? owner.body?.body ?? []
-  const member = members.find(
-    (item) => item.key && source.keyName(item) === key
+  // A later spread or computed key can replace the member.
+  const member = members.findLast(
+    (item) =>
+      item.type === 'SpreadElement' ||
+      (item.computed && item.key.type !== 'StringLiteral') ||
+      (item.key && source.keyName(item) === key)
   )
-  if (!member) return null
+  if (!member?.key || source.keyName(member) !== key) return null
   return source.isFunction(member) ? member : unwrap(member.value)
 }
 
@@ -311,13 +315,12 @@ function findProblems(root) {
         const onMessage = attribute('onMessage')
         const allowed = attribute('allowedMessageOrigins')
         const origins = allowed?.value?.expression
-        const isInline = isInlineHtml(
-          attribute('source'),
-          ancestors,
-          definitionOf
-        )
+        const page = attribute('source')
+        const isInline = isInlineHtml(page, ancestors, definitionOf)
         if (limitsSenders(origins) && isFinal(allowed)) {
-          if (onMessage && isInline && !spread) report(onMessage, 'inline')
+          if (isInline && isFinal(page) && isFinal(onMessage)) {
+            report(onMessage, 'inline')
+          }
           return
         }
         if (!onMessage && !spread) return
