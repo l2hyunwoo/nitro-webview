@@ -84,6 +84,7 @@ Event props and `hybridRef` accept plain functions. Existing `callback(...)` cal
 - [Props](https://l2hyunwoo.github.io/nitro-webview/reference/props.html), [methods](https://l2hyunwoo.github.io/nitro-webview/reference/methods.html), and [events](https://l2hyunwoo.github.io/nitro-webview/reference/events.html)
 - [Platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platforms.html), [permissions](https://l2hyunwoo.github.io/nitro-webview/guides/permissions.html), and [downloads and uploads](https://l2hyunwoo.github.io/nitro-webview/guides/downloads.html)
 - [Migration from react-native-webview or 0.1](https://l2hyunwoo.github.io/nitro-webview/guides/migration.html) and [release notes](https://github.com/l2hyunwoo/nitro-webview/releases)
+- [Skill for coding agents](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#coding-agents): `npx skills sync`
 
 ## Development
 
