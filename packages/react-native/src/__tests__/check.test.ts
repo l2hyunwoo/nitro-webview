@@ -236,6 +236,10 @@ test('follows names that are assigned more than once', () => {
       'source={{ uri }} onMessage={first}',
       'let first, second; first = second; second = first'
     ),
+    'later.tsx': `${SAMPLE}
+let handler = (e) => e.nativeEvent.sourceOrigin === ok && save(e)
+export const B = () => <NitroWebView source={{ uri }} onMessage={handler} />
+handler = (e) => save(e.nativeEvent.data)`,
     'saved.tsx': screen(
       'render={<Saved source={{ uri }} onMessage={(e) => save(e.nativeEvent.data)} />}',
       'let Now = Web; const Saved = Now; Now = Other'
@@ -243,8 +247,10 @@ test('follows names that are assigned more than once', () => {
   })
   assert.deepEqual(errors, [])
   assert.deepEqual(found, [
+    'later.tsx:2 unchecked-message-origin',
     'saved.tsx:3 unchecked-message-origin',
     'cycle.tsx:3 message-origin-unknown',
+    'later.tsx:5 message-origin-unknown',
   ])
 })
 
@@ -257,6 +263,12 @@ test('does not trust a sender that the message names', () => {
     'optional.tsx': screen(
       'source={{ uri }} onMessage={(e) => { if (e?.nativeEvent?.sourceOrigin === ok) save(e) }}'
     ),
+    'before.tsx': screen(
+      'source={{ uri }} onMessage={(e) => { let v = e.nativeEvent; if (v.sourceOrigin !== ok) return; v = JSON.parse(v.data); save(v) }}'
+    ),
+    'replaced.tsx': screen(
+      'source={{ uri }} onMessage={(e) => { let v = e.nativeEvent; v = JSON.parse(v.data); if (v.sourceOrigin === ok) save(v) }}'
+    ),
     'keys.tsx': screen(
       `source={{ uri }} onMessage={(e) => { ${read} const { sourceOrigin } = m; if (sourceOrigin === ok) save(m) }}`
     ),
@@ -267,6 +279,7 @@ test('does not trust a sender that the message names', () => {
   assert.deepEqual(found, [
     'keys.tsx:3 message-origin-unknown',
     'member.tsx:3 message-origin-unknown',
+    'replaced.tsx:3 message-origin-unknown',
   ])
 })
 

@@ -26,7 +26,7 @@ const PROBLEMS = {
     rule: 'inline-html-origin',
     severity: 'info',
     message:
-      'Inline HTML without `baseUrl` has the origin "null". If the WebView opens another page, that page can send messages too.',
+      'Inline HTML without `baseUrl` has the origin "null", which `allowedMessageOrigins` cannot match. Without a list, other pages that the WebView opens can send messages too.',
     fix: 'Set `source.baseUrl` to an HTTPS origin that you own and list that origin in `allowedMessageOrigins`.',
   },
 }
@@ -100,9 +100,12 @@ function trackEvent(
 ) {
   const events = new Set()
   const originKeys = new Set()
+  const replacedAt = new Map()
   const isEvent = (node, ancestors) => {
-    if (node.type === 'Identifier')
-      return events.has(bindingOf(node, ancestors))
+    if (node.type === 'Identifier') {
+      const binding = bindingOf(node, ancestors)
+      return events.has(binding) && !(node.start >= replacedAt.get(binding))
+    }
     if (source.isCast(node)) return isEvent(node.expression, ancestors)
     return (
       source.isMember(node) &&
@@ -137,8 +140,11 @@ function trackEvent(
       if (type === 'VariableDeclarator' && init && isEvent(init, ancestors)) {
         bind(id, ancestors)
       }
-      if (type === 'AssignmentExpression' && isEvent(right, ancestors)) {
-        bind(left, ancestors)
+      if (type !== 'AssignmentExpression') return
+      const binding = bindingOf(left, ancestors)
+      if (isEvent(right, ancestors)) bind(left, ancestors)
+      else if (events.has(binding) && !replacedAt.has(binding)) {
+        replacedAt.set(binding, right.end)
       }
     },
     outer
@@ -305,7 +311,15 @@ function findProblems(root) {
         const onMessage = attribute('onMessage')
         const allowed = attribute('allowedMessageOrigins')
         const origins = allowed?.value?.expression
-        if (limitsSenders(origins) && isFinal(allowed)) return
+        const isInline = isInlineHtml(
+          attribute('source'),
+          ancestors,
+          definitionOf
+        )
+        if (limitsSenders(origins) && isFinal(allowed)) {
+          if (onMessage && isInline && !spread) report(onMessage, 'inline')
+          return
+        }
         if (!onMessage && !spread) return
         const state = onMessage
           ? handlerState(onMessage.value?.expression, ancestors, resolver)
@@ -314,9 +328,7 @@ function findProblems(root) {
         const isUnsure =
           spread || (origins && !isUndefined(origins)) || state === 'checked'
         if (isUnsure) report(onMessage ?? spread, 'unknown')
-        else if (isInlineHtml(attribute('source'), ancestors, definitionOf)) {
-          report(onMessage, 'inline')
-        } else report(onMessage, state)
+        else report(onMessage, isInline ? 'inline' : state)
       })
     }
   )
