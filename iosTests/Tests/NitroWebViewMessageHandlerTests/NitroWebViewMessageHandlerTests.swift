@@ -74,7 +74,10 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
     for invalid in ["*", "https://*.test", "https://trusted.test/path", "https://u@trusted.test",
       "https://trusted.test?q=1", "https://trusted.test#x", "file:///tmp", "https://trusted.test:0", "https://trusted.test:65536",
       "https://trusted.test:9999999999999999999999999999999999", "https://trusted.test:",
-      "https://[::1]:9999999999999999999999999999999999", "https://[::1]:"] {
+      "https://[::1]:9999999999999999999999999999999999", "https://[::1]:",
+      "https://bücher.test:0", "https://bücher.test:65536", "https://bücher.test:",
+      "https://bücher.test:9999999999999999999999999999999999", "https://bücher.test:9999999999999999999999999999999999/",
+      "https://bücher.test\u{0D4E}:", "https://bücher.test\u{0D4E}:9999999999999999999999999999999999"] {
       let policy = ["https://trusted.test", invalid]
       XCTAssertNotNil(NitroWebViewMessagePolicy.Compiled(policy).error, invalid)
       XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(policy).allows("https://trusted.test"), invalid)
@@ -82,6 +85,8 @@ final class NitroWebViewMessageHandlerTests: XCTestCase {
     XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(["https://trusted.test"]).allows("null"))
     XCTAssertFalse(NitroWebViewMessagePolicy.Compiled(["https://trusted.test"]).allows(nil))
     XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("HTTPS://Trusted.Test:443/"), "https://trusted.test")
+    XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("https://bücher.test:443/"), "https://xn--bcher-kva.test")
+    XCTAssertEqual(NitroWebViewMessagePolicy.canonicalOrigin("https://bücher.test:65535"), "https://xn--bcher-kva.test:65535")
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "http", host: "::1", port: 8098), "http://[::1]:8098")
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "https", host: "trusted.test", port: 0), "https://trusted.test")
     XCTAssertEqual(NitroWebViewMessagePolicy.senderOrigin(scheme: "file", host: "", port: 0), "null")
