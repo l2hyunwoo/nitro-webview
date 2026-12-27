@@ -251,6 +251,7 @@ handler = (e) => save(e.nativeEvent.data)`,
     'saved.tsx:3 unchecked-message-origin',
     'cycle.tsx:3 message-origin-unknown',
     'later.tsx:5 message-origin-unknown',
+    'saved.tsx:2 message-origin-unknown',
   ])
 })
 
