@@ -24,9 +24,40 @@
 - iOS에서는 CocoaPods 대신 Swift Package Manager로 연결합니다. `npx react-native spm add --deintegrate`로 앱을 전환하세요. 자세한 내용은 [설치](../start/installation.md#ios)에 있습니다. 최소 버전은 iOS 16입니다.
 - `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다. Nitro Modules 1.0에는 `callback`이 없으니 `react-native-nitro-modules`에서 가져오던 코드는 지우세요.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
+- 컴포넌트가 내부에서 쓰던 helper는 더 이상 export하지 않습니다. [제거된 export](#removed-exports)를 확인하세요.
 - Android에서 `setTimeout`, `fetch`, 네이티브 코드를 기다린 탐색 응답도 적용됩니다. 0.x는 250ms 뒤에 탐색을 허용했습니다. 1.0은 응답이 올 때까지 탐색을 막으므로, 끝나지 않는 Promise는 페이지를 열지 않습니다. [늦은 응답](./navigation.md#late-answers)을 확인하세요.
+- 탐색 핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 막습니다. Android는 핸들러를 호출하지 못했을 때도 막습니다. 0.x는 이런 요청을 허용했습니다. 이전처럼 허용하려면 핸들러에서 오류를 잡아 `true`를 반환하세요.
+- 탐색 핸들러의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. `return`이 없는 핸들러의 `undefined`처럼 다른 값이면 두 플랫폼 모두 요청을 막습니다. 0.x는 boolean이 아닌 값을 허용했습니다. 페이지를 열어야 하는 모든 경로에서 `true`를 반환하세요.
 
 `nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
+
+### 제거된 export {#removed-exports}
+
+0.x에서 export했지만 컴포넌트를 쓰는 데는 필요 없던 helper와 타입입니다.
+
+| 제거된 항목 | 대신 쓸 것 |
+| --- | --- |
+| `buildPostMessageScript`, `encodeJsStringLiteral` | Ref의 [`postMessage()`](../reference/methods.md) |
+| `BRIDGE_NAME` | 문자열 `'ReactNativeWebView'` |
+| `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | 없음. 페이지 bridge는 컴포넌트가 설치합니다 |
+| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload` | `onLoadStart`, `onLoad`, `onLoadEnd` prop |
+| `OnLoadStart`, `OnLoad`, `OnLoadEnd` | `NonNullable<NitroWebViewProps['onLoadStart']>`. 나머지 prop도 같은 방식입니다 |
+| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | `source` prop. Source 종류는 `isUriSource`, `isHtmlSource`로 구분합니다 |
+| `BlobDownloadRequest`, `BlobDownloadResult` | `onFileDownload` prop |
+
+## 0.3.0에서 0.3.2로 전환 {#from-0-3-0-to-0-3-2}
+
+0.3.2에는 Nitro Modules `^0.37.2`가 필요합니다. `nitro-webview`와 `react-native-nitro-modules`를 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native peer 범위는 `>=0.88.0 <0.90.0`으로 넓어져 0.88을 유지해도 되고 0.89로 올려도 됩니다. React 범위는 `^19.3.0` 그대로입니다.
+
+iOS에서 0.x는 여전히 CocoaPods로만 연결합니다. React Native 0.89로 만든 새 앱은 Swift Package Manager를 기본으로 사용합니다. 앱이 Swift Package Manager를 쓴다면 먼저 [CocoaPods로 전환](https://l2hyunwoo.github.io/nitro-webview/ko/start/installation.html#ios)하세요.
+
+Prop·메서드·TypeScript 타입은 같습니다. 달라지는 동작은 다음과 같습니다.
+
+- `originMatches`, `createOriginWhitelistGuard`, `wrapWithOriginWhitelist`가 origin을 엄격하게 해석합니다. 0.3.0까지는 조작된 URL의 origin이 허용 목록에 없어도 검사를 통과할 수 있었습니다. 자세한 내용은 [보안 권고](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9)에 있습니다. `http`와 `https` origin 패턴은 바꾸지 않아도 됩니다. Custom scheme은 이제 host까지 origin으로 비교하므로, 모든 host를 허용하려면 `myapp://` 대신 `myapp://*`로 쓰세요. Nitro Modules를 아직 올릴 수 없다면 `nitro-webview@0.3.1`을 사용하세요. 이 수정이 들어 있고 peer 범위는 0.3.0과 같습니다.
+- Android에서 페이지를 로드하는 중에 `source`가 바뀌면, 로드에 성공한 새 페이지의 `onLoadStart`, `onLoad`, `onLoadEnd`가 이 순서로 한 번씩 발생합니다. 중단된 페이지의 이벤트에 새 페이지의 URL이 들어가지 않습니다.
+- 53, 58 같은 오래된 Android System WebView에서도 `injectedJavaScriptBeforeContentLoaded`가 페이지마다 한 번 실행되고, `onNavigationStateChange`가 `history.pushState`와 `history.replaceState`를 알립니다. 다만 스크립트가 [페이지 자체 스크립트보다 늦게 실행](./javascript.md#run-on-every-navigation)될 수 있고, 라이브러리 스크립트가 실행되기 전의 history 호출은 알리지 않습니다. HTML `source`를 `reload()`할 때도 로드 이벤트가 발생하고 `injectedJavaScript`가 다시 실행됩니다.
+
+Android에서 빠진 이벤트나 스크립트를 앱에서 따로 처리했다면 같은 작업이 두 번 실행되지 않는지 확인하세요. 오래된 WebView에서 스크립트가 늦게 실행되는 경우에 대비한 코드는 남겨 두세요.
 
 ## 0.2.2에서 0.3.0으로 전환 {#from-0-2-2-to-0-3-0}
 

@@ -1,6 +1,6 @@
 # Utilities
 
-The package root exports helpers alongside the component. Most apps only need `NitroWebView` and the navigation helpers. Several helpers below are internal and can change in any version; see [stability](./stability.md).
+The package root exports helpers alongside the component. Most apps only need `NitroWebView` and the navigation helpers. See [stability](./stability.md) for what can change.
 
 ## Callbacks and navigation
 
@@ -14,22 +14,8 @@ The package root exports helpers alongside the component. Most apps only need `N
 
 The helper accepts `*`, not regular expressions. An empty pattern list blocks all. Invalid URLs do not match. Default ports normalize through the URL parser. These patterns differ from the **exact-origin** message/media lists.
 
-## Source conversion
+## Source checks
 
-`isHtmlSource`, `isUriSource`, `normalizeHtmlSource`, and `sourceToCommand` normalize sources or produce `NativeViewCommand` values. The command variants are `LoadUrlCommand` and `LoadHtmlCommand`.
-
-These helpers do not load a native view themselves or bypass native source/header validation.
-
-## Event dispatchers
-
-`createLoadStartDispatcher`, `createLoadDispatcher`, and `createLoadEndDispatcher` adapt native payloads and deduplicate by `navigationId`. Load-end payloads include `LoadEndOutcome`. These are low-level helpers; normal consumers use component event props.
-
-## Bridge scripts
-
-`BRIDGE_NAME` and `ANDROID_NATIVE_BRIDGE_NAME` name the page/native bridge endpoints. `buildBridgeScript`, `buildPostMessageScript`, and `encodeJsStringLiteral` construct or escape scripts. `evaluateBridgeScript` evaluates a script against a supplied sandbox, primarily for host tests.
-
-Bridge construction helpers do not register a native WebView listener or prove sender identity. Never expose a privileged action based only on page JSON.
-
-`BlobDownloadRequest` / `BlobDownloadResult` and the sandbox contracts are exported types. The component manages its own blob reader; these types are not a standalone download method.
+`isUriSource(source)` is `true` when `source` has a non-empty string `uri`. `isHtmlSource(source)` is `true` when it has a string `html`. They do not check headers, methods, or bodies; the native view does that when it loads.
 
 See [types](./types.md) for all package-root type excerpts. Internal declarations that are not exported from `src/index.ts` are not public entry points.

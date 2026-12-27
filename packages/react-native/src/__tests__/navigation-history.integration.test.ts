@@ -1,10 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-  createLoadEndDispatcher,
-  type NativeLoadEndPayload,
-} from '../events.ts'
 import type {
   NitroWebViewMethods,
   WebViewNavigationState,
@@ -26,9 +22,9 @@ function createHybridRef(): HybridRefContainer {
  * are no-ops at the ends.
  */
 class FakeNavigableWebView implements NitroWebViewMethods {
-  private readonly dispatchLoadEnd: (payload: NativeLoadEndPayload) => void
-
-  private nextNavigationId = 1
+  private readonly onLoadEnd: (event: {
+    nativeEvent: WebViewNavigationState
+  }) => void
 
   private readonly history: string[] = []
   private cursor = -1
@@ -36,7 +32,7 @@ class FakeNavigableWebView implements NitroWebViewMethods {
   constructor(opts: {
     onLoadEnd: (event: { nativeEvent: WebViewNavigationState }) => void
   }) {
-    this.dispatchLoadEnd = createLoadEndDispatcher(opts.onLoadEnd)
+    this.onLoadEnd = opts.onLoadEnd
   }
 
   goBack(): void {
@@ -67,8 +63,7 @@ class FakeNavigableWebView implements NitroWebViewMethods {
 
   /**
    * Append `url` to the history stack (truncating any forward entries),
-   * advance the cursor, and fire `onLoadEnd` through the production
-   * dispatcher so the caller observes the transition.
+   * advance the cursor, and fire `onLoadEnd` so the caller observes the transition.
    */
   simulateLoad(url: string): void {
     // Canonical browser-history rule: a new load past the cursor truncates
@@ -96,10 +91,7 @@ class FakeNavigableWebView implements NitroWebViewMethods {
 
   private emitLoadEnd(): void {
     const url = this.history[this.cursor] ?? ''
-    const navigationId = this.nextNavigationId++
-    const payload: NativeLoadEndPayload = {
-      navigationId,
-      outcome: 'success',
+    const nativeEvent: WebViewNavigationState = {
       url,
       title: '',
       loading: false,
@@ -107,7 +99,7 @@ class FakeNavigableWebView implements NitroWebViewMethods {
       canGoForward: this.canGoForward(),
     }
     // Microtask hop mirrors native asynchrony.
-    queueMicrotask(() => this.dispatchLoadEnd(payload))
+    queueMicrotask(() => this.onLoadEnd({ nativeEvent }))
   }
 }
 

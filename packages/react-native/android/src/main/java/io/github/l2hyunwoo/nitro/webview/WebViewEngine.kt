@@ -1,7 +1,6 @@
 package io.github.l2hyunwoo.nitro.webview
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -165,8 +164,7 @@ class WebViewEngine(
    * resolved lazily through an [ActivityResolver] that asks
    * [WebViewEngineHost.currentActivity] at each chooser invocation, so the
    * client keeps working after configuration changes that swap the host
-   * Activity. Callers may still override via
-   * [NitroWebChromeClient.hostActivity] for tests / late binding.
+   * Activity.
    */
   internal val webChromeClient: NitroWebChromeClient =
     NitroWebChromeClient(
@@ -326,11 +324,8 @@ class WebViewEngine(
 
   // endregion
 
+  /** Injected on every page load by the onPageFinished hook below. */
   var injectedJavaScript: String? = null
-    set(value) {
-      field = value
-      // Re-injects on every page load via onPageFinished hook below.
-    }
 
   /**
    * JS injected before the page's own scripts run, on every main-frame
@@ -781,15 +776,6 @@ class WebViewEngine(
     resultCode: Int,
     data: android.content.Intent?,
   ): Boolean = webChromeClient.handleFileChooserResult(requestCode, resultCode, data)
-
-  /**
-   * Late-binding setter for the host Activity. Useful when the WebView is
-   * created before the Activity is attached (or
-   * [WebViewEngineHost.currentActivity] was null at construction time).
-   */
-  fun bindHostActivity(activity: Activity?) {
-    if (!destroyed) webChromeClient.hostActivity = activity
-  }
 
   private fun applySource(source: WebViewSource) {
     navigationDecisions.cancel()
@@ -1403,15 +1389,13 @@ class WebViewEngine(
 
     /**
      * @JavascriptInterface name for the SPA history sink. Must match
-     * `ANDROID_HISTORY_SHIM_NAME` in `bridgeScript.ts` and the sink the
-     * injected [HISTORY_SHIM_SCRIPT] posts to.
+     * the sink the injected [HISTORY_SHIM_SCRIPT] posts to.
      */
     private const val HISTORY_SHIM_NAME = "ReactNativeHistoryShimNative"
 
     /**
-     * SPA history-API shim. Ships the same body
-     * `buildHistoryShimScript('android')` produces in `bridgeScript.ts`
-     * (the source of truth exercised by the node:test suite). Hooks
+     * SPA history-API shim. `history-shim.test.ts` reads this literal and
+     * runs it, so keep it free of string templates. Hooks
      * pushState/replaceState/popstate and posts the nav-type to the
      * dedicated [HISTORY_SHIM_NAME] interface. Idempotent via
      * `window.__nitroHistoryShimInstalled` so re-injection on every
@@ -1456,7 +1440,7 @@ class WebViewEngine(
       defaultHeaders: Map<String, String>?,
       loader: UrlLoader,
     ) {
-      val merged = mergeHeaders(defaultHeaders, uriSource.headers)
+      val merged = NitroWebViewSourceHandler.mergeHeaders(defaultHeaders, uriSource.headers)
       val body =
         NitroWebViewSourceHandler.postBody(
           uriSource.uri,
@@ -1525,12 +1509,6 @@ class WebViewEngine(
      */
     @JvmStatic
     internal fun cacheModeFor(enabled: Boolean): Int = if (enabled) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_NO_CACHE
-
-    @JvmStatic
-    internal fun mergeHeaders(
-      defaults: Map<String, String>?,
-      perRequest: Map<String, String>?,
-    ): Map<String, String> = NitroWebViewSourceHandler.mergeHeaders(defaults, perRequest)
 
     /**
      * Parse a raw `name=value; name2=value2` cookie header (as returned by

@@ -48,8 +48,4 @@ enum NitroWebViewMessagePolicy {
     let value = "\(scheme)://\(host)" + (port == 0 ? "" : ":\(port)")
     return canonicalOrigin(value) ?? "null"
   }
-
-  static func allows(_ origins: [String]?, senderOrigin: String?) -> Bool {
-    Compiled(origins).allows(senderOrigin)
-  }
 }

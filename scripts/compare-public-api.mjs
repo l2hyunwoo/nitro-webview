@@ -1,6 +1,7 @@
 // Extracts the public API of a nitro-webview package from its emitted
 // .d.ts files. Prints JSON, or with `--base <git-ref>` compares against the API
-// at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS.
+// at that ref and exits 1 on any difference not listed in ALLOWED_BASE_DIFFS or
+// public-api-changes.json, and on any listed removal that did not happen.
 // With `--against <package>`, compares with another host package in this checkout
 // instead; only the L1 (types, helpers) and L2 (props, methods, events) layers must match.
 // `--snapshot check` compares with the committed api/<package>.json and exits 1 on any
@@ -68,6 +69,12 @@ const ALLOWED_BASE_DIFFS = new Set([
 ])
 // 0.x typed NitroWebViewType through Nitro 0.x generics, which do not resolve here, so it has no property list.
 const ALLOWED_BASE_ADDITIONS = new Set(['. > NitroWebViewType > properties'])
+// Exports of 0.x that 1.0 removes on purpose. '(referenced) > X' is a type that only they used.
+const REMOVED_EXPORTS = new Set(
+  JSON.parse(
+    fs.readFileSync(path.join(import.meta.dirname, 'public-api-changes.json'), 'utf8')
+  ).removed.map((name) => `. > ${name}`)
+)
 
 // L3: how each host builds the component (React Native forwardRef + ViewProps + callback,
 // NitroUI registerView + layout + the native view as ref). Excluded from --against.
@@ -402,7 +409,7 @@ if (againstName !== undefined) {
     if (changes.length) {
       console.log(
         `The public API of ${packageName} differs from ${rel}:\n${changes.join('\n')}\n` +
-          `If you intended this change, run "node scripts/compare-public-api.mjs --package ${packageName} --snapshot write" and update the website reference. A new export counts as stable; if it is internal or experimental, add it to website/content/reference/stability.md and its Korean page.`
+          `If you intended this change, run "node scripts/compare-public-api.mjs --package ${packageName} --snapshot write" and update the website reference. A new export counts as stable; if it is experimental, add it to website/content/reference/stability.md and its Korean page.`
       )
       process.exit(1)
     }
@@ -415,19 +422,27 @@ if (againstName !== undefined) {
   const pathOf = (line) => line.slice(2, line.indexOf(': '))
   const removed = new Set(changes.filter((l) => l[0] === '-').map(pathOf))
   const added = new Set(changes.filter((l) => l[0] === '+').map(pathOf))
-  // Only changed types are allowed; a prop or member that appears or disappears is not.
+  // Except for REMOVED_EXPORTS, only changed types are allowed; a prop or member that appears or disappears is not.
   const allowed = (line) =>
+    (REMOVED_EXPORTS.has(pathOf(line)) && !added.has(pathOf(line))) ||
     (line[0] === '+' && ALLOWED_BASE_ADDITIONS.has(pathOf(line))) ||
     (removed.has(pathOf(line)) === added.has(pathOf(line)) &&
       [...ALLOWED_BASE_DIFFS].some((key) => pathOf(line).startsWith(`. > ${key}`)))
   const unexpected = changes.filter((line) => !allowed(line))
   if (changes.length > unexpected.length) {
     console.log(
-      `Allowed differences from ${baseRef} (Nitro Modules 1.0):\n${changes.filter(allowed).join('\n')}`
+      `Allowed differences from ${baseRef}:\n${changes.filter(allowed).join('\n')}`
     )
   }
   if (unexpected.length) {
     console.log(`Public API differs from ${baseRef}:\n${unexpected.join('\n')}`)
+    process.exit(1)
+  }
+  const stale = [...REMOVED_EXPORTS].filter((p) => !removed.has(p) || added.has(p))
+  if (stale.length) {
+    console.log(
+      `public-api-changes.json lists removals that did not happen:\n${stale.join('\n')}`
+    )
     process.exit(1)
   }
   console.log(`Public API matches ${baseRef}.`)

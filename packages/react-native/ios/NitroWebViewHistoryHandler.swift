@@ -23,7 +23,7 @@ protocol NitroWebViewNavStateDispatcher: AnyObject {
 final class NitroWebViewHistoryHandler: NSObject {
   /// Identifier used to register this handler with
   /// `WKUserContentController.add(_:name:)`. Must match the sink the injected
-  /// history shim targets (`bridgeScript.ts` `HISTORY_SHIM_NAME`).
+  /// history shim targets (`WebViewEngine.historyShimScript`).
   static let scriptMessageHandlerName: String = "ReactNativeHistoryShim"
 
   /// Weak to avoid retain cycles with the HybridView that owns the handler.

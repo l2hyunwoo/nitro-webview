@@ -13,6 +13,7 @@ type View = {
   clearCookies(): Promise<void>
   clearCache(): Promise<void>
   clearHistory(): Promise<void>
+  onShouldStartLoadWithRequest?: (event: any, decision: any) => void
 }
 type Report = (
   item: string,
@@ -38,11 +39,18 @@ const last = (name: string) => events(name).at(-1)?.nativeEvent
 type Decision = boolean | Promise<boolean>
 const later = (allow: boolean) => () => fetch(`${SERVER}/log`).then(() => allow)
 const answers: Record<string, () => Decision> = {
+  '/nav/no-value': () => undefined as unknown as boolean,
+  '/nav/async-no-value': () =>
+    Promise.resolve(undefined) as unknown as Promise<boolean>,
   '/blocked': () => false,
   '/nav/denied': () => false,
   '/nav/denied-later': later(false),
   '/nav/allowed-later': later(true),
   '/nav/unanswered': () => new Promise(() => {}),
+  '/nav/thrown': () => {
+    throw new Error('smoke')
+  },
+  '/nav/rejected': () => Promise.reject(new Error('smoke')),
   '/nav/failed-later': () =>
     sleep(20).then(() => Promise.reject(new Error('smoke'))),
   '/nav/redirect': later(true),
@@ -54,8 +62,10 @@ const answers: Record<string, () => Decision> = {
   '/nav/window-denied-later': later(false),
   '/nav/window-allowed-later': later(true),
 }
-const answer = (event: { url: string }): Decision =>
-  answers[event.url.replace(/^https?:\/\/[^/]+/, '')]?.() ?? true
+const answer = (event: { url: string }): Decision => {
+  const handler = answers[event.url.replace(/^https?:\/\/[^/]+/, '')]
+  return handler ? handler() : true
+}
 let decide = answer
 
 /** Spread into the WebView under test. */
@@ -302,9 +312,44 @@ export async function runEvents(
     () => true
   )
   await check(
-    'effect:failedAnswerAllows',
-    () => navigate('/nav/failed-later'),
-    () => opened('/nav/failed-later')
+    'effect:throwBlocks',
+    () => expectBlocked(`${SERVER}/nav/thrown`),
+    () => true
+  )
+  await check(
+    'effect:rejectionBlocks',
+    () => expectBlocked(`${SERVER}/nav/rejected`),
+    () => true
+  )
+  await check(
+    'effect:lateRejectionBlocks',
+    () => expectBlocked(`${SERVER}/nav/failed-later`),
+    () => true
+  )
+  await check(
+    'effect:missingValueBlocks',
+    async () => {
+      await expectBlocked(`${SERVER}/nav/no-value`)
+      await expectBlocked(`${SERVER}/nav/async-no-value`)
+    },
+    () => true
+  )
+  // A handler set on the hybrid ref skips the component's bridge, so the native call itself fails.
+  await check(
+    'effect:failedCallBlocks',
+    async () => {
+      const handler = view.onShouldStartLoadWithRequest
+      view.onShouldStartLoadWithRequest = (event) => {
+        record('onShouldStartLoadWithRequest')(event)
+        throw new Error('smoke')
+      }
+      try {
+        await expectBlocked(`${SERVER}/nav/failed-call`)
+      } finally {
+        view.onShouldStartLoadWithRequest = handler
+      }
+    },
+    () => true
   )
   await check(
     'effect:redirectedNavigation',

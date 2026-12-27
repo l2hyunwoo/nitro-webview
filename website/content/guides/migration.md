@@ -24,9 +24,40 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 - iOS links through Swift Package Manager instead of CocoaPods. Convert your app with `npx react-native spm add --deintegrate`; see [installation](../start/installation.md#ios). The minimum is iOS 16.
 - `callback()` is deprecated and returns its argument. Event props no longer accept the `{ f }` object from Nitro Modules 0.x. Nitro Modules 1.0 has no `callback`, so remove that import from `react-native-nitro-modules`.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
+- Helpers that the component used internally are no longer exported. See [removed exports](#removed-exports).
 - On Android, a navigation answer that needs `setTimeout`, `fetch`, or native code now takes effect. Version 0.x allowed the navigation after 250 ms. Version 1.0 blocks it until the answer arrives, so a Promise that never settles keeps the page closed. See [late answers](./navigation.md#late-answers).
+- A navigation handler that throws or returns a rejected Promise now blocks the request on both platforms. Android also blocks it when the handler cannot be called. 0.x allowed these requests. To keep the old behavior, catch the error and return `true`.
+- A navigation opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Any other value, such as `undefined` from a handler without a `return`, blocks the request on both platforms. 0.x allowed values that are not a boolean. Return `true` on every path that should open the page.
 
 `nitro-webview` 0.x stays available on its own release line.
+
+### Removed exports {#removed-exports}
+
+These helpers and types were exported in 0.x but were never needed to use the component:
+
+| Removed | Use instead |
+| --- | --- |
+| `buildPostMessageScript`, `encodeJsStringLiteral` | [`postMessage()`](../reference/methods.md) on the ref |
+| `BRIDGE_NAME` | The string `'ReactNativeWebView'` |
+| `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | Nothing; the component installs the page bridge |
+| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload` | The `onLoadStart`, `onLoad`, and `onLoadEnd` props |
+| `OnLoadStart`, `OnLoad`, `OnLoadEnd` | `NonNullable<NitroWebViewProps['onLoadStart']>`, and the same for the other props |
+| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | The `source` prop, with `isUriSource` and `isHtmlSource` to tell sources apart |
+| `BlobDownloadRequest`, `BlobDownloadResult` | The `onFileDownload` prop |
+
+## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
+
+Version 0.3.2 requires Nitro Modules `^0.37.2`. Upgrade `nitro-webview` and `react-native-nitro-modules` together, then rebuild both native apps. The React Native peer range is now `>=0.88.0 <0.90.0`, so you can stay on 0.88 or move to 0.89. React stays at `^19.3.0`.
+
+On iOS, 0.x still links through CocoaPods only. New React Native 0.89 apps use Swift Package Manager by default. If your app uses it, [switch the app to CocoaPods](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#ios) first.
+
+Props, methods, and TypeScript types are unchanged. These behaviors change:
+
+- `originMatches`, `createOriginWhitelistGuard`, and `wrapWithOriginWhitelist` now read the origin strictly. In 0.3.0 and earlier, a crafted URL could pass the check although its origin was not in your list. See the [security advisory](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9). Patterns for `http` and `https` origins need no change. For a custom scheme, the host is now part of the origin: write `myapp://*` instead of `myapp://` to allow every host. If you cannot upgrade Nitro Modules yet, use `nitro-webview@0.3.1`: it has this fix and the same peer ranges as 0.3.0.
+- On Android, when `source` changes while a page loads, a new page that loads successfully emits `onLoadStart`, `onLoad`, and `onLoadEnd` once each, in this order. Events from the interrupted page no longer carry the new page's URL.
+- On old Android System WebViews such as 53 and 58, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. The script can still [run after the page's own scripts](./javascript.md#run-on-every-navigation), and history calls made before the library's script runs are not reported. `reload()` on an HTML `source` also emits the load events and runs `injectedJavaScript` again.
+
+If your app works around the missing Android events or scripts, check that the same work does not run twice. Keep a workaround that old WebViews need because the script can run late.
 
 ## From 0.2.2 to 0.3.0 {#from-0-2-2-to-0-3-0}
 

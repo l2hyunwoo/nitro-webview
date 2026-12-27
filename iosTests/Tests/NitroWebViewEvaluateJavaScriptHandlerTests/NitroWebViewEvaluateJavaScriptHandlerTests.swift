@@ -55,27 +55,27 @@ final class NitroWebViewEvaluateJavaScriptHandlerTests: XCTestCase {
     XCTAssertThrowsError(try NitroWebViewEvaluateJavaScriptHandler.stringify(Double.nan))
   }
 
-  func testOriginalCodeEvaluatesOnceAndReturnsJSON() async throws {
-    let handler = NitroWebViewEvaluateJavaScriptHandler()
+  func testOriginalCodeEvaluatesOnceAndReturnsJSON() throws {
     let evaluator = StubEvaluator(result: ["title": "漢字 🎉"])
     let code = "({ title: document.title })"
-    let result = try await handler.evaluate(code: code, in: evaluator)
-    XCTAssertEqual(try decode(result) as? [String: String], ["title": "漢字 🎉"])
+    var resolved: [String] = []
+    NitroWebViewEvaluateJavaScriptHandler().evaluate(
+      code: code, in: evaluator,
+      resolve: { resolved.append($0) }, reject: { XCTFail("must resolve: \($0)") }
+    )
+    XCTAssertEqual(resolved.count, 1)
+    XCTAssertEqual(try decode(XCTUnwrap(resolved.first)) as? [String: String], ["title": "漢字 🎉"])
     XCTAssertEqual(evaluator.invocations.map { $0.code }, [code])
   }
 
-  func testAsyncNativeErrorsPropagate() async {
-    let error = NSError(domain: "WKErrorDomain", code: 4)
-    do {
-      _ = try await NitroWebViewEvaluateJavaScriptHandler().evaluate(
-        code: "throw 'bad'", in: StubEvaluator(error: error)
-      )
-      XCTFail("must reject")
-    } catch {
-      let received = error as NSError
-      XCTAssertEqual(received.domain, "WKErrorDomain")
-      XCTAssertEqual(received.code, 4)
-    }
+  func testNativeErrorsPropagate() {
+    var rejected: [NSError] = []
+    NitroWebViewEvaluateJavaScriptHandler().evaluate(
+      code: "throw 'bad'", in: StubEvaluator(error: NSError(domain: "WKErrorDomain", code: 4)),
+      resolve: { _ in XCTFail("must reject") }, reject: { rejected.append($0 as NSError) }
+    )
+    XCTAssertEqual(rejected.map(\.domain), ["WKErrorDomain"])
+    XCTAssertEqual(rejected.map(\.code), [4])
   }
 
   func testCompletionVariantHasOneTerminalCallbackForSuccessAndErrors() {
