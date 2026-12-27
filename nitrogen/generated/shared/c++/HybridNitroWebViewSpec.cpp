@@ -46,6 +46,8 @@ namespace margelo::nitro::nitrowebview {
       prototype.registerHybridSetter("allowsInlineMediaPlayback", &HybridNitroWebViewSpec::setAllowsInlineMediaPlayback);
       prototype.registerHybridGetter("allowsBackForwardNavigationGestures", &HybridNitroWebViewSpec::getAllowsBackForwardNavigationGestures);
       prototype.registerHybridSetter("allowsBackForwardNavigationGestures", &HybridNitroWebViewSpec::setAllowsBackForwardNavigationGestures);
+      prototype.registerHybridGetter("allowFileAccess", &HybridNitroWebViewSpec::getAllowFileAccess);
+      prototype.registerHybridSetter("allowFileAccess", &HybridNitroWebViewSpec::setAllowFileAccess);
       prototype.registerHybridGetter("thirdPartyCookiesEnabled", &HybridNitroWebViewSpec::getThirdPartyCookiesEnabled);
       prototype.registerHybridSetter("thirdPartyCookiesEnabled", &HybridNitroWebViewSpec::setThirdPartyCookiesEnabled);
       prototype.registerHybridGetter("sharedCookiesEnabled", &HybridNitroWebViewSpec::getSharedCookiesEnabled);

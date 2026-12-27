@@ -45,6 +45,7 @@ The emulators use the WebView that shipped with the system image. A device that 
 | Clear history | No-op; remount to reset | Clears entries except current page |
 | Scroll disabling / bounces | Supported | No-op |
 | Overview scaling | No-op | `scalesPageToFit` |
+| `file://` source | Opens files that the app can read | Opened unless `allowFileAccess` is `false` |
 | Media-origin props | Ignored; system website prompts | Exact-origin allowlists, default deny |
 | Renderer recovery | Reload the existing view | API 26+: old view destroyed; remount |
 | Read cookie attributes | Selected store attributes | Name/value only |

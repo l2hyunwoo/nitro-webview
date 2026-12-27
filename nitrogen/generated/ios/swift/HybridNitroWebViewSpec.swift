@@ -26,6 +26,7 @@ public protocol HybridNitroWebViewSpec_protocol: HybridObject, HybridView {
   var mediaPlaybackRequiresUserAction: Bool? { get set }
   var allowsInlineMediaPlayback: Bool? { get set }
   var allowsBackForwardNavigationGestures: Bool? { get set }
+  var allowFileAccess: Bool? { get set }
   var thirdPartyCookiesEnabled: Bool? { get set }
   var sharedCookiesEnabled: Bool? { get set }
   var injectedJavaScript: String? { get set }

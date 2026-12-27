@@ -257,6 +257,13 @@ namespace margelo::nitro::nitrowebview {
     inline void setAllowsBackForwardNavigationGestures(std::optional<bool> allowsBackForwardNavigationGestures) noexcept override {
       _swiftPart.setAllowsBackForwardNavigationGestures(allowsBackForwardNavigationGestures);
     }
+    inline std::optional<bool> getAllowFileAccess() noexcept override {
+      auto __result = _swiftPart.getAllowFileAccess();
+      return __result;
+    }
+    inline void setAllowFileAccess(std::optional<bool> allowFileAccess) noexcept override {
+      _swiftPart.setAllowFileAccess(allowFileAccess);
+    }
     inline std::optional<bool> getThirdPartyCookiesEnabled() noexcept override {
       auto __result = _swiftPart.getThirdPartyCookiesEnabled();
       return __result;

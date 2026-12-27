@@ -47,6 +47,7 @@ const commonCases = [
 export const expectedRegressionCases = {
   android: [
     ...commonCases,
+    'android-file-access',
     'android-incognito-rejection',
     'android-renderer-recovery',
     'android-renderer-shared-views',

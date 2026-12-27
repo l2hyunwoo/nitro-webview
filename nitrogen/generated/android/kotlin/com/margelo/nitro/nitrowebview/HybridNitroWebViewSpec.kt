@@ -128,6 +128,12 @@ abstract class HybridNitroWebViewSpec: HybridView() {
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var allowFileAccess: Boolean?
+  
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var thirdPartyCookiesEnabled: Boolean?
   
   @get:DoNotStrip
