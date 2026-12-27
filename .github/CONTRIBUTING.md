@@ -6,7 +6,7 @@
 
 ## Releases from `next`
 
-Merging the version pull request starts the **Publish next** workflow. Its **Require CI** job waits up to 90 minutes until every CI job has passed for the merged commit. Results of the pull request or of another commit do not count.
+Merging the version pull request starts the **Publish next** workflow. Its **Require CI** job waits up to 90 minutes until every CI job has passed for the merged commit. Results of the pull request or of another commit do not count. Right before npm publish, the workflow checks again that no CI job failed.
 
 CI runs one push to `next` at a time, so keep this order:
 
@@ -22,7 +22,7 @@ Nothing is published yet. The job summary names the CI job and links to the CI r
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `<job>: failure`                      | If the cause is temporary, rerun the failed CI jobs. If the code is wrong, fix it in a new pull request to `next`. |
 | `<job>: cancelled` or `CI: cancelled` | Rerun CI. GitHub also cancels a waiting run when a newer commit reaches `next`.                                    |
-| `no runner picked up the job`         | Rerun the failed CI jobs.                                                                                          |
+| `no runner picked up the job`         | Rerun the failed CI jobs, or use a local result.                                                                   |
 | `Timed out`                           | Wait until CI finishes. Rerun it if a job failed.                                                                  |
 
 After CI passes for the same commit, rerun the failed jobs of **Publish next**:
@@ -34,3 +34,40 @@ gh run rerun <publish-run-id> --failed
 ```
 
 Do not rerun **Publish next** when a newer commit on `next` already contains the fix. The push of that commit publishes the version by itself if no changesets are pending. If the fix has a changeset, merge the next version pull request.
+
+### Use a local result for the iOS job
+
+When the iOS job has waited 10 minutes for a runner, or no runner picked it up, a maintainer can run the same steps on a Mac. All other jobs must still pass on GitHub. The GitHub job keeps running: the first success counts, and a failure on GitHub always wins.
+
+Check out the release commit, then run:
+
+```sh
+node scripts/ci/local.mjs run <commit>
+node scripts/ci/local.mjs sign <result directory> --key ~/.ssh/nitro-webview-ci
+node scripts/ci/local.mjs upload <result directory>
+```
+
+- `run` uses a new checkout, an empty home directory and the versions in `scripts/ci/.tool-versions`. It needs Apple silicon, that Xcode and `gh`. If builds on the Mac share a queue, pass its command with `--slot` and its directory with `--queue`. A run that still waits in the queue stops when GitHub finishes first.
+- `sign` must be run by hand in a terminal. It shows the repository, commit, version and result from the file that it signs, and asks for confirmation. Only then does the Touch ID window open.
+- `upload` adds the result and the log to the `ci-evidence` branch. **Require CI** reads it within a minute. If that job has already stopped, rerun the failed jobs of **Publish next**. The commit status `macOS (local)` is only for readers.
+
+The Touch ID window itself does not show what is signed. Approve only a window that opens right after you confirmed `sign`, and cancel every other one. A signature says that the maintainer vouches for the result. It does not prove that the checks ran.
+
+Without a signature nothing fails: **Require CI** keeps waiting for GitHub.
+
+If the iOS job fails after the version was published, CI opens an issue. It does not change npm or the tag.
+
+### Set up the signing key
+
+The key stays in the Secure Enclave and asks for Touch ID each time. The file in `~/.ssh` only points to it.
+
+```sh
+sc_auth create-ctk-identity -l nitro-webview-ci -k p-256-ne -t bio
+cd "$(mktemp -d)" && ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ""
+mv id_ecdsa_sk_rk ~/.ssh/nitro-webview-ci
+mv id_ecdsa_sk_rk.pub ~/.ssh/nitro-webview-ci.pub
+gh variable set LOCAL_CI_PUBLIC_KEY --env npm --repo l2hyunwoo/nitro-webview \
+  --body "$(cut -d' ' -f1,2 ~/.ssh/nitro-webview-ci.pub)"
+```
+
+Without this variable, local results do not count.
