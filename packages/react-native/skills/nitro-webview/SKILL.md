@@ -86,7 +86,8 @@ Run TypeScript after the change: it reports the props that do not exist. Do not 
 
 1. Replace the package and the imports, then follow the setup steps. Props, methods, and events keep their names.
 2. Remove `callback` imports from `react-native-nitro-modules`. Event props take plain functions.
-3. Read the late-answer rule for `onShouldStartLoadWithRequest` above. 0.x allowed the page.
+3. Helpers that only the component used, such as `buildPostMessageScript` and `sourceToCommand`, are not exported. The [migration guide](https://l2hyunwoo.github.io/nitro-webview/next/guides/migration.html#removed-exports) lists what to use.
+4. Read the late-answer rule for `onShouldStartLoadWithRequest` above. 0.x allowed the page.
 
 ## Check the app
 
