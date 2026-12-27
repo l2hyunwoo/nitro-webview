@@ -399,6 +399,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      docs_version: ${{ steps.docs.outputs.version }}
     steps:
       - name: Checkout release commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -457,6 +459,14 @@ jobs:
           set -euo pipefail
           echo "Publishing nitro-webview@${{ needs.create-version-commit.outputs.version }} to npm."
           npm publish "$TARBALL" --provenance --access public
+
+      # The confirmation below can time out. The docs workflow waits for npm by itself.
+      - name: Mark the docs as ready
+        id: docs
+        if: inputs.dry_run != 'true'
+        env:
+          VERSION: ${{ needs.create-version-commit.outputs.version }}
+        run: echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Confirm npm registry publication
         if: inputs.dry_run != 'true'
@@ -622,3 +632,19 @@ jobs:
         env:
           TAG_NAME: ${{ needs.create-version-tag.outputs.tag }}
         run: echo "dry_run=true — skipping GitHub Release verification for ${TAG_NAME}."
+
+  # GITHUB_TOKEN tags and releases start no workflows, but workflow_dispatch does.
+  publish-docs:
+    name: Publish the documentation
+    if: ${{ !cancelled() && needs.publish-npm.outputs.docs_version != '' }}
+    needs: publish-npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the documentation workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish-npm.outputs.docs_version }}
+        run: gh workflow run documentation.yml --ref main --repo "$GITHUB_REPOSITORY" -f stable_version="$VERSION"
