@@ -181,6 +181,11 @@ class HybridNitroWebView private constructor(
     set(value) {
       engine.allowsBackForwardNavigationGestures = value
     }
+  override var allowFileAccess: Boolean?
+    get() = engine.allowFileAccess
+    set(value) {
+      engine.allowFileAccess = value
+    }
   override var thirdPartyCookiesEnabled: Boolean?
     get() = engine.thirdPartyCookiesEnabled
     set(value) {

@@ -14,6 +14,7 @@ type View = {
   clearCache(): Promise<void>
   clearHistory(): Promise<void>
   onShouldStartLoadWithRequest?: (event: any, decision: any) => void
+  allowFileAccess?: boolean
 }
 type Report = (
   item: string,
@@ -420,6 +421,39 @@ export async function runEvents(
     'onError',
     () => setSource({ uri: 'https://nonexistent.invalid/' }),
     () => last('onError')?.url.includes('nonexistent') && last('onError')
+  )
+  // Every app can read this Android system file. iOS ignores allowFileAccess, so there nothing opens.
+  const FILE = 'file:///system/etc/hosts'
+  const ASSET = 'file:///android_asset/file-access.html'
+  const android = platform === 'android'
+  const loaded = (url: string) =>
+    events('onLoad').some((e) => e.nativeEvent.url === url)
+  await check(
+    'effect:blockFileUrls',
+    () => android && setSource({ uri: FILE }),
+    () => {
+      if (loaded(FILE)) throw new Error('the file opened')
+      return !android || (last('onError')?.url === FILE && last('onError'))
+    }
+  )
+  await check(
+    'effect:openAppAssets',
+    () => android && setSource({ uri: ASSET }),
+    async () =>
+      !android ||
+      (loaded(ASSET) && (await evaluate('document.title')) === 'app asset')
+  )
+  await check(
+    'effect:allowFileAccess',
+    () => {
+      if (!android) return
+      view.allowFileAccess = true
+      setSource({ uri: FILE })
+    },
+    async () =>
+      !android ||
+      (loaded(FILE) &&
+        (await evaluate('document.body.innerText')).includes('localhost'))
   )
   // Last, because Android destroys the WebView.
   await check(
