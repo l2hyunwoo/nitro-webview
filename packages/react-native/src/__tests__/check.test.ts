@@ -283,6 +283,24 @@ test('does not trust a sender that the message names', () => {
   ])
 })
 
+test('respects what replaces a prop or a method', () => {
+  const html = "source={{ html }} allowedMessageOrigins={['https://a.com']}"
+  const { found } = check({
+    'after.tsx': screen(`${html} onMessage={save} {...props}`),
+    'before.tsx': screen(`{...props} ${html} onMessage={save}`),
+    'member.tsx': screen(
+      'source={{ uri }} onMessage={bridge.handle}',
+      'const bridge = { handle: (e) => e.nativeEvent.sourceOrigin, ...others }'
+    ),
+    'silent.tsx': screen(html),
+  })
+  assert.deepEqual(found, [
+    'after.tsx:3 message-origin-unknown',
+    'before.tsx:3 inline-html-origin',
+    'member.tsx:3 message-origin-unknown',
+  ])
+})
+
 test('changes no file and prints a place and a fix', () => {
   const { stdout } = run(['check'], { 'a.js': SAMPLE })
   assert.match(stdout, /^a\.js:\d+:\d+ {2}\w+ {2}[\w-]+\n {2}.+\n {2}Fix: .+/)
