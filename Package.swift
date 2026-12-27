@@ -31,8 +31,9 @@ let package = Package(
       name: "NitroWebViewSource",
       path: "packages/core/ios",
       exclude: [
-        // The engine uses Nitro-generated payload types, which only exist
-        // inside a host package after `nitrogen` runs.
+        // These use Nitro-generated types, which only exist inside a host
+        // package after `nitrogen` runs.
+        "WebViewAdapter.swift",
         "WebViewEngine.swift",
         "NitroWebViewDialogPresenter.swift",
       ],
