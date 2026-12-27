@@ -85,7 +85,7 @@ class NitroWebViewNavigationDecisionsTest {
 
   @Test
   fun `an immediate answer decides without a second request`() {
-    for ((answer, allowed) in listOf(true to true, false to false, null to true)) {
+    for ((answer, allowed) in listOf(true to true, false to false, null to false)) {
       engine.onShouldStartLoadWithRequest = { _, resolve, _ -> resolve(answer) }
       assertEquals(allowed, navigate(NEXT))
     }
@@ -94,8 +94,16 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
-  fun `a failing hook allows the navigation`() {
+  fun `a failing hook blocks the navigation`() {
     engine.onShouldStartLoadWithRequest = { _, _, _ -> throw IllegalStateException("no runtime") }
+    assertFalse(navigate(NEXT))
+    idle()
+    assertNull(reopened())
+  }
+
+  @Test
+  fun `without a hook the navigation is allowed`() {
+    engine.onShouldStartLoadWithRequest = null
     assertTrue(navigate(NEXT))
   }
 
@@ -114,7 +122,7 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
-  fun `a late answer without a boolean allows and a late denial does nothing`() {
+  fun `a late denial or a late answer without a boolean does nothing`() {
     assertFalse(navigate(NEXT))
     answers[0](false)
     answers[0](true)
@@ -122,8 +130,9 @@ class NitroWebViewNavigationDecisionsTest {
     assertNull(reopened())
     assertFalse(navigate(NEXT))
     answers[1](null)
+    answers[1](true)
     idle()
-    assertEquals(REOPEN, reopened())
+    assertNull(reopened())
   }
 
   @Test

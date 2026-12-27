@@ -53,10 +53,9 @@ class NitroWebChromeClientTest {
     // The `Context` reference is only consulted when capture intents are
     // built (we test that path with empty accept types, which short-circuit
     // before any Context use here).
-    @Suppress("UNCHECKED_CAST")
     return NitroWebChromeClient(
       context = NullContext(),
-      hostActivity = null,
+      chooserLauncher = { _, _ -> false },
     )
   }
 
@@ -127,123 +126,69 @@ class NitroWebChromeClientTest {
     )
   }
 
-  // region: buildContentIntent(FileChooserParams)
+  // region: FileChooserParams to GET_CONTENT intent
 
-  /**
-   * Stub [WebChromeClient.FileChooserParams] for canonical `buildContentIntent`
-   * tests. Only `getAcceptTypes()` and `getMode()` are exercised by the
-   * intent builder under test; all other abstract members return safe
-   * defaults so subclassing the abstract base remains JVM-stub safe (the
-   * Android android.jar bundled with `compileSdkVersion` exposes
-   * `FileChooserParams` as an abstract class with a public no-arg
-   * constructor — see `javap` against the platform stub jar).
-   */
   private class StubFileChooserParams(
     private val acceptTypes: Array<String>,
     private val mode: Int,
   ) : WebChromeClient.FileChooserParams() {
-    // Java signature is non-nullable; return an empty Intent rather than a
-    // null literal so the override matches the platform contract under
-    // strict Kotlin null-safety.
     override fun createIntent(): Intent = Intent()
 
     override fun getAcceptTypes(): Array<String> = acceptTypes
 
-    // Only `getFilenameHint()` is `@Nullable` on the platform; the rest of
-    // the abstract members are non-nullable per the platform stub jar.
     override fun getFilenameHint(): String? = null
 
     override fun getMode(): Int = mode
 
-    override fun getTitle(): CharSequence = ""
+    override fun getTitle(): CharSequence = "Pick"
 
     override fun isCaptureEnabled(): Boolean = false
   }
 
-  @Test
-  fun `buildContentIntent_fromFileChooserParams_singleMode_matchesSpecLiteral`() {
-    val client = newClient()
-    val params =
-      StubFileChooserParams(
-        acceptTypes = arrayOf("image/png", "image/jpeg"),
-        mode = WebChromeClient.FileChooserParams.MODE_OPEN,
+  /** Opens the chooser as WebView does and returns the GET_CONTENT intent inside it. */
+  private fun launchedContentIntent(
+    acceptTypes: Array<String>,
+    mode: Int,
+  ): Intent {
+    val launched = mutableListOf<Intent>()
+    val client =
+      NitroWebChromeClient(
+        context = NullContext(),
+        chooserLauncher = { intent, _ -> launched.add(intent) },
       )
-
-    val intent = client.buildContentIntent(params)
-
-    assertEquals(
-      "action must be ACTION_GET_CONTENT",
-      Intent.ACTION_GET_CONTENT,
-      intent.action,
-    )
-    assertTrue(
-      "CATEGORY_OPENABLE must be present so the chooser returns content URIs",
-      intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true,
-    )
-    assertEquals(
-      "base MIME type must be the wildcard \"*/*\"",
-      "*/*",
-      intent.type,
-    )
-    val mimes = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)
-    assertNotNull(
-      "EXTRA_MIME_TYPES must always be set from fileChooserParams.acceptTypes",
-      mimes,
-    )
-    assertArrayEquals(
-      "EXTRA_MIME_TYPES contents must equal fileChooserParams.acceptTypes verbatim",
-      arrayOf("image/png", "image/jpeg"),
-      mimes,
-    )
-    // EXTRA_ALLOW_MULTIPLE is always put as a Boolean (spec: putExtra(... , params.mode == MODE_OPEN_MULTIPLE)),
-    // so the actual stored value should be false for MODE_OPEN — and the
-    // default-fallback in `getBooleanExtra(..., true)` must NOT be consulted.
-    assertTrue(
-      "EXTRA_ALLOW_MULTIPLE must be present in the bundle even when false",
-      intent.hasExtra(Intent.EXTRA_ALLOW_MULTIPLE),
-    )
-    assertFalse(
-      "EXTRA_ALLOW_MULTIPLE must equal (params.mode == MODE_OPEN_MULTIPLE) — false for MODE_OPEN",
-      intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
-    )
+    assertTrue(client.onShowFileChooser(null, RecordingFileCallback(), StubFileChooserParams(acceptTypes, mode)))
+    val chooser = launched.single()
+    assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+    assertEquals("Pick", chooser.getStringExtra(Intent.EXTRA_TITLE))
+    assertFalse(chooser.hasExtra(Intent.EXTRA_INITIAL_INTENTS))
+    val content = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+    assertEquals(Intent.ACTION_GET_CONTENT, content.action)
+    assertEquals(setOf(Intent.CATEGORY_OPENABLE), content.categories)
+    return content
   }
 
   @Test
-  fun `buildContentIntent_fromFileChooserParams_multipleMode_matchesSpecLiteral`() {
-    val client = newClient()
-    val params =
-      StubFileChooserParams(
-        acceptTypes = arrayOf("application/pdf"),
-        mode = WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE,
+  fun `onShowFileChooser forwards accept types and single mode`() {
+    val intent =
+      launchedContentIntent(
+        arrayOf("image/png", "", "image/jpeg"),
+        WebChromeClient.FileChooserParams.MODE_OPEN,
       )
+    assertEquals("*/*", intent.type)
+    assertArrayEquals(arrayOf("image/png", "image/jpeg"), intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+    assertFalse(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+  }
 
-    val intent = client.buildContentIntent(params)
-
-    assertEquals(
-      "action must be ACTION_GET_CONTENT (multiple mode)",
-      Intent.ACTION_GET_CONTENT,
-      intent.action,
-    )
-    assertTrue(
-      "CATEGORY_OPENABLE must be present (multiple mode)",
-      intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true,
-    )
-    assertEquals(
-      "base MIME must remain wildcard regardless of acceptTypes cardinality",
-      "*/*",
-      intent.type,
-    )
-    val mimes = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)
-    assertNotNull(mimes)
-    assertArrayEquals(
-      "EXTRA_MIME_TYPES must equal fileChooserParams.acceptTypes verbatim (single-element)",
-      arrayOf("application/pdf"),
-      mimes,
-    )
-    assertTrue(
-      "EXTRA_ALLOW_MULTIPLE must be true when params.mode == MODE_OPEN_MULTIPLE",
-      intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false),
-    )
+  @Test
+  fun `onShowFileChooser forwards multiple mode`() {
+    val intent =
+      launchedContentIntent(
+        arrayOf("application/pdf"),
+        WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE,
+      )
+    assertEquals("application/pdf", intent.type)
+    assertArrayEquals(arrayOf("application/pdf"), intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+    assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
   }
 
   @Test
@@ -336,6 +281,7 @@ class NitroWebChromeClientTest {
   ) : NitroWebChromeClient(
       context = NullContext(),
       activityResolver = activityResolver,
+      chooserLauncher = { _, _ -> error("launchChooser is replaced") },
     ) {
     val launchedIntents: MutableList<Intent> = mutableListOf()
     var launchCount: Int = 0
@@ -566,6 +512,7 @@ class NitroWebChromeClientTest {
       NitroWebChromeClient(
         context = NullContext(),
         activityResolver = resolver,
+        chooserLauncher = { _, _ -> false },
       )
 
     assertTrue(

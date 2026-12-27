@@ -4,9 +4,7 @@ import Foundation
   import WebKit
 #endif
 
-/// Mirror of the JS-side `LoadHtmlCommand`:
-///
-///     { type: 'loadHtml', html: string, baseUrl?: string }
+/// The `HtmlSource` fields that `loadHTMLString(_:baseURL:)` needs.
 struct NitroLoadHtmlPayload: Equatable {
   let html: String
   let baseUrlString: String?

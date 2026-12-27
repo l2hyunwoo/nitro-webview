@@ -163,7 +163,8 @@ jobs:
       - name: Build package
         run: yarn prepare
 
-  # 1.x keeps the `nitro-webview` 0.x public API, except that `callback` becomes a deprecated identity function.
+  # 1.x keeps the `nitro-webview` 0.x public API, except that `callback` becomes a deprecated
+  # identity function and the exports in scripts/public-api-changes.json are gone.
   public-api:
     name: Public API matches main
     runs-on: ubuntu-latest
