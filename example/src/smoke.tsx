@@ -135,6 +135,7 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
 export default function SmokeApp() {
   const [done, setDone] = useState(false)
   const [source, setSource] = useState(SOURCE)
+  const [removedProps, setRemovedProps] = useState({})
   const view = useRef<NitroWebViewMethods | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -174,7 +175,9 @@ export default function SmokeApp() {
           setSource,
           report,
           action => console.log(`SMOKE rn host ${action}`),
-          createOriginWhitelistGuard
+          createOriginWhitelistGuard,
+          name =>
+            setRemovedProps(props => ({ ...props, [name]: undefined }))
         )
       }
       console.log(`SMOKE DONE pass=${pass} fail=${fail}`)
@@ -190,6 +193,7 @@ export default function SmokeApp() {
       <NitroWebView
         style={styles.webview}
         {...eventProps}
+        {...removedProps}
         source={source}
         hybridRef={callback((value: NitroWebViewMethods) => {
           view.current = value
