@@ -1,6 +1,6 @@
 # Utilities
 
-The package root exports helpers alongside the component. Most apps only need `NitroWebView` and the navigation helpers. Several helpers below are internal and can change in any version; see [stability](./stability.md).
+Besides the component, the package exports some helpers. Most apps need only `NitroWebView` and the navigation helpers. Some helpers below are internal and can change in any version, so do not use them in your app. [Stability](./stability.md) lists them.
 
 ## Callbacks and navigation
 
@@ -16,20 +16,20 @@ The helper accepts `*`, not regular expressions. An empty pattern list blocks al
 
 ## Source conversion
 
-`isHtmlSource`, `isUriSource`, `normalizeHtmlSource`, and `sourceToCommand` normalize sources or produce `NativeViewCommand` values. The command variants are `LoadUrlCommand` and `LoadHtmlCommand`.
+`isHtmlSource` and `isUriSource` tell you which kind of `source` you have. `normalizeHtmlSource` and `sourceToCommand` turn a `source` into a `NativeViewCommand`, which is a `LoadUrlCommand` or a `LoadHtmlCommand`.
 
-These helpers do not load a native view themselves or bypass native source/header validation.
+You do not need these helpers to show a page: pass `source` to the component. They load nothing, and they do not let you skip the native checks of the source and headers.
 
 ## Event dispatchers
 
-`createLoadStartDispatcher`, `createLoadDispatcher`, and `createLoadEndDispatcher` adapt native payloads and deduplicate by `navigationId`. Load-end payloads include `LoadEndOutcome`. These are low-level helpers; normal consumers use component event props.
+In an app, use the event props of the component instead of these low-level helpers. `createLoadStartDispatcher`, `createLoadDispatcher`, and `createLoadEndDispatcher` convert native payloads and call your handler once for each `navigationId`. The load-end payload also has a `LoadEndOutcome`.
 
 ## Bridge scripts
 
-`BRIDGE_NAME` and `ANDROID_NATIVE_BRIDGE_NAME` name the page/native bridge endpoints. `buildBridgeScript`, `buildPostMessageScript`, and `encodeJsStringLiteral` construct or escape scripts. `evaluateBridgeScript` evaluates a script against a supplied sandbox, primarily for host tests.
+These helpers build the scripts that carry messages between the page and the app. `BRIDGE_NAME` and `ANDROID_NATIVE_BRIDGE_NAME` are the names of the two ends. `buildBridgeScript` and `buildPostMessageScript` build a script, and `encodeJsStringLiteral` escapes a string for one. `evaluateBridgeScript` runs a script in a sandbox that you pass, mainly for tests outside a WebView.
 
-Bridge construction helpers do not register a native WebView listener or prove sender identity. Never expose a privileged action based only on page JSON.
+The scripts do not receive messages in your app, and they do not prove who sent a message. Never allow a privileged action based only on JSON from the page. [Check the sender](../guides/messaging.md) first.
 
-`BlobDownloadRequest` / `BlobDownloadResult` and the sandbox contracts are exported types. The component manages its own blob reader; these types are not a standalone download method.
+`BlobDownloadRequest`, `BlobDownloadResult`, and the sandbox types are only types. You cannot start a download with them. The component reads [blob downloads](../guides/downloads.md#blob-downloads) itself.
 
-See [types](./types.md) for all package-root type excerpts. Internal declarations that are not exported from `src/index.ts` are not public entry points.
+[Types](./types.md) lists every type that you can import from the package. Anything that the package root does not export is not public.
