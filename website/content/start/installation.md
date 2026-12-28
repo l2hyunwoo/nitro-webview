@@ -3,14 +3,14 @@
 Install the library and its Nitro runtime, then rebuild your native app.
 
 ::: info Version 0.3.3
-These pages describe `0.3.3`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
+These pages describe `0.3.3`. If you upgrade from an older version, read [migration](../guides/migration.md) first.
 :::
 
 ## Requirements
 
 Version 0.3.3 requires the New Architecture, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`.
 
-This React Native version requires Android API **24+** and iOS **15.1+**. These are deployment requirements, not a claim that every OS/device combination was tested. See [platform support](../reference/platforms.md).
+The lowest versions your app can target are Android API **24** and iOS **15.1**. [Platform support](../reference/platforms.md) lists the versions we ran.
 
 ## Add the packages
 
@@ -23,13 +23,13 @@ yarn add nitro-webview@0.3.3 react-native-nitro-modules
 ```
 :::
 
-Use the Nitro runtime compatible with your installed library version. Keep the native binary and JavaScript package versions aligned.
+Rebuild the native app each time you change the version of either package, so that the native code and the JavaScript match.
 
 ## iOS
 
 This version links through CocoaPods. It does not support Swift Package Manager (SPM), because Nitro Modules 0.x has no Swift package.
 
-New React Native 0.89 apps use SPM by default. Create the app with CocoaPods instead:
+The React Native CLI now creates new apps with SPM. Create the app with CocoaPods instead:
 
 ```sh
 npx @react-native-community/cli@latest init MyApp --skip-spm
@@ -48,13 +48,13 @@ Then, from your app's `ios` directory:
 bundle exec pod install
 ```
 
-Build and run the app again. A Metro reload cannot install native bindings.
+Build and run the app again. Reloading Metro is not enough, because the native code changed.
 
 ## Android
 
-Autolinking registers the library. Rebuild and install your Android app after adding or upgrading either native package.
+The library is linked automatically. Rebuild and install the app after you add or upgrade the library or Nitro.
 
-For camera, microphone, location, and file inputs, configure only the permissions your app uses. See [media and permissions](../guides/permissions.md) and [downloads and uploads](../guides/downloads.md).
+If your pages use the camera, microphone, or location, add only the permissions they need. See [media and permissions](../guides/permissions.md). File inputs need no permission, with one exception for the camera: see [downloads and uploads](../guides/downloads.md).
 
 The library uses `org.mozilla.components:support-utils`, which is only on Mozilla's Maven repository. Add the repository to the end of your app's `android/build.gradle`:
 
@@ -70,6 +70,6 @@ If your app declares its repositories in `settings.gradle`, add the `maven` line
 
 ## Expo
 
-Use an Expo development build with native autolinking. **Expo Go does not contain this native module.** This package does not provide a config plugin. Configure app permissions in your native project or your Expo app configuration, then regenerate and rebuild the native app as needed.
+Use an Expo development build. **The library does not work in Expo Go**, which does not contain its native code. There is no config plugin. If Expo generates your native project, set the permissions in your app configuration and generate the project again. If you manage the native project yourself, set them there. Then rebuild the app.
 
-Next: [render your first WebView](./quick-start.md).
+Next: [your first WebView](./quick-start.md).

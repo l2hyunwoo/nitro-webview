@@ -1,38 +1,42 @@
 # Downloads and uploads
 
-`onFileDownload` reports a download. Handling bytes and persistent storage remains your app's responsibility.
+`onFileDownload` tells your app about a download in the page. Your app must save the file.
 
 ## HTTP(S) downloads
 
 ```tsx
+import { NitroWebView } from 'nitro-webview'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
-  onFileDownload={callback(({ nativeEvent }) => {
+  onFileDownload={({ nativeEvent }) => {
     console.log(nativeEvent.url, nativeEvent.fileName)
-  })}
+  }}
 />
 ```
 
-HTTP(S) events contain the remote URL and available metadata. They do not mean a file was saved. A separate download client must handle authentication, headers, redirects, and storage.
+For an HTTP(S) download, the event has the URL of the file and, when known, its name, type, and size. The library does not download or save the file. Pass the URL to a download library, which must handle authentication, headers, redirects, and storage.
 
 ## Blob downloads
 
+The library reads `blob:` files itself, because their data exists only in the page. The event then has a URL that contains or points to the data:
+
 | Platform | Successful `nativeEvent.url` |
 | --- | --- |
-| iOS | A temporary `file://` URL from a native WebKit download |
-| Android | A `data:` URL containing bytes read in the page |
+| iOS | The `file://` URL of a temporary file |
+| Android | A `data:` URL that contains the file |
 
-Android permits **one reader per view**, up to **8 MiB**, with a **30-second** timeout. Source replacement or navigation cancels it. Both platforms cancel active downloads on disposal.
+On Android, each WebView reads **one file at a time**, up to **8 MiB**, for at most **30 seconds**. A second blob download that starts in the meantime fails. A new `source` or a navigation cancels the read. On both platforms, unmounting the WebView cancels the downloads that are still running.
 
-iOS successful files remain available after disposal, but the OS can purge temporary storage. Move the file to persistent storage, or delete the file **and its parent UUID directory** after use.
+On iOS, a finished file stays after the WebView unmounts, but the system can delete temporary files at any time. Move the file to permanent storage. If you do not keep it, delete the file **and its parent directory**, which has a UUID as its name.
 
-Blob failures use `onError` with domain `NitroWebViewDownload`, code `-1`. They do not turn a successful page load into a failed load.
+If a blob download fails, `onError` reports the domain `NitroWebViewDownload` and the code `-1`. The page itself stays loaded.
 
 ## File inputs
 
-The native chooser handles HTML `<input type="file">`. JavaScript must be enabled. Choose and cancel real selections when testing your form.
+An HTML `<input type="file">` opens the system file picker. JavaScript must be on. When you test your form, both choose a file and cancel the picker.
 
-For iOS camera/photo usage, add the usage strings your app needs:
+On iOS, if your form takes photos or videos or opens the photo library, add the usage descriptions it needs to `Info.plist`:
 
 ```xml
 <key>NSCameraUsageDescription</key>
@@ -43,4 +47,4 @@ For iOS camera/photo usage, add the usage strings your app needs:
 <string>Record audio with your video.</string>
 ```
 
-On Android, the library provides a FileProvider at `${applicationId}.nitrowebview.fileprovider`. Declare permissions appropriate to the picker/capture features and target Android version. Camera capture requires `CAMERA`; media-library access may require `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or legacy storage permission on older devices. See [permissions](./permissions.md).
+On Android, the library provides a FileProvider at `${applicationId}.nitrowebview.fileprovider`. File inputs open the system picker, and inputs with `capture` also offer the camera app. They need no camera or media permission. If your app declares `CAMERA` for another feature, the user must grant it before the camera app can take a photo or video. The library does not request it for file inputs. See [permissions](./permissions.md).

@@ -1,6 +1,8 @@
 # Cookies and sessions
 
-Cookie methods operate on the mounted view's store. Store scope differs between platforms.
+Cookie methods read and write the cookie store that this WebView uses. On Android, the whole app shares one store. On iOS, views share the default store, and each private view gets its own.
+
+In the examples, `webview` is the [object from `hybridRef`](../start/quick-start.md#capture-the-hybrid-ref).
 
 ## Write and read
 
@@ -15,7 +17,7 @@ await webview.setCookie('https://app.example.com', {
 const cookies = await webview.getCookies('https://app.example.com')
 ```
 
-URLs must be absolute HTTP(S) URLs. `expires` is milliseconds since the Unix epoch, not seconds. Omit it for a session cookie.
+Use a full HTTP(S) URL. `expires` is the time in **milliseconds** since the Unix epoch, not in seconds. Leave it out for a session cookie.
 
 On Android, `setCookie` rejects a name, value, domain, or path that contains `;` or a control character other than a tab. On iOS, it rejects an `httpOnly` cookie that iOS would store differently, for example with `;`, with a comma that starts another cookie, or with a space at the start or end. Both platforms can shorten a far `expires` date, for example to 400 days.
 
@@ -23,19 +25,19 @@ To replace an `httpOnly` cookie on iOS, pass `httpOnly: true` again. Without it,
 
 A page on iOS that already read a cookie through `document.cookie` can keep the old value after you replace the cookie with an `httpOnly` one, also after a reload. If a cookie was readable before, store it and then open a new WebView, for example with a new `key`. If scripts could have read a login value, also issue a new value on the server.
 
-Android reads return names and values only; cookie attributes cannot be recovered from its cookie header. iOS filters its selected store by host, path, and secure scope.
+On Android, `getCookies()` returns only names and values. On iOS, it returns the cookies whose host, path, and `secure` setting match the URL, with their `domain`, `path`, `expires`, `secure`, and `httpOnly`.
 
 ## Store scope
 
 | Configuration | Scope |
 | --- | --- |
-| iOS persistent | Default WebKit store, shared with other views using that store |
-| iOS `incognito` | Separate non-persistent store for each mount |
-| Android | Process-wide `CookieManager` |
+| iOS, default | The default WebKit store, shared by every view that uses it |
+| iOS, `incognito` | A new temporary store each time the view mounts |
+| Android | One `CookieManager` for the whole app process |
 
-**`clearCookies()` deletes every cookie in the selected store.** On Android it affects other WebViews. Persistent iOS views sharing the default store are also affected. It is not a single-origin logout operation.
+**`clearCookies()` deletes every cookie in the store.** Other WebViews that share the store lose their cookies too: all of them on Android, and those on the default store on iOS. Do not use it to log out of a single site.
 
-`clearCache()` removes resource cache, not cookies, localStorage, or history.
+`clearCache()` removes only cached files. Cookies, localStorage, and history stay.
 
 ## Private sessions on iOS
 
@@ -47,10 +49,12 @@ Android reads return names and values only; cookie attributes cannot be recovere
 />
 ```
 
-`incognito` and `sharedCookiesEnabled` are initial-only on iOS. Remount to change them. Combining them emits a configuration error. Android rejects `incognito={true}` and starts no source load; it does not clear shared cookies to imitate privacy.
+On iOS, `incognito` and `sharedCookiesEnabled` take effect only when the view is created. To change one, change the React `key` so that the view mounts again. Using both together is a configuration error.
+
+Android does not support private sessions. With `incognito={true}`, it does not open the page and reports a configuration error to `onError`. The shared cookies stay as they are.
 
 ## Import app cookies
 
-On iOS, `sharedCookiesEnabled` imports non-expired `HTTPCookieStorage` cookies once before the first load. It overwrites entries with matching name/domain/path. It does **not** synchronize later changes. Android ignores this prop.
+On iOS, `sharedCookiesEnabled` copies the app's cookies from `HTTPCookieStorage` into the WebView once, before the first page loads. Expired cookies are skipped, and a cookie with the same name, domain, and path is replaced. Later changes are **not** copied. Android ignores this prop.
 
-For standalone cookie management, see [Nitro Cookies](https://l2hyunwoo.github.io/react-native-nitro-cookies/). Its selected store must match the WebView store. A separate module cannot select this view's private store.
+To manage cookies without a WebView, use [Nitro Cookies](https://l2hyunwoo.github.io/react-native-nitro-cookies/). Choose the same store that this WebView uses. No other module can reach the store of a view that uses `incognito`.

@@ -1,13 +1,19 @@
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
-import Layout from './Layout.vue'
-import HomePage from './HomePage.vue'
-import './style.css'
+import { h } from 'vue'
+import LibraryHome from './LibraryHome.vue'
+import PrereleaseNotice from './PrereleaseNotice.vue'
+import './family.css'
+import './site.css'
 
 export default {
   extends: DefaultTheme,
-  Layout,
+  Layout: () =>
+    h(DefaultTheme.Layout, null, {
+      'doc-before': () => h(PrereleaseNotice),
+      'home-hero-before': () => h(PrereleaseNotice),
+    }),
   enhanceApp({ app }) {
-    app.component('HomePage', HomePage)
+    app.component('LibraryHome', LibraryHome)
   },
 } satisfies Theme

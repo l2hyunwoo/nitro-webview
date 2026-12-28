@@ -1,33 +1,67 @@
 ---
-layout: page
-sidebar: false
-title: Nitro + WebView = 🚀
-description: A React Native WebView built on Nitro Modules. Read the guides, explore the API, and understand platform differences.
+layout: home
+title: WebView for React Native
+home:
+  title: "Nitro +\nWebView = 🚀"
+  lead: Show web pages in your React Native app on iOS and Android. Your app can exchange messages with a page and decide which links open. Requires React Native 0.88 or 0.89 with the New Architecture.
+  install: npm install nitro-webview react-native-nitro-modules
+  mascot: { width: 640, height: 510 }
+  actions:
+    - { text: Install the library, link: /start/installation }
+    - { text: Browse the API, link: /reference/props }
+  tasksTitle: What do you want to do?
+  tasks:
+    - text: Render your first page
+      link: /start/quick-start
+      details: Load a URL or HTML, and call methods on the view.
+    - text: Exchange messages with a page
+      link: /guides/messaging
+      details: Check who sent a message before you act on it.
+    - text: Control links and history
+      link: /guides/navigation
+      details: Allow, block, or open links in your app.
+    - text: Keep or isolate a login
+      link: /guides/cookies
+      details: Choose shared cookies or a private session.
+    - text: Replace react-native-webview
+      link: /guides/migration
+      details: Compare the props, methods, and events.
+    - text: Try the 1.0 prerelease
+      link: /start/v1-prerelease
+      details: Install the next version and read what changes.
 ---
 
-<HomePage>
+<LibraryHome>
+
+<div>
+
+## Some features differ by platform
+
+You pass the same props on both platforms, but some features work on only one. Check the table before you depend on one of them.
 
 ```tsx
-import { NitroWebView, callback } from 'nitro-webview'
-
-const html = `
-<h1>Hello, Nitro</h1>
-<script>
-  window.ReactNativeWebView.postMessage('hello from the web')
-</script>
-`
+import { NitroWebView } from 'nitro-webview'
 
 export default function Screen() {
   return (
     <NitroWebView
       style={{ flex: 1 }}
-      source={{ html, baseUrl: 'https://app.example.com' }}
-      onMessage={callback(({ nativeEvent }) => {
+      source={{ uri: 'https://example.com' }}
+      onMessage={({ nativeEvent }) => {
         console.log(nativeEvent.data)
-      })}
+      }}
     />
   )
 }
 ```
 
-</HomePage>
+</div>
+
+| Feature | iOS | Android |
+| --- | --- | --- |
+| Private session | Per view | Not supported |
+| `getCookies()` | Name, value, and attributes | Name and value |
+| Clear history | No effect | Supported |
+| After a crash | Call `reload()` | Remount (API 26+) |
+
+</LibraryHome>
