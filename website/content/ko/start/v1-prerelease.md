@@ -79,4 +79,4 @@ prop, 메서드, 이벤트와 이벤트가 전달하는 값의 이름과 타입�
 - **internal**(내부용): 가져다 쓸 수는 있지만 앱에서 쓰라고 만든 것이 아닙니다. 어느 버전에서든 바뀔 수 있습니다.
 - **deprecated**(지원 종료 예정): 아직 동작하지만 이후 메이저 버전에서 없앱니다.
 
-[전체 규칙과 예외 목록](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/ko/reference/stability.md)은 `next` 브랜치에 있습니다.
+[전체 규칙과 예외 목록](https://l2hyunwoo.github.io/nitro-webview/next/ko/reference/stability)은 1.0 문서에 있습니다.

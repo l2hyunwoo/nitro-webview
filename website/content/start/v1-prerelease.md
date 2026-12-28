@@ -79,4 +79,4 @@ From 1.0.0, a change that breaks your code comes only in a major version. This p
 - **internal**: exported, but not for apps; can change in any version
 - **deprecated**: still works until a later major version removes it
 
-The [full rules and the list of exceptions](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/reference/stability.md) are on the `next` branch.
+The 1.0 docs have the [full rules and the list of exceptions](https://l2hyunwoo.github.io/nitro-webview/next/reference/stability).
