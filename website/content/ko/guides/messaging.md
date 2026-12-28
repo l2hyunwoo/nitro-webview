@@ -35,6 +35,7 @@ origin은 `https://app.example.com`처럼 적습니다. 끝에 `/`를 붙여도 
 목록에 있는 origin이라면 iframe이 보낸 메시지도 받습니다. 페이지가 직접 보낸 것만 받으려면 `isMainFrame`을 확인하세요. `baseUrl` 없이 연 HTML처럼 origin이 없는 문서는 `"null"`로 표시되고, 목록의 어떤 항목과도 맞지 않습니다.
 
 Android에서는 기기의 WebView가 `WEB_MESSAGE_LISTENER`를 지원해야 누가 보냈는지 알 수 있습니다. 지원하지 않는 오래된 WebView에서는 `sourceOrigin`과 `isMainFrame` 없이 메시지만 옵니다. 이런 기기에서 `allowedMessageOrigins`를 넣으면 메시지를 모두 막고 설정 오류를 보냅니다.
+
 ## 페이지에 메시지 보내기 {#send-a-message-to-the-page}
 
 [`hybridRef`로 받은 객체](../start/quick-start.md#capture-the-hybrid-ref)에서 `postMessage('hello from native')`를 호출합니다. iOS와 Android는 메시지를 서로 다른 곳에 전달하므로 웹 페이지에서는 두 곳에 모두 리스너를 등록하세요.
