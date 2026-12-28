@@ -4,7 +4,10 @@ title: WebView for React Native
 home:
   title: "Nitro +\nWebView = 🚀"
   lead: A WebView for iOS and Android with typed props, methods, and events. Load pages, exchange messages, and control navigation.
-  install: npm install @nitro-webview/react-native@next
+  install: |-
+    npm install @nitro-webview/react-native@next \
+      react-native-nitro-modules@1.0.0-nightly.145.g8bde43445887 \
+      nitro-core@1.0.0-nightly.145.g8bde43445887
   mascot: { width: 640, height: 510 }
   actions:
     - { text: Install the library, link: /start/installation }
