@@ -2,9 +2,9 @@
 
 # Types
 
-Package root에서 내보낸 타입을 실제 소스에서 생성한 발췌입니다. Import와 의존 타입은 생략했습니다. 복사해 쓰는 전체 모듈이 아닙니다.
+패키지에서 가져올 수 있는 타입을 소스 코드에서 뽑아 모았습니다. import와 여기에서 참조하는 다른 타입 일부는 뺐으므로 그대로 복사해서는 컴파일되지 않습니다.
 
-컴포넌트의 공개 탐색 콜백은 `boolean | Promise<boolean>`을 반환합니다. Props·수명·플랫폼 동작은 [Props](./props.md), [Methods](./methods.md), [Events](./events.md)에서 확인하세요.
+컴포넌트의 공개 탐색 콜백은 `boolean | Promise<boolean>`을 반환합니다. 각 타입이 어떻게 동작하고 플랫폼마다 무엇이 다른지는 [Props](./props.md), [Methods](./methods.md), [Events](./events.md)에 있습니다.
 
 ## NitroWebViewProps
 

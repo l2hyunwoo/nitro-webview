@@ -1,26 +1,32 @@
 # Events
 
-Since 0.2.2, event props accept plain handlers and existing `callback(fn)` wrappers. Version 0.2.1 requires wrappers. Most payloads use `event.nativeEvent`; `onNavigationStateChange` receives the state directly.
+Pass a function to each event prop. Most events put their values in `event.nativeEvent`, but `onNavigationStateChange` gets the state itself. Version 0.2.1 needs `callback(fn)` around each function. Since 0.2.2 you do not need it, but it still works.
 
 ## Load lifecycle
 
 | Outcome | Sequence |
 | --- | --- |
 | Success | `onLoadStart` → `onLoad` → `onLoadEnd` |
-| Transport failure | `onLoadStart` → `onError` → `onLoadEnd` |
-| Main-frame HTTP 4xx/5xx | `onLoadStart` → `onHttpError` → `onLoadEnd`; no `onLoad`. On Android, `onHttpError` can come before `onLoadStart` |
+| Network failure | `onLoadStart` → `onError` → `onLoadEnd` |
+| HTTP 4xx/5xx on the top-level page | `onLoadStart` → `onHttpError` → `onLoadEnd`; no `onLoad`. On Android, `onHttpError` can come before `onLoadStart` |
 
-`onLoadProgress` is an estimate from 0 to 1. Updates can skip values, and reaching 1 does not prove success. Terminal load events have `loading: false`.
+For inline HTML, the event `url` is `baseUrl` on iOS and `about:blank` on Android.
+
+When a new load interrupts the current one, iOS emits `onError` with domain `NSURLErrorDomain` and code `-999`. Android emits no error.
+
+When a page load on iOS turns into an HTTP(S) download, only `onLoadEnd` follows `onLoadStart`.
+
+`onLoadProgress` estimates the progress from 0 to 1. Some values can be skipped, and 1 does not mean that the page loaded. Use `onLoad` to detect success. In `onLoad` and `onLoadEnd`, `loading` is `false`.
 
 ## Navigation state
 
-`WebViewNavigationState` contains `url`, `title`, `loading`, `canGoBack`, and `canGoForward`. Navigation changes include SPA history updates.
+`onNavigationStateChange` gets a `WebViewNavigationState` with `url`, `title`, `loading`, `canGoBack`, and `canGoForward`. It also fires when a single-page app changes the history, for example with `history.pushState()`.
 
 `onShouldStartLoadWithRequest` receives `ShouldStartLoadRequest`, not a `nativeEvent` wrapper. Its public return type is `boolean | Promise<boolean>`. See [navigation](../guides/navigation.md).
 
 ## Messages and windows
 
-`WebViewMessageEvent` contains string `data`, top-level `url`, and optional native `sourceOrigin`/`isMainFrame`. See [sender policy](../guides/messaging.md).
+`WebViewMessageEvent` has the string `data` and the `url` of the top-level page. `sourceOrigin` and `isMainFrame` come from native code and tell you who sent the message. They are missing on older Android WebViews. Before you act on a message, [check who sent it](../guides/messaging.md).
 
 `OpenWindowEvent.nativeEvent.url` is the requested destination. Installing a handler suppresses the default in-place load; returning a boolean does not decide it.
 
@@ -28,18 +34,18 @@ Since 0.2.2, event props accept plain handlers and existing `callback(fn)` wrapp
 
 | Domain/event | Meaning |
 | --- | --- |
-| `NitroWebViewSource` | Invalid source/header combination; code `-1` |
-| `NitroWebViewConfiguration` | Invalid or unsupported setting/policy |
-| `NitroWebViewDownload` | Blob operation failure; code `-1`; does not fail the page load |
-| Platform domain in `onError` | Native navigation/transport error; inspect code and description |
-| `onHttpError` | Main-frame HTTP status with `statusCode`, `url`, and `description` |
+| `NitroWebViewSource` | The combination of `source` and headers is invalid. Code `-1` |
+| `NitroWebViewConfiguration` | A setting or an origin list is invalid or not supported |
+| `NitroWebViewDownload` | A blob download failed. Code `-1`. The page stays loaded |
+| Another domain in `onError` | An error from iOS or Android while the page loaded. Check `code` and `description` |
+| `onHttpError` | The top-level page returned HTTP 4xx/5xx. Has `statusCode`, `url`, and `description` |
 
-Configuration/source errors can happen before loading. Do not require a load-start event before handling them. HTTP response bodies can still display. HTTP errors may repeat across redirects; they are not deduplicated.
+Configuration and source errors can arrive before `onLoadStart`, so do not wait for it before you handle them. After an HTTP error, the WebView can still show the page that the server sent. `onHttpError` can fire more than once if the request is redirected.
 
 ## Renderer and scrolling
 
-`onRenderProcessGone.nativeEvent.didCrash` is Android-only on API 26+. iOS leaves it undefined. See [recovery](../guides/troubleshooting.md#renderer-recovery).
+`onRenderProcessGone` fires when the process that shows the page (the renderer) dies. On Android, it needs API 26 or later, and `nativeEvent.didCrash` tells you whether the process crashed. On iOS, `didCrash` is `undefined`. See [how to recover](../guides/troubleshooting.md#renderer-recovery).
 
-`onScroll` is not throttled. iOS provides all geometry fields. Android provides `contentOffset`, a zero `contentSize`, and undefined iOS-only fields. Throttle expensive JS work when needed.
+`onScroll` is not throttled, so limit expensive work in the handler yourself. iOS fills in every field. On Android, use only `contentOffset`: `contentSize` is always 0, and the other fields are `undefined`.
 
-Full payload signatures: [types](./types.md).
+[Types](./types.md) lists every field.
