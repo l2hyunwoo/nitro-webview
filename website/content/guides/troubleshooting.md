@@ -12,7 +12,7 @@ Pass a function or `undefined`. A `{ f }` object made by `callback` from Nitro M
 
 ## A navigation unexpectedly loads
 
-Check the [navigation coverage](./navigation.md). Android source loads and POST requests bypass the interception hook. Android timeout/rejection uses an allow fallback. SPA changes cannot be vetoed there.
+Check the [navigation coverage](./navigation.md). Android source loads and POST requests bypass the interception hook. On Android, a rejection uses an allow fallback. Without an answer, the page does not open. SPA changes cannot be vetoed there.
 
 ## Messages disappear
 

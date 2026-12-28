@@ -8,7 +8,7 @@ Pass plain functions. Most payloads use `event.nativeEvent`; `onNavigationStateC
 | --- | --- |
 | Success | `onLoadStart` → `onLoad` → `onLoadEnd` |
 | Transport failure | `onLoadStart` → `onError` → `onLoadEnd` |
-| Main-frame HTTP 4xx/5xx | `onLoadStart` → `onHttpError` → `onLoadEnd`; no `onLoad` |
+| Main-frame HTTP 4xx/5xx | `onLoadStart` → `onHttpError` → `onLoadEnd`; no `onLoad`. On Android, `onHttpError` can come before `onLoadStart` |
 
 `onLoadProgress` is an estimate from 0 to 1. Updates can skip values, and reaching 1 does not prove success. Terminal load events have `loading: false`.
 

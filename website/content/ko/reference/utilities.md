@@ -12,7 +12,7 @@ Package root는 컴포넌트와 함께 helper를 내보냅니다. 일반 앱에�
 | `createOriginWhitelistGuard(patterns, handler?)` | Origin이 일치할 때 선택적인 핸들러 결정도 적용 |
 | `wrapWithOriginWhitelist(handler, patterns?)` | 같은 origin 정책으로 핸들러 감싸기 |
 
-패턴은 `*`를 지원하며 정규식이 아닙니다. 빈 배열은 모두 차단합니다. 잘못된 URL은 일치하지 않습니다. URL parser가 기본 포트를 정규화합니다. 메시지·미디어의 **정확한 origin** 배열과는 다른 규칙입니다.
+패턴은 `*`를 지원하며 정규식이 아닙니다. 빈 배열은 모두 차단합니다. 잘못된 URL은 일치하지 않습니다. URL에서는 기본 포트와 경로를 지우지만 패턴은 적은 그대로 비교합니다. 그래서 `https://app.example.com:443`이나 `https://app.example.com/` 같은 패턴은 어떤 URL과도 일치하지 않습니다. 메시지·미디어의 **정확한 origin** 배열과는 다른 규칙입니다.
 
 ## Source 변환 {#source-conversion}
 
