@@ -5,6 +5,8 @@
 ## HTTP(S) downloads
 
 ```tsx
+import { NitroWebView } from '@nitro-webview/react-native'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
   onFileDownload={({ nativeEvent }) => {
