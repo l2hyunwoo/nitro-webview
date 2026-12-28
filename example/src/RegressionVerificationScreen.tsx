@@ -667,6 +667,54 @@ export function RegressionVerificationScreen({
           return 'first load succeeded with zero inline/injected script markers or messages';
         },
       ],
+      [
+        'props-reset',
+        async () => {
+          const settings: Settings = {
+            domStorageEnabled: false,
+            allowFileAccess: false,
+            injectedJavaScript: 'true;',
+            defaultHeaders: { 'X-Regression': 'reset' },
+            allowedMessageOrigins: [origin],
+          };
+          const names = Object.keys(settings) as (keyof Settings)[];
+          const view = await mount('/200', settings);
+          await ready(view);
+          const native = ref(view) as NitroWebViewMethods & Settings;
+          check(
+            names.every(name => native[name] !== undefined),
+            'a prop did not reach native',
+          );
+          // Android applies the setting to the page; iOS has no such setting.
+          const storage = 'window.localStorage !== null';
+          check(
+            Platform.OS === 'ios' || (await evaluate(view, storage)) === false,
+            'domStorageEnabled={false} kept DOM storage on',
+          );
+          // One prop changes to undefined; the others are no longer passed.
+          view.settings = { domStorageEnabled: undefined };
+          setViews([view]);
+          await until(
+            () => names.every(name => native[name] === undefined),
+            'native props to reset',
+          );
+          check(
+            view.ref === native && (await evaluate(view, '2+2')) === 4,
+            'resetting props replaced the WebView',
+          );
+          const loads = view.events.filter(event => event === 'end').length;
+          native.reload();
+          await until(
+            () => view.events.filter(event => event === 'end').length > loads,
+            'reload',
+          );
+          check(
+            (await evaluate(view, storage)) === true,
+            'DOM storage stayed off after the reset',
+          );
+          return `${names.length} props returned to their defaults and the WebView stayed`;
+        },
+      ],
     ];
 
     for (const [name, verdict, pause] of [

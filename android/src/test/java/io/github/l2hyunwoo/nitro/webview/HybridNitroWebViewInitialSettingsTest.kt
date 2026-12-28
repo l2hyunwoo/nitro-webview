@@ -2,6 +2,7 @@ package io.github.l2hyunwoo.nitro.webview
 
 import android.os.Looper
 import android.webkit.CookieManager
+import android.webkit.WebSettings
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.uimanager.ThemedReactContext
 import com.margelo.nitro.nitrowebview.UriSource
@@ -58,6 +59,35 @@ class HybridNitroWebViewInitialSettingsTest {
     assertEquals(listOf("NitroWebViewConfiguration"), errors)
     assertNull(shadowOf(hybrid.view).lastLoadedUrl)
     assertEquals("existing=fixture", CookieManager.getInstance().getCookie("https://fixture.test"))
+    hybrid.onDropView()
+  }
+
+  @Test
+  fun `null restores the default settings`() {
+    val hybrid = newView()
+    val settings = hybrid.view.settings
+    val read = {
+      shadowOf(Looper.getMainLooper()).idle()
+      listOf(
+        settings.javaScriptEnabled,
+        settings.domStorageEnabled,
+        settings.cacheMode,
+        settings.mediaPlaybackRequiresUserGesture,
+        settings.loadWithOverviewMode,
+        settings.useWideViewPort,
+      )
+    }
+    val set = { value: Boolean?, inverted: Boolean? ->
+      hybrid.javaScriptEnabled = value
+      hybrid.domStorageEnabled = value
+      hybrid.cacheEnabled = value
+      hybrid.mediaPlaybackRequiresUserAction = value
+      hybrid.scalesPageToFit = inverted
+    }
+    set(false, true)
+    assertEquals(listOf<Any>(false, false, WebSettings.LOAD_NO_CACHE, false, true, true), read())
+    set(null, null)
+    assertEquals(listOf<Any>(true, true, WebSettings.LOAD_DEFAULT, true, false, false), read())
     hybrid.onDropView()
   }
 

@@ -210,7 +210,7 @@ class WebViewEngine(
   // Every Android WebSettings / CookieManager setter is mutable at any time,
   // but WebSettings is not thread-safe, so each mutation hops to the UI
   // thread via `postIfAvailable { }` (same convention as `userAgent`). Props are
-  // nullable: `null` (prop unset) leaves the platform default untouched.
+  // nullable: `null` (prop unset) restores the default.
 
   var mediaCapturePermissionOrigins: Array<String>? = null
     set(value) {
@@ -227,19 +227,19 @@ class WebViewEngine(
   var javaScriptEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.javaScriptEnabled = value }
+      postIfAvailable { view.settings.javaScriptEnabled = value ?: true }
     }
 
   var domStorageEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.domStorageEnabled = value }
+      postIfAvailable { view.settings.domStorageEnabled = value ?: true }
     }
 
   var cacheEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.cacheMode = cacheModeFor(value) }
+      postIfAvailable { view.settings.cacheMode = cacheModeFor(value ?: true) }
     }
 
   // CookieManager is process-global; refusing this setting avoids false isolation.
@@ -280,23 +280,18 @@ class WebViewEngine(
   var mediaPlaybackRequiresUserAction: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable { view.settings.mediaPlaybackRequiresUserGesture = value }
-      }
+      postIfAvailable { view.settings.mediaPlaybackRequiresUserGesture = value ?: true }
     }
 
   var scalesPageToFit: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable {
-          view.settings.loadWithOverviewMode = value
-          view.settings.useWideViewPort = value
-        }
+      postIfAvailable {
+        view.settings.loadWithOverviewMode = value ?: false
+        view.settings.useWideViewPort = value ?: false
       }
     }
 
-  /** `null` restores the default. */
   var allowFileAccess: Boolean? = null
     set(value) {
       field = value
@@ -306,10 +301,8 @@ class WebViewEngine(
   var thirdPartyCookiesEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable {
-          CookieManager.getInstance().setAcceptThirdPartyCookies(view, value)
-        }
+      postIfAvailable {
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, value ?: false)
       }
     }
 
