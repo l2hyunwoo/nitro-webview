@@ -5,11 +5,13 @@
 ## HTTP(S) 다운로드 {#http-s-downloads}
 
 ```tsx
+import { NitroWebView } from 'nitro-webview'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
-  onFileDownload={callback(({ nativeEvent }) => {
+  onFileDownload={({ nativeEvent }) => {
     console.log(nativeEvent.url, nativeEvent.fileName)
-  })}
+  }}
 />
 ```
 
