@@ -1,8 +1,10 @@
 # 쿠키와 세션
 
-쿠키 메서드는 마운트된 뷰의 store를 사용합니다. Store의 범위는 플랫폼마다 다릅니다.
+쿠키 메서드는 이 WebView가 쓰는 쿠키 저장소를 읽고 씁니다. Android에서는 앱 전체가 저장소 하나를 함께 씁니다. iOS에서는 WebView들이 기본 저장소를 함께 쓰고, 비공개 세션을 켠 WebView에는 저장소가 따로 생깁니다.
 
-## 저장·조회 {#write-and-read}
+예제의 `webview`는 [`hybridRef`로 받은 객체](../start/quick-start.md#capture-the-hybrid-ref)입니다.
+
+## 쿠키 저장하고 읽기 {#write-and-read}
 
 ```ts
 await webview.setCookie('https://app.example.com', {
@@ -15,21 +17,21 @@ await webview.setCookie('https://app.example.com', {
 const cookies = await webview.getCookies('https://app.example.com')
 ```
 
-절대 HTTP(S) URL이 필요합니다. `expires`는 Unix epoch 이후 **밀리초**이며 초 단위가 아닙니다. 생략하면 세션 쿠키입니다.
+URL은 `https://`까지 모두 적어야 합니다(`http://`도 됩니다). `expires`에는 Unix epoch부터 센 시간을 초가 아니라 **밀리초**로 넣습니다. 적지 않으면 세션 쿠키가 됩니다.
 
-Android 조회 결과에는 이름과 값만 있습니다. Cookie header에서 나머지 속성을 복원할 수 없습니다. iOS는 선택한 store에서 host·path·secure 범위를 필터링합니다.
+Android에서는 `getCookies()`로 이름과 값만 받을 수 있습니다. iOS에서는 호스트와 경로, `secure` 설정이 URL과 맞는 쿠키를 찾아 `domain`, `path`, `expires`, `secure`, `httpOnly`까지 돌려줍니다.
 
-## Store 범위 {#store-scope}
+## 쿠키 저장소의 범위 {#store-scope}
 
 | 설정 | 범위 |
 | --- | --- |
-| iOS persistent | 같은 store를 사용하는 뷰가 공유하는 기본 WebKit store |
-| iOS `incognito` | 마운트마다 별도로 만든 비영구 store |
-| Android | 프로세스 전체의 `CookieManager` |
+| iOS 기본값 | WebKit의 기본 저장소. 이 저장소를 쓰는 모든 WebView가 함께 씀 |
+| iOS `incognito` | WebView가 마운트될 때마다 새로 만드는 임시 저장소 |
+| Android | 앱 프로세스 전체가 함께 쓰는 `CookieManager` |
 
-**`clearCookies()`는 선택한 store의 모든 쿠키를 삭제합니다.** Android의 다른 WebView와 기본 store를 공유하는 iOS 뷰에도 영향을 줍니다. 특정 origin만 로그아웃하는 메서드가 아닙니다.
+**`clearCookies()`는 저장소에 있는 쿠키를 모두 지웁니다.** 저장소를 함께 쓰는 다른 WebView의 쿠키도 사라집니다. Android에서는 앱의 모든 WebView가, iOS에서는 기본 저장소를 쓰는 WebView가 여기에 해당합니다. 한 사이트에서만 로그아웃하려는 것이라면 쓰지 마세요.
 
-`clearCache()`는 리소스 캐시만 지우며 쿠키·localStorage·히스토리는 유지합니다.
+`clearCache()`는 캐시한 파일만 지웁니다. 쿠키와 localStorage, 방문 기록은 그대로 남습니다.
 
 ## iOS 비공개 세션 {#private-sessions-on-ios}
 
@@ -41,10 +43,12 @@ Android 조회 결과에는 이름과 값만 있습니다. Cookie header에서 �
 />
 ```
 
-iOS의 `incognito`, `sharedCookiesEnabled`는 초기 설정입니다. 변경하려면 다시 마운트하세요. 둘을 함께 켜면 설정 오류입니다. Android는 `incognito={true}`일 때 source를 로드하지 않습니다. 비공개 세션을 흉내 내려고 공유 쿠키를 지우지 않습니다.
+iOS에서 `incognito`와 `sharedCookiesEnabled`는 WebView를 만들 때만 적용됩니다. 나중에 바꾸려면 React `key`를 바꿔 다시 마운트하세요. 둘을 함께 켜면 설정 오류가 납니다.
+
+Android는 비공개 세션을 지원하지 않습니다. `incognito={true}`를 넣으면 페이지를 열지 않고 `onError`로 설정 오류를 보냅니다. 함께 쓰는 쿠키는 그대로 둡니다.
 
 ## 앱 쿠키 가져오기 {#import-app-cookies}
 
-iOS의 `sharedCookiesEnabled`는 첫 로드 전에 만료되지 않은 `HTTPCookieStorage` 쿠키를 한 번 가져옵니다. 이름·domain·path가 같으면 덮어씁니다. 이후 변경을 **동기화하지 않습니다.** Android는 이 prop을 무시합니다.
+iOS에서 `sharedCookiesEnabled`를 켜면 첫 페이지를 열기 전에 앱의 `HTTPCookieStorage`에 있는 쿠키를 WebView로 한 번 복사합니다. 만료된 쿠키는 빼고, 이름과 domain, path가 같은 쿠키는 덮어씁니다. 그 뒤에 바뀐 쿠키는 **복사하지 않습니다.** Android는 이 prop을 무시합니다.
 
-별도 쿠키 관리에는 [Nitro Cookies](https://l2hyunwoo.github.io/react-native-nitro-cookies/)를 참고하세요. 선택한 store가 WebView와 같아야 합니다. 별도 모듈에서 이 뷰의 비공개 store를 선택할 수는 없습니다.
+WebView 없이 쿠키를 다루려면 [Nitro Cookies](https://l2hyunwoo.github.io/react-native-nitro-cookies/)를 쓰세요. 이때 WebView와 같은 저장소를 골라야 합니다. `incognito`를 켠 WebView의 저장소에는 다른 모듈에서 접근할 수 없습니다.

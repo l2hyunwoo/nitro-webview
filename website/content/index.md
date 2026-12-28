@@ -3,7 +3,7 @@ layout: home
 title: WebView for React Native
 home:
   title: "Nitro +\nWebView = 🚀"
-  lead: A WebView for iOS and Android with typed props, methods, and events. Load pages, exchange messages, and control navigation.
+  lead: Show web pages in your React Native app on iOS and Android. Your app can exchange messages with a page and decide which links open. Requires React Native 0.88 or 0.89 with the New Architecture.
   install: npm install nitro-webview react-native-nitro-modules
   mascot: { width: 640, height: 510 }
   actions:
@@ -37,7 +37,7 @@ home:
 
 ## Some features differ by platform
 
-The same props work on both platforms, but iOS and Android do not offer the same controls.
+You pass the same props on both platforms, but some features work on only one. Check this table before you depend on one of them.
 
 ```tsx
 import { NitroWebView } from 'nitro-webview'
@@ -60,8 +60,8 @@ export default function Screen() {
 | Feature | iOS | Android |
 | --- | --- | --- |
 | Private session | Per view | Not supported |
-| `getCookies()` | All attributes | Name and value |
+| `getCookies()` | Name, value, and attributes | Name and value |
 | Clear history | No effect | Supported |
-| After a crash | Reload the view | Remount (API 26+) |
+| When the web page process crashes, your app must | Call `reload()` | Remount with a new `key` (API 26+) |
 
 </LibraryHome>
