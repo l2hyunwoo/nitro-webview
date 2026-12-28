@@ -45,4 +45,4 @@ iOS에서 사용하는 카메라·사진 기능의 설명을 추가합니다.
 <string>동영상과 함께 오디오를 녹음합니다.</string>
 ```
 
-Android에서는 라이브러리가 `${applicationId}.nitrowebview.fileprovider` FileProvider를 제공합니다. 파일 입력은 시스템 선택 창과 카메라 앱을 띄우므로 카메라나 미디어 권한이 필요 없습니다. 다른 기능 때문에 `CAMERA`를 선언한 앱이라면 사용자가 이 권한을 허용해야 카메라 앱으로 촬영할 수 있습니다. 파일 입력에서는 라이브러리가 이 권한을 요청하지 않습니다. [권한 가이드](./permissions.md)를 참고하세요.
+Android에서는 라이브러리가 `${applicationId}.nitrowebview.fileprovider` FileProvider를 제공합니다. 파일 입력은 시스템 선택 창을 띄우고, `capture`가 있으면 카메라 앱도 고를 수 있게 합니다. 카메라나 미디어 권한은 필요 없습니다. 다른 기능 때문에 `CAMERA`를 선언한 앱이라면 사용자가 이 권한을 허용해야 카메라 앱으로 촬영할 수 있습니다. 파일 입력에서는 라이브러리가 이 권한을 요청하지 않습니다. [권한 가이드](./permissions.md)를 참고하세요.
