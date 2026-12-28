@@ -3,7 +3,7 @@ layout: home
 title: React Native WebView 라이브러리
 home:
   title: "Nitro +\nWebView = 🚀"
-  lead: 타입이 있는 props, 메서드, 이벤트를 제공하는 iOS·Android WebView입니다. 페이지를 열고, 메시지를 주고받고, 탐색을 제어합니다.
+  lead: React Native 앱의 iOS와 Android 화면에 웹 페이지를 보여 줍니다. 페이지와 메시지를 주고받고, 어떤 링크를 열지도 앱에서 정할 수 있습니다. New Architecture를 쓰는 React Native 0.88이나 0.89가 필요합니다.
   install: npm install nitro-webview react-native-nitro-modules
   mascot: { width: 640, height: 510 }
   actions:
@@ -13,19 +13,19 @@ home:
   tasks:
     - text: 첫 페이지 표시하기
       link: /ko/start/quick-start
-      details: URL이나 HTML을 열고 뷰의 메서드를 호출합니다.
+      details: URL이나 HTML을 열고 새로 고침 같은 메서드를 호출합니다.
     - text: 페이지와 메시지 주고받기
       link: /ko/guides/messaging
-      details: 메시지를 처리하기 전에 보낸 쪽을 확인합니다.
-    - text: 링크와 방문 기록 제어하기
+      details: 누가 보냈는지 확인하고 메시지를 처리합니다.
+    - text: 링크와 방문 기록 다루기
       link: /ko/guides/navigation
-      details: 링크를 허용하거나 막고, 앱에서 엽니다.
+      details: 링크를 열거나 막고, 앱에서 대신 엽니다.
     - text: 로그인을 공유하거나 분리하기
       link: /ko/guides/cookies
       details: 공유 쿠키와 비공개 세션 중에서 고릅니다.
     - text: react-native-webview에서 옮기기
       link: /ko/guides/migration
-      details: Props, 메서드, 이벤트를 비교합니다.
+      details: 달라지는 props와 메서드, 이벤트를 확인합니다.
     - text: 1.0 사전 배포 버전 써 보기
       link: /ko/start/v1-prerelease
       details: 다음 버전을 설치하고 바뀌는 점을 확인합니다.
@@ -37,7 +37,7 @@ home:
 
 ## 플랫폼마다 다른 기능이 있습니다 {#some-features-differ-by-platform}
 
-같은 props를 쓰지만 iOS와 Android가 제공하는 제어 기능은 다릅니다.
+두 플랫폼에 같은 props를 넘기지만 한쪽에서만 동작하는 기능이 있습니다. 쓰려는 기능이 있다면 표를 먼저 확인하세요.
 
 ```tsx
 import { NitroWebView } from 'nitro-webview'
@@ -59,9 +59,9 @@ export default function Screen() {
 
 | 기능 | iOS | Android |
 | --- | --- | --- |
-| 비공개 세션 | 뷰마다 분리 | 지원하지 않음 |
-| `getCookies()` | 모든 속성 | 이름과 값 |
-| 방문 기록 삭제 | 영향 없음 | 지원 |
-| 웹 프로세스 종료 후 | 뷰를 다시 로드 | 다시 마운트(API 26+) |
+| 비공개 세션 | WebView마다 따로 | 지원하지 않음 |
+| `getCookies()` | 이름과 값, 속성 | 이름과 값 |
+| 방문 기록 지우기 | 효과 없음 | 지원 |
+| 웹 프로세스가 죽으면 | `reload()` 호출 | 다시 마운트(API 26+) |
 
 </LibraryHome>
