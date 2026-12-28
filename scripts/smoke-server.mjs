@@ -58,6 +58,8 @@ const routes = {
         'Content-Disposition': 'attachment; filename="file.bin"',
       })
       .end('data'),
+  // No response at all, so the load fails without a DNS lookup.
+  '/closed': (res) => res.socket.destroy(),
 }
 
 http
