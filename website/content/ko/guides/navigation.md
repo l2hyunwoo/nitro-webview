@@ -43,7 +43,19 @@ Android의 앱 주도 `source` 로드와 POST 요청에는 이 훅이 호출되�
 
 `target="_blank"`와 `window.open()`은 `onOpenWindow`로 전달됩니다. 두 번째 네이티브 WebView는 만들지 않습니다.
 
-핸들러가 없으면 현재 뷰에서 목적지를 로드합니다. 핸들러가 있으면 이 기본 동작을 생략합니다. 현재 뷰에서 열려면 `source`를 바꾸세요. 외부에서 열 때는 URL을 검증하세요. 콜백의 반환값은 사용하지 않습니다.
+핸들러가 없으면 iOS는 현재 뷰에서 목적지를 로드하고, Android는 아무것도 열지 않습니다. 핸들러가 있으면 이 기본 동작을 생략합니다. 현재 뷰에서 열려면 `source`를 바꾸세요. 콜백의 반환값은 사용하지 않습니다.
+
+주소는 페이지가 보낸 값이고, 다른 사이트의 iframe이 보냈을 수도 있습니다. 같은 뷰에서 열 때도 사용하기 전에 확인하세요.
+
+```tsx
+onOpenWindow={callback(({ nativeEvent }) => {
+  if (originMatches(nativeEvent.url, ['https://app.example.com'])) {
+    setSource({ uri: nativeEvent.url })
+  }
+})}
+```
+
+`source.uri`에는 `javascript:` 주소를 쓸 수 없습니다. WebView는 지금 페이지를 유지하고 `onError`를 부릅니다.
 
 ## 히스토리와 SPA {#history-and-spa-routes}
 

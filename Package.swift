@@ -62,6 +62,7 @@ let package = Package(
         // Extracted from `HybridNitroWebView` so it can be exercised on
         // the macOS host without linking the Nitro/WKWebView-bound class.
         "NitroWebViewCookieFilter.swift",
+        "NitroWebViewHTTPCookie.swift",
         "NitroWebViewSessionSettings.swift",
         // Same rationale as the cookie filter — `HybridNitroWebView`
         // can't be linked into this SwiftPM harness, so the parser lives
@@ -134,14 +135,8 @@ let package = Package(
       path: "iosTests/Tests/HybridNitroWebViewHeaderMergeTests"
     ),
     .testTarget(
-      // Verifies that `HybridNitroWebView.setCookie(url:cookie:)`
-      //   1. applies documented defaults (domain → URL host, path → "/",
-      //      expires divided by 1000, secure honored), and
-      //   2. persists the resulting `HTTPCookie` in `WKHTTPCookieStore`
-      //      (observable via `getAllCookies(_:)`).
-      // Uses a `SetCookieProbe` against an isolated
-      // `WKWebsiteDataStore.nonPersistent()` because the hybrid class
-      // cannot be linked into this harness.
+      // Exercises `NitroWebViewHTTPCookie.make` and stores its result in an
+      // isolated `WKHTTPCookieStore`.
       name: "HybridNitroWebViewSetCookieTests",
       dependencies: ["NitroWebViewSource"],
       path: "iosTests/Tests/HybridNitroWebViewSetCookieTests"

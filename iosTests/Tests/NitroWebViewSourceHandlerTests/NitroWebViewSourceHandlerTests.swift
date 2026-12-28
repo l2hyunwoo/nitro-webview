@@ -55,6 +55,25 @@ final class NitroWebViewSourceHandlerTests: XCTestCase {
     XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
   }
 
+  func testJavaScriptURLsAreRejected() throws {
+    let urls = [
+      "javascript:alert(1)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "\u{1}\u{1f} javascript:alert(1)",
+      "java\tscript:alert(1)", "java\r\nscript:alert(1)", "javascript\n:alert(1)", "javascript://x%0aalert(1)",
+      // These letters join the colon into one Swift Character.
+      "javascript:\u{FF9E}=1", "javascript:\u{FF9F}=1", "javascript:\u{0E33}=1", "javascript:\u{0EB3}=1",
+    ]
+    for url in urls {
+      XCTAssertTrue(NitroWebViewSourceHandler.isJavaScriptURL(url), url.debugDescription)
+      XCTAssertThrowsError(try NitroWebViewSourceHandler.makeRequest(uri: url), url.debugDescription)
+    }
+    for url in [
+      "https://example.com/?next=javascript:alert(1)", "https://example.com/#javascript:", "javascript.example.com",
+      "about:blank", "data:text/html,javascript:", "file:///tmp/javascript:.html", "", "myapp://javascript:",
+    ] {
+      XCTAssertFalse(NitroWebViewSourceHandler.isJavaScriptURL(url), url.debugDescription)
+    }
+  }
+
   func testRequestDefaultsAndInvalidCombinations() throws {
     let get = try NitroWebViewSourceHandler.makeRequest(uri: "about:blank")
     XCTAssertEqual(get.httpMethod, "GET")
