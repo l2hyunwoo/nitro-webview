@@ -26,7 +26,7 @@
 
 안정 등급인 항목을 없앨 때는 먼저 마이너 버전에서 지원 종료 예정으로 표시하고 대신 쓸 것을 알려 줍니다. 실제로 없애는 것은 그 뒤의 메이저 버전입니다.
 
-## Stable이 아닌 export {#exports-that-are-not-stable}
+## 안정 등급이 아닌 export {#exports-that-are-not-stable}
 
 | Export | 이유 | 등급 |
 | --- | --- | --- |

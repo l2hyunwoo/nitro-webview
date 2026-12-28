@@ -14,7 +14,7 @@ For inline HTML, the event `url` is `baseUrl` on iOS and `about:blank` on Androi
 
 When a new load interrupts the current one, iOS emits `onError` with domain `NSURLErrorDomain` and code `-999`. Android emits no error.
 
-When a page load on iOS turns into an HTTP(S) download, only `onLoadEnd` follows `onLoadStart`.
+When a page load on iOS turns into an HTTP(S) download, `onLoadEnd` follows `onLoadStart`, without `onLoad` or `onError`.
 
 `onLoadProgress` estimates the progress from 0 to 1. Some values can be skipped, and 1 does not mean that the page loaded. Use `onLoad` to detect success. In `onLoad` and `onLoadEnd`, `loading` is `false`.
 
@@ -35,7 +35,7 @@ When a page load on iOS turns into an HTTP(S) download, only `onLoadEnd` follows
 | Domain/event | Meaning |
 | --- | --- |
 | `NitroWebViewSource` | The combination of `source` and headers is invalid. Code `-1` |
-| `NitroWebViewConfiguration` | A setting or an origin list is invalid or not supported |
+| `NitroWebViewConfiguration` | A setting or `allowedMessageOrigins` is invalid or not supported |
 | `NitroWebViewDownload` | A blob download failed. Code `-1`. The page stays loaded |
 | Another domain in `onError` | An error from iOS or Android while the page loaded. Check `code` and `description` |
 | `onHttpError` | The top-level page returned HTTP 4xx/5xx. Has `statusCode`, `url`, and `description` |

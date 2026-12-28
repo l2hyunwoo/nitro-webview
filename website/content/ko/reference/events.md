@@ -14,7 +14,7 @@ HTML을 직접 넣어 열면 이벤트의 `url`은 iOS에서 `baseUrl`, Android�
 
 페이지를 여는 중에 다른 페이지를 열기 시작하면 iOS에서는 domain이 `NSURLErrorDomain`이고 code가 `-999`인 `onError`가 옵니다. Android에서는 오류가 오지 않습니다.
 
-iOS에서 열던 페이지가 HTTP(S) 다운로드로 바뀌면 `onLoadStart` 다음에 `onLoadEnd`만 옵니다.
+iOS에서 열던 페이지가 HTTP(S) 다운로드로 바뀌면 `onLoadStart` 다음에 `onLoadEnd`가 오고, `onLoad`와 `onError`는 오지 않습니다.
 
 `onLoadProgress`는 얼마나 열렸는지를 0부터 1 사이로 어림해 알려 줍니다. 중간 값을 건너뛰기도 하고, 1이 되어도 성공했다는 뜻은 아닙니다. 성공했는지는 `onLoad`로 확인하세요. `onLoad`와 `onLoadEnd`에서 `loading`은 `false`입니다.
 
@@ -35,7 +35,7 @@ iOS에서 열던 페이지가 HTTP(S) 다운로드로 바뀌면 `onLoadStart` �
 | Domain·이벤트 | 의미 |
 | --- | --- |
 | `NitroWebViewSource` | `source`와 헤더의 조합이 잘못됨. code는 `-1` |
-| `NitroWebViewConfiguration` | 설정이나 origin 목록이 잘못됐거나 지원하지 않음 |
+| `NitroWebViewConfiguration` | 설정이나 `allowedMessageOrigins`가 잘못됐거나 지원하지 않음 |
 | `NitroWebViewDownload` | blob 다운로드 실패. code는 `-1`. 페이지는 열린 상태 그대로임 |
 | `onError`의 그 밖의 domain | 페이지를 여는 동안 iOS나 Android에서 난 오류. `code`와 `description`을 확인 |
 | `onHttpError` | 최상위 페이지의 응답이 HTTP 4xx/5xx임. `statusCode`, `url`, `description`이 들어 있음 |
