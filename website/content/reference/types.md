@@ -2,9 +2,9 @@
 
 # Types
 
-These excerpts come from the types exported at the package root. Imports and dependency types are omitted; this is not a standalone module to copy.
+These are the types that you can import from the package, taken from its source code. Imports and some of the types they refer to are left out, so the code does not compile if you copy it.
 
-The public navigation callback returns `boolean | Promise<boolean>`. Read [props](./props.md), [methods](./methods.md), and [events](./events.md) for behavior, lifecycle, and platform restrictions.
+The public navigation callback returns `boolean | Promise<boolean>`. For behavior and platform differences, see [props](./props.md), [methods](./methods.md), and [events](./events.md).
 
 ## NitroWebViewProps
 

@@ -1,6 +1,6 @@
 # Methods
 
-Call these methods on the `NitroWebViewType` received through `hybridRef={handler}`. In `@nitro-webview/nitro-ui`, `ref` gives you the same methods.
+Call these methods on the [object from `hybridRef`](../start/quick-start.md#capture-the-hybrid-ref), whose type is `NitroWebViewType`. In `@nitro-webview/nitro-ui`, `ref` gives you the same methods.
 
 | Method | Return | Behavior |
 | --- | --- | --- |
@@ -8,20 +8,20 @@ Call these methods on the `NitroWebViewType` received through `hybridRef={handle
 | `goForward()` | `void` | Go forward in history. |
 | `reload()` | `void` | Reload the current page. For inline HTML, iOS loads `baseUrl` from the network; Android shows the same HTML again. |
 | `stopLoading()` | `void` | Stop loading; iOS also cancels pending navigation decisions and a source waiting for shared-cookie import. |
-| `evaluateJavaScript(code: string)` | `Promise<string>` | JSON text. Parse once. iOS rejects evaluation/serialization errors; Android page exceptions can look like null. |
-| `injectJavaScript(code: string)` | `void` | Side effect only. No result or completion signal. |
-| `postMessage(data: string)` | `void` | Dispatch a page message once. iOS window; Android document. |
-| `getCookies(url: string)` | `Promise<Cookie[]>` | Absolute HTTP(S) URL. iOS selected store; Android name/value only. |
-| `setCookie(url: string, cookie: Cookie)` | `Promise<void>` | Write to the selected store. Expiry in milliseconds. |
-| `clearCookies()` | `Promise<void>` | Remove every cookie in the store, including other origins/views sharing it. |
-| `clearCache()` | `Promise<void>` | Resource cache only. Preserves cookies, DOM storage, and history. |
-| `clearHistory()` | `Promise<void>` | Android clears past/forward entries except the current page. iOS no-op. |
-| `requestFocus()` | `Promise<void>` | Request native focus. Resolution is not proof of DOM input focus. |
+| `evaluateJavaScript(code: string)` | `Promise<string>` | Run code and get the result as JSON text. Parse it once. If the code fails, or the result cannot become JSON, iOS rejects. If the code fails on Android, you get `"null"`, the same as a null result. |
+| `injectJavaScript(code: string)` | `void` | Run code without a result. You cannot tell when it finishes or whether it succeeds. |
+| `postMessage(data: string)` | `void` | Send a message to the page once. The page receives it on `window` on iOS and on `document` on Android. |
+| `getCookies(url: string)` | `Promise<Cookie[]>` | Read the cookies for a full HTTP(S) URL. Android returns only names and values. iOS reads the store that this WebView uses. |
+| `setCookie(url: string, cookie: Cookie)` | `Promise<void>` | Save a cookie in the store that this WebView uses. `expires` is in milliseconds. |
+| `clearCookies()` | `Promise<void>` | Delete every cookie in the store, for all sites. Other WebViews that share the store lose their cookies too. |
+| `clearCache()` | `Promise<void>` | Delete only cached files. Cookies, DOM storage, and history stay. Other WebViews that share the cache are affected too: all of them on Android, and those on the same store on iOS. |
+| `clearHistory()` | `Promise<void>` | On Android, delete the history except the current page. No effect on iOS. |
+| `requestFocus()` | `Promise<void>` | Give the WebView focus. An input field in the page may still not have focus when the Promise resolves. |
 
 ## Lifecycle and failures
 
-After Android renderer exit, old void calls do nothing and old Promise calls reject with `NitroWebViewState`. Remount on retry and capture a new ref. Cookie/cache work already submitted to the platform can still complete.
+On Android, the process that shows the page (the renderer) can die. After that, `void` methods on the old object do nothing, and methods that return a Promise reject with `NitroWebViewState`. To try again, mount the WebView again and use the new object. Cookie and cache work that already started can still finish.
 
-After iOS unmount, store methods reject rather than falling back to a default store.
+On iOS, cookie and cache methods reject after the WebView unmounts. They do not use the default store instead.
 
-Read [JavaScript](../guides/javascript.md), [cookies and sessions](../guides/cookies.md), and [troubleshooting](../guides/troubleshooting.md).
+For more, see [JavaScript](../guides/javascript.md), [cookies and sessions](../guides/cookies.md), and [troubleshooting](../guides/troubleshooting.md).
