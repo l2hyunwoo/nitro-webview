@@ -12,34 +12,34 @@
 - 패키지의 `peerDependencies`에 적힌 것과 똑같은 버전의 `react-native-nitro-modules`와 `nitro-core`
 - iOS **16** 이상, Android API **24** 이상
 
-필요한 최소 조건일 뿐, 모든 조합을 테스트했다는 뜻은 아닙니다. [플랫폼 지원](../reference/platforms.md)을 확인하세요.
+실제로 실행해 본 버전은 [플랫폼 지원](../reference/platforms.md)에 있습니다.
 
 ## 패키지 설치 {#add-the-packages}
 
-설치할 버전에 맞는 Nitro 버전을 먼저 확인합니다.
+먼저 이 패키지에 맞는 Nitro 버전을 확인합니다.
 
 ```sh
 npm view @nitro-webview/react-native@next peerDependencies
 ```
 
-확인한 버전으로 세 패키지를 함께 설치합니다.
+두 Nitro 패키지의 버전은 서로 같습니다. 아래 명령의 `NITRO_VERSION`을 확인한 버전으로 바꿔 세 패키지를 함께 설치하세요.
 
 ::: code-group
 ```sh [npm]
-npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
+npm install @nitro-webview/react-native@next react-native-nitro-modules@NITRO_VERSION nitro-core@NITRO_VERSION
 ```
 ```sh [yarn]
-yarn add @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
+yarn add @nitro-webview/react-native@next react-native-nitro-modules@NITRO_VERSION nitro-core@NITRO_VERSION
 ```
 :::
 
-NitroUI 앱에서는 `@nitro-webview/nitro-ui`를 사용합니다. 설정 방법은 [README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)에 있습니다. Prop, 메서드, 이벤트는 같습니다.
+NitroUI 앱에서는 `@nitro-webview/nitro-ui`를 씁니다. 설정 방법은 [README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)에 있고, props와 메서드, 이벤트는 이 문서와 같습니다.
 
 ## iOS {#ios}
 
-Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager(SPM)로 연결합니다. 앱의 모든 네이티브 의존성에 `Package.swift`가 있어야 합니다.
+Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager(SPM)로 설치합니다. 그래서 앱에서 쓰는 네이티브 라이브러리에 모두 `Package.swift`가 있어야 합니다.
 
-1. 앱의 iOS 배포 대상을 16.0 이상으로 설정합니다. SPM 설정이 이 값을 복사하므로 가장 먼저 바꿔야 합니다.
+1. 앱의 최소 iOS 버전(deployment target)을 16.0 이상으로 바꿉니다. 다음 단계의 명령이 이 값을 복사하므로 가장 먼저 바꿔야 합니다.
 2. React Native 0.89로 만든 새 앱처럼 이미 SPM을 쓰는 앱이라면 다음 명령을 실행합니다.
 
    ```sh
@@ -52,13 +52,13 @@ Nitro Modules 1.0은 CocoaPods가 아니라 Swift Package Manager(SPM)로 연결
    npx react-native spm add --deintegrate
    ```
 
-앱을 다시 빌드하고 실행합니다. Metro 새로고침만으로는 네이티브 바인딩이 설치되지 않습니다.
+앱을 다시 빌드해서 실행하세요. 네이티브 코드가 바뀌었으므로 Metro만 새로 고쳐서는 적용되지 않습니다.
 
 ## Android {#android}
 
-Autolinking으로 라이브러리를 등록합니다. 라이브러리나 Nitro 런타임을 추가·업그레이드했다면 Android 앱도 다시 빌드하고 설치하세요.
+라이브러리는 자동으로 연결됩니다(autolinking). 라이브러리나 Nitro를 추가하거나 버전을 올렸다면 앱을 다시 빌드해서 설치하세요.
 
-카메라·마이크·위치·파일 입력을 사용한다면 필요한 권한만 설정합니다. [미디어와 권한](../guides/permissions.md), [다운로드와 업로드](../guides/downloads.md)를 참고하세요.
+페이지에서 카메라나 마이크, 위치를 쓴다면 [필요한 권한](../guides/permissions.md)만 추가하세요. 파일 입력에는 권한이 필요 없지만 카메라 앱을 열 때는 예외가 있으니 [다운로드와 업로드](../guides/downloads.md)를 확인하세요.
 
 라이브러리가 쓰는 `org.mozilla.components:support-utils`는 Mozilla Maven 저장소에만 있습니다. 앱의 `android/build.gradle` 끝에 저장소를 추가하세요.
 
@@ -70,7 +70,7 @@ allprojects {
 }
 ```
 
-앱이 저장소를 `settings.gradle`에서 선언한다면 `maven` 줄을 그곳에 추가합니다. 저장소가 없으면 빌드가 `Could not find org.mozilla.components:support-utils`로 실패합니다.
+저장소를 `settings.gradle`에 적는 앱이라면 `maven` 줄을 그 파일에 넣으세요. 이 저장소가 없으면 `Could not find org.mozilla.components:support-utils` 오류로 빌드가 실패합니다.
 
 ### React Native 0.89의 Android {#react-native-0-89-on-android}
 
@@ -101,6 +101,6 @@ React Native 0.88, iOS, NitroUI 앱에는 필요 없습니다.
 
 ## Expo {#expo}
 
-네이티브 autolinking을 사용하는 development build가 필요합니다. **Expo Go에는 이 네이티브 모듈이 없습니다.** 이 패키지는 config plugin을 제공하지 않습니다. 네이티브 프로젝트나 Expo 앱 설정에서 권한을 지정하고 필요에 따라 네이티브 앱을 다시 생성·빌드하세요.
+개발 빌드(development build)가 필요합니다. **Expo Go에는 이 라이브러리의 네이티브 코드가 없어서 동작하지 않습니다.** 따로 제공하는 config plugin은 없습니다. Expo로 네이티브 프로젝트를 만든다면 권한을 앱 설정에 적고 프로젝트를 다시 만드세요. 네이티브 프로젝트를 직접 관리한다면 그 프로젝트에 적으면 됩니다. 그다음 앱을 다시 빌드합니다.
 
-다음: [첫 WebView 렌더링](./quick-start.md).
+이제 [첫 WebView](./quick-start.md)를 만들어 보세요.

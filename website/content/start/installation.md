@@ -12,7 +12,7 @@ These pages describe the `1.0.0-next` versions of `@nitro-webview/react-native`.
 - The exact `react-native-nitro-modules` and `nitro-core` versions in the package's `peerDependencies`
 - iOS **16** or later, Android API **24** or later
 
-These are requirements, not a claim that every combination was tested. See [platform support](../reference/platforms.md).
+[Platform support](../reference/platforms.md) lists the versions we ran.
 
 ## Add the packages
 
@@ -22,14 +22,14 @@ Find the Nitro version that your package version needs:
 npm view @nitro-webview/react-native@next peerDependencies
 ```
 
-Then install all three packages with that version:
+Both Nitro packages have the same version there. Install all three packages, with that version in place of `NITRO_VERSION`:
 
 ::: code-group
 ```sh [npm]
-npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
+npm install @nitro-webview/react-native@next react-native-nitro-modules@NITRO_VERSION nitro-core@NITRO_VERSION
 ```
 ```sh [yarn]
-yarn add @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
+yarn add @nitro-webview/react-native@next react-native-nitro-modules@NITRO_VERSION nitro-core@NITRO_VERSION
 ```
 :::
 
@@ -52,13 +52,13 @@ Nitro Modules 1.0 links through Swift Package Manager (SPM), not CocoaPods. Ever
    npx react-native spm add --deintegrate
    ```
 
-Build and run the app again. A Metro reload cannot install native bindings.
+Build and run the app again. Reloading Metro is not enough, because the native code changed.
 
 ## Android
 
-Autolinking registers the library. Rebuild and install your Android app after adding or upgrading either native package.
+The library is linked automatically. Rebuild and install the app after you add or upgrade the library or Nitro.
 
-For camera, microphone, location, and file inputs, configure only the permissions your app uses. See [media and permissions](../guides/permissions.md) and [downloads and uploads](../guides/downloads.md).
+If your pages use the camera, microphone, or location, add only the permissions they need. See [media and permissions](../guides/permissions.md). File inputs need no permission, with one exception for the camera: see [downloads and uploads](../guides/downloads.md).
 
 The library uses `org.mozilla.components:support-utils`, which is only on Mozilla's Maven repository. Add the repository to the end of your app's `android/build.gradle`:
 
@@ -101,6 +101,6 @@ React Native 0.88, iOS, and NitroUI apps do not need this step.
 
 ## Expo
 
-Use an Expo development build with native autolinking. **Expo Go does not contain this native module.** This package does not provide a config plugin. Configure app permissions in your native project or your Expo app configuration, then regenerate and rebuild the native app as needed.
+Use an Expo development build. **The library does not work in Expo Go**, which does not contain its native code. There is no config plugin. If Expo generates your native project, set the permissions in your app configuration and generate the project again. If you manage the native project yourself, set them there. Then rebuild the app.
 
-Next: [render your first WebView](./quick-start.md).
+Next: [your first WebView](./quick-start.md).
