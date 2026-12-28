@@ -8,8 +8,18 @@ type View = {
   evaluateJavaScript(code: string): Promise<string>
   injectJavaScript(code: string): void
   postMessage(data: string): void
-  getCookies(url: string): Promise<{ name: string; value: string }[]>
-  setCookie(url: string, cookie: { name: string; value: string }): Promise<void>
+  getCookies(
+    url: string
+  ): Promise<{ name: string; value: string; httpOnly?: boolean }[]>
+  setCookie(
+    url: string,
+    cookie: {
+      name: string
+      value: string
+      httpOnly?: boolean
+      expires?: number
+    }
+  ): Promise<void>
   clearCookies(): Promise<void>
   clearCache(): Promise<void>
   clearHistory(): Promise<void>
@@ -25,6 +35,9 @@ type Report = (
 
 // smoke.sh serves this port on the host and forwards the emulator's port.
 const SERVER = 'http://localhost:8116'
+// The same server under a host that browsers treat as another site.
+const OTHER_SITE = 'http://127.0.0.1:8116'
+const SUBDOMAIN = 'http://sub.localhost:8116'
 const TIMEOUT_MS = 10000
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
@@ -57,6 +70,10 @@ const answers: Record<string, () => Decision> = {
   '/nav/redirected': later(true),
   // Slower than the longest wait of the Android engine.
   '/nav/stale': () => sleep(500).then(() => true),
+  '/nav/window-denied': () => false,
+  '/nav/window-script-denied': () => false,
+  '/nav/window-denied-later': later(false),
+  '/nav/window-allowed-later': later(true),
 }
 const answer = (event: { url: string }): Decision => {
   const handler = answers[event.url.replace(/^https?:\/\/[^/]+/, '')]
@@ -94,7 +111,10 @@ export async function runEvents(
   askHost: (action: 'tap' | 'kill-web-content') => void,
   createOriginWhitelistGuard: (
     patterns: string[]
-  ) => (event: any) => Promise<boolean>
+  ) => (event: any) => Promise<boolean>,
+  // Sets one of `eventProps` on the WebView. `undefined` removes it.
+  setProp: (name: keyof typeof eventProps, value: unknown) => void,
+  unmount: () => void
 ) {
   const evaluate = async (code: string) =>
     JSON.parse(await view.evaluateJavaScript(code))
@@ -104,6 +124,9 @@ export async function runEvents(
     trigger: () => unknown,
     read: () => unknown
   ) => {
+    // `effect:ios...` and `effect:android...` run on that platform only. See smoke.sh.
+    const other = platform === 'ios' ? 'android' : 'ios'
+    if (item.startsWith(`effect:${other}`)) return
     const start = Date.now()
     try {
       await trigger()
@@ -384,18 +407,601 @@ export async function runEvents(
     () => opened('/nav/next')
   )
   // Android opens a window only after a real touch.
+  const openWindow = async (url: string, script = false) => {
+    if (platform === 'ios') {
+      await evaluate(
+        script
+          ? `window.open('${url}'), 1`
+          : `(function () { var a = document.createElement('a'); a.target = '_blank'; a.href = '${url}'; document.body.appendChild(a); a.click(); return 1 })()`
+      )
+      return
+    }
+    const target = script
+      ? `onclick="window.open(\\'${url}\\')"`
+      : `target="_blank" href="${url}"`
+    await evaluate(
+      `document.body.innerHTML = '<a ${target} style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', 1`
+    )
+    askHost('tap')
+  }
   await check(
     'onOpenWindow',
-    async () => {
-      if (platform === 'ios')
-        return evaluate(`window.open('${SERVER}/popup'), 1`)
-      await evaluate(
-        `document.body.innerHTML = '<a target="_blank" href="/popup" style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', 1`
-      )
-      askHost('tap')
-    },
+    () => openWindow(`${SERVER}/popup`, platform === 'ios'),
     () => last('onOpenWindow')
   )
+  await check(
+    'effect:openWindowKeepsPage',
+    async () => {
+      const page = await evaluate('location.href')
+      for (const script of [false, true]) {
+        const url = `${SERVER}/nav/popup-${script}`
+        await openWindow(url, script)
+        for (let i = 0; i < 200 && last('onOpenWindow')?.url !== url; i++)
+          await sleep(50)
+        await sleep(500)
+        const count = events('onOpenWindow').filter(
+          (e) => e.nativeEvent.url === url
+        ).length
+        if (count !== 1 || asked(url) || (await requests()).includes(url))
+          throw new Error(`notified ${count} times, asked ${asked(url)} times`)
+      }
+      if ((await evaluate('location.href')) !== page)
+        throw new Error('the page changed')
+    },
+    () => true
+  )
+  // The hook answers for these URLs only when a check calls `held[url]`.
+  const holding = new Set<string>()
+  const held: Record<string, (allow: boolean) => void> = {}
+  const until = async (what: string, read: () => unknown) => {
+    const start = Date.now()
+    while (!(await Promise.resolve(read()).catch(() => false))) {
+      if (Date.now() - start > TIMEOUT_MS) throw new Error(`timeout: ${what}`)
+      await sleep(50)
+    }
+  }
+  const showing = async (url: string) =>
+    (await evaluate('location.href')) === url &&
+    (await evaluate('document.title')) === url.replace(/^https?:\/\/[^/]+/, '')
+  const openPage = async (url: string) => {
+    setSource({ uri: url })
+    await until(
+      `open ${url}`,
+      async () => last('onLoad')?.url === url && (await showing(url))
+    )
+  }
+  // The app asks the server itself, so this works while the page changes.
+  const received = async (url: string): Promise<string[]> => {
+    const response = await fetch(`${SERVER}/cookies`)
+    const all = (await response.json()) as { url: string; cookie: string }[]
+    return all.filter((r) => r.url === url).map((r) => r.cookie)
+  }
+  const withHeldAnswers = async (run: () => Promise<string>) => {
+    decide = (event) =>
+      holding.has(event.url)
+        ? new Promise((done) => (held[event.url] = done))
+        : answer(event)
+    try {
+      return await run()
+    } finally {
+      holding.clear()
+      for (const url of Object.keys(held)) {
+        held[url]!(false)
+        delete held[url]
+      }
+      decide = answer
+    }
+  }
+  const holdWindow = async (url: string) => {
+    holding.add(url)
+    await openWindow(url)
+    await until('the hook is asked about the window', () => held[url])
+  }
+  const windowState = async (url: string) =>
+    `asked ${asked(url)} times, requested ${(await received(url)).length} times, page ${await evaluate('location.href')}`
+
+  // A page can ask for a window with a `javascript:` URL. It must never run in this page.
+  const scriptUrl = (id: string) =>
+    `javascript:void(window.ran='${id}',new Image().src='${SERVER}/nav/ran-${id}')`
+  const clickWindow = async (url: string) => {
+    const click = platform === 'ios' ? 'document.links[0].click(), ' : ''
+    await evaluate(
+      `document.body.innerHTML = '<a target="_blank" style="position:fixed;top:0;right:0;bottom:0;left:0">open</a>', document.querySelector('a').href = ${JSON.stringify(url)}, ${click}1`
+    )
+    if (platform !== 'ios') askHost('tap')
+  }
+  const expectNotRun = async (id: string, page: string) => {
+    await sleep(1000)
+    const requested = (await received(`${SERVER}/nav/ran-${id}`)).length
+    const [ran, kept, at] = await evaluate(
+      '[window.ran || null, window.kept || null, location.href]'
+    )
+    const state = `ran ${ran}, requested ${requested} times, same page ${kept === 1}, at ${at}`
+    if (ran || requested || kept !== 1 || at !== page) throw new Error(state)
+    return state
+  }
+  let scriptState = ''
+  await check(
+    'effect:javascriptSource',
+    async () => {
+      const page = `${SERVER}/nav/script-page`
+      await openPage(page)
+      await evaluate('window.kept = 1')
+      const count = events('onOpenWindow').length
+      await clickWindow(scriptUrl('window'))
+      // An app that shows the window itself passes this URL to `source`.
+      // Android reports `about:blank` instead of the script, or nothing on old WebViews.
+      const reported = until(
+        'onOpenWindow',
+        () => events('onOpenWindow').length > count
+      )
+      await (platform === 'ios' ? reported : reported.catch(() => {}))
+      const windowUrl: string | undefined =
+        events('onOpenWindow').length > count
+          ? last('onOpenWindow').url
+          : undefined
+      scriptState = `onOpenWindow got ${windowUrl}: ${await expectNotRun('window', page)}`
+      const sources = {
+        plain: scriptUrl('plain'),
+        case: scriptUrl('case').replace('javascript', 'JaVaScRiPt'),
+        space: ` ${scriptUrl('space')}`,
+        tab: scriptUrl('tab').replace('javascript', 'java\tscript'),
+        line: `\n${scriptUrl('line')}`,
+        // This letter joins the colon before it into one character.
+        mark: scriptUrl('mark').replace(':', ':\uFF9E=1,'),
+        ...(platform === 'ios' && { window: windowUrl! }),
+      }
+      if (platform === 'ios' && !/^javascript:/i.test(windowUrl!))
+        throw new Error(scriptState)
+      for (const [id, uri] of Object.entries(sources)) {
+        const errors = events('onError').length
+        setSource({ uri })
+        const failed = await until(
+          'onError',
+          () => events('onError').length > errors
+        ).then(
+          () => 'onError',
+          () => 'no onError'
+        )
+        scriptState = `${id}: ${await expectNotRun(id, page)}, ${failed}`
+        if (failed !== 'onError') throw new Error(scriptState)
+      }
+      await openPage(`${SERVER}/nav/script-next`)
+    },
+    () => scriptState
+  )
+  // Without this prop, new windows open in the same view on iOS and do nothing on Android.
+  setProp('onOpenWindow', undefined)
+  await sleep(500)
+  // The touch comes later, so wait until the hook runs or the page opens.
+  const expectWindow = async (
+    path: string,
+    opens: boolean,
+    script = false,
+    { asks = 1, server = SERVER } = {}
+  ) => {
+    const url = server + path
+    await openWindow(url, script)
+    for (let i = 0; i < 200; i++) {
+      if (asked(url) || (await evaluate('location.href')) === url) break
+      await sleep(50)
+    }
+    await sleep(1000)
+    const count = (await requests()).filter((r) => r === url).length
+    const state = `asked ${asked(url)} times, requested ${count} times, page ${await evaluate('location.href')}`
+    if (
+      asked(url) !== asks ||
+      count !== (opens ? 1 : 0) ||
+      (await opened(path)) !== opens
+    )
+      throw new Error(state)
+    return state
+  }
+  const windows: [string, string, boolean, boolean?][] = [
+    ['effect:iosBlockWindow', '/nav/window-denied', false],
+    ['effect:iosBlockScriptWindow', '/nav/window-script-denied', false, true],
+    ['effect:iosBlockWindowLater', '/nav/window-denied-later', false],
+    ['effect:iosAllowWindow', '/nav/window-allowed', true],
+    ['effect:iosAllowScriptWindow', '/nav/window-script-allowed', true, true],
+    ['effect:iosAllowWindowLater', '/nav/window-allowed-later', true],
+  ]
+  for (const [item, path, opens, script] of windows) {
+    let state = ''
+    await check(
+      item,
+      async () => {
+        state = await expectWindow(path, opens, script)
+      },
+      () => state
+    )
+  }
+  await check(
+    'effect:iosRedirectedWindow',
+    () => openWindow(`${SERVER}/nav/window-redirect`),
+    async () => {
+      if (!(await opened('/nav/window-redirected'))) return false
+      for (const path of ['/nav/window-redirect', '/nav/window-redirected'])
+        if (asked(SERVER + path) !== 1)
+          throw new Error(`${path} asked ${asked(SERVER + path)} times`)
+      return true
+    }
+  )
+  await check(
+    'effect:iosWindowOriginGuard',
+    async () => {
+      decide = createOriginWhitelistGuard([SERVER])
+      const server = SERVER.replace('localhost', '127.0.0.1')
+      await expectWindow('/nav/window-origin', false, false, { server })
+      await expectWindow('/nav/script-origin', false, true, { server })
+      await expectWindow('/nav/window-origin', true)
+    },
+    () => true
+  )
+  decide = answer
+  // Nothing else happens while the window waits.
+  const heldWindow = (path: string, allow: boolean) =>
+    withHeldAnswers(async () => {
+      const page = `${SERVER}${path}-page`
+      const url = SERVER + path
+      await openPage(page)
+      await holdWindow(url)
+      await sleep(1000)
+      if ((await received(url)).length || !(await showing(page)))
+        throw new Error(`opened before the answer: ${await windowState(url)}`)
+      held[url]!(allow)
+      if (allow) await until('the window opens', () => showing(url))
+      await sleep(1000)
+      const state = await windowState(url)
+      if (
+        asked(url) !== 1 ||
+        (await received(url)).length !== (allow ? 1 : 0) ||
+        !(await showing(allow ? url : page))
+      )
+        throw new Error(state)
+      return state
+    })
+
+  // A newer navigation starts while the window waits, and then the window is allowed.
+  // `hold` keeps the newer navigation waiting for its own answer at that moment. Without it,
+  // the app allows the window right after its own call.
+  type Move = 'goBack' | 'goForward' | 'reload' | 'source' | 'page'
+  const replaceWindow = (move: Move, hold: boolean) =>
+    withHeldAnswers(async () => {
+      const path = `${SERVER}/nav/window-${move}-${hold ? 'held' : 'now'}`
+      const [first, second, url] = [`${path}-1`, `${path}-2`, `${path}-open`]
+      await openPage(first)
+      await openPage(second)
+      if (move === 'goForward') {
+        view.goBack()
+        await until('go back', () => showing(first))
+        await sleep(500)
+      }
+      await holdWindow(url)
+      const target = {
+        goBack: first,
+        goForward: second,
+        reload: second,
+        source: `${path}-3`,
+        page: `${path}-3`,
+      }[move]
+      await evaluate('window.beforeMove = 1')
+      if (hold) holding.add(target)
+      if (move === 'source') setSource({ uri: target })
+      else if (move === 'page') await navigate(target)
+      else view[move]()
+      if (hold) {
+        // Android does not ask the hook about navigations that the app starts.
+        if (platform === 'ios' || move === 'page')
+          await until('the hook is asked about the move', () => held[target])
+        else await sleep(1000)
+      }
+      held[url]!(true)
+      if (hold) {
+        await sleep(1000)
+        held[target]?.(true)
+      }
+      const moved = async () =>
+        (await showing(target)) &&
+        (await evaluate('window.beforeMove || 0')) === 0
+      await until('', moved).catch(() => {})
+      await sleep(1000)
+      const state = await windowState(url)
+      if (asked(url) !== 1 || (await received(url)).length || !(await moved()))
+        throw new Error(`${state}, expected ${target}`)
+      return state
+    })
+
+  // The window waits, the app gives it up, and the answer comes after that.
+  const dropWindow = (how: 'stopLoading' | 'noHook') =>
+    withHeldAnswers(async () => {
+      const page = `${SERVER}/nav/window-${how}-page`
+      const url = `${SERVER}/nav/window-${how}`
+      await openPage(page)
+      await holdWindow(url)
+      if (how === 'stopLoading') view.stopLoading()
+      else setProp('onShouldStartLoadWithRequest', undefined)
+      await sleep(500)
+      held[url]!(true)
+      await sleep(1500)
+      const state = await windowState(url)
+      setProp(
+        'onShouldStartLoadWithRequest',
+        eventProps.onShouldStartLoadWithRequest
+      )
+      await sleep(500)
+      if (
+        asked(url) !== 1 ||
+        (await received(url)).length ||
+        !(await showing(page))
+      )
+        throw new Error(state)
+      return state
+    })
+
+  // `SameSite=Strict` cookies must stay out of a request that another site started.
+  // The Lax cookie shows that the cookies exist.
+  const expectCookies = async (url: string, strict: boolean) => {
+    await until(`request ${url}`, async () => (await received(url)).length)
+    await until(`open ${url}`, () => showing(url))
+    await sleep(500)
+    const all = await received(url)
+    const state = `asked ${asked(url)} times, cookies ${JSON.stringify(all)}`
+    if (
+      all.length !== 1 ||
+      !all[0]!.includes('lax=1') ||
+      all[0]!.includes('strict=1') !== strict
+    )
+      throw new Error(state)
+    return state
+  }
+  const otherSite = (name: string) => `${OTHER_SITE}/nav/cookie-${name}`
+  const cookieWindow = async (
+    name: string,
+    opener: string,
+    strict: boolean
+  ) => {
+    await openPage(`${opener}/nav/cookie-${name}-page`)
+    await openWindow(otherSite(name))
+    return expectCookies(otherSite(name), strict)
+  }
+  const cookieFrame = async (name: string) => {
+    const url = otherSite(name)
+    const frame = `${SERVER}/frame?${name}`
+    const before = (await received(frame)).length
+    await openPage(`${url}-page`)
+    await evaluate(
+      `document.body.innerHTML = '<iframe src="${frame}#${url}" style="position:fixed;top:0;left:0;width:100%;height:100%;border:0"></iframe>', 1`
+    )
+    await until(
+      'the frame loads',
+      async () => (await received(frame)).length > before
+    )
+    await sleep(1000)
+    // The script runs as a user action on iOS, and the message passes that on to the frame.
+    await evaluate(
+      `document.querySelector('iframe').contentWindow.postMessage('open', '*'), 1`
+    )
+    return expectCookies(url, false)
+  }
+  const later500 = () => sleep(500).then(() => true)
+
+  const newWindows: [string, () => Promise<string>][] = [
+    ['effect:iosHeldWindowOpens', () => heldWindow('/nav/held-allowed', true)],
+    [
+      'effect:iosHeldWindowBlocked',
+      () => heldWindow('/nav/held-denied', false),
+    ],
+    ['effect:iosWindowThenGoBack', () => replaceWindow('goBack', false)],
+    ['effect:iosWindowThenHeldGoBack', () => replaceWindow('goBack', true)],
+    ['effect:iosWindowThenGoForward', () => replaceWindow('goForward', false)],
+    [
+      'effect:iosWindowThenHeldGoForward',
+      () => replaceWindow('goForward', true),
+    ],
+    ['effect:iosWindowThenReload', () => replaceWindow('reload', false)],
+    ['effect:iosWindowThenHeldReload', () => replaceWindow('reload', true)],
+    ['effect:iosWindowThenHeldSource', () => replaceWindow('source', true)],
+    ['effect:iosWindowThenHeldPageMove', () => replaceWindow('page', true)],
+    ['effect:iosWindowThenStopLoading', () => dropWindow('stopLoading')],
+    ['effect:iosWindowThenNoHook', () => dropWindow('noHook')],
+    // Plain links show what the platform itself sends.
+    [
+      'effect:iosCookiesOfLinks',
+      async () => {
+        await openPage(`${OTHER_SITE}/nav/set-cookies`)
+        await navigate(otherSite('same-link'))
+        const same = await expectCookies(otherSite('same-link'), true)
+        await openPage(`${SERVER}/nav/cookie-link-page`)
+        await navigate(otherSite('link'))
+        return `${same}; ${await expectCookies(otherSite('link'), false)}`
+      },
+    ],
+    [
+      'effect:iosCookiesOfSameSiteWindow',
+      () => cookieWindow('same', OTHER_SITE, true),
+    ],
+    ['effect:iosCookiesOfWindow', () => cookieWindow('window', SERVER, false)],
+    [
+      'effect:iosCookiesOfWindowLater',
+      () => {
+        decide = later500
+        return cookieWindow('window-later', SERVER, false)
+      },
+    ],
+    ['effect:iosCookiesOfFrameWindow', () => cookieFrame('frame')],
+    [
+      'effect:iosCookiesOfFrameWindowLater',
+      () => {
+        decide = (event) => (event.url.endsWith('-later') ? later500() : true)
+        return cookieFrame('frame-later')
+      },
+    ],
+  ]
+  for (const [item, run] of newWindows) {
+    let state = ''
+    await check(
+      item,
+      async () => {
+        state = await run()
+      },
+      () => state
+    )
+    decide = answer
+  }
+  await check(
+    'effect:iosJavascriptWindow',
+    async () => {
+      const states = []
+      for (const id of ['allowed', 'allowed-later']) {
+        const page = `${SERVER}/nav/script-window-${id}`
+        const count = events('onShouldStartLoadWithRequest').length
+        decide = (event) =>
+          id === 'allowed-later' && /^javascript:/i.test(event.url)
+            ? later500()
+            : true
+        await openPage(page)
+        await evaluate('window.kept = 1')
+        await clickWindow(scriptUrl(id))
+        const state = await expectNotRun(id, page)
+        const asks = events('onShouldStartLoadWithRequest')
+          .slice(count)
+          .filter((e) => /^javascript:/i.test(e.url)).length
+        states.push(`${id}: ${state}, asked ${asks} times`)
+      }
+      scriptState = states.join('; ')
+    },
+    () => scriptState
+  )
+  decide = answer
+  // The page must stay after a touch on a new-window link. The click event shows that the touch arrived.
+  const ignoreWindows = async (name: string) => {
+    const page = await evaluate('location.href')
+    for (const script of [false, true]) {
+      const path = `/nav/${name}-${script}`
+      await evaluate(
+        `document.addEventListener('click', function () { window.ReactNativeWebView.postMessage('clicked:${path}') }, { once: true }), 1`
+      )
+      await openWindow(SERVER + path, script)
+      await until('the touch arrives', () => message(`clicked:${path}`))
+      await sleep(2000)
+      const state = await windowState(SERVER + path)
+      if (
+        (await received(SERVER + path)).length ||
+        (await evaluate('location.href')) !== page
+      )
+        throw new Error(state)
+    }
+  }
+  await check(
+    'effect:androidIgnoresWindow',
+    () => ignoreWindows('ignored'),
+    () => true
+  )
+  setProp('onShouldStartLoadWithRequest', undefined)
+  await sleep(500)
+  await check(
+    'effect:androidIgnoresWindowWithoutHook',
+    () => ignoreWindows('ignored-no-hook'),
+    () => true
+  )
+  await check(
+    'effect:iosWindowWithoutHook',
+    async () => {
+      await expectWindow('/nav/window-no-hook', true, false, { asks: 0 })
+      await expectWindow('/nav/script-no-hook', true, true, { asks: 0 })
+    },
+    () => true
+  )
+  await check(
+    'effect:iosCookiesOfWindowWithoutHook',
+    () => cookieWindow('no-hook', SERVER, false),
+    () => true
+  )
+  // Two cookies from setCookie: one that page scripts must not see, and one that they can.
+  await view.clearCookies()
+  let cookieState = ''
+  await check(
+    'effect:httpOnlyCookie',
+    async () => {
+      await view.setCookie(SERVER, {
+        name: 'secret',
+        value: '1',
+        httpOnly: true,
+      })
+      await view.setCookie(SERVER, {
+        name: 'open',
+        value: '1',
+        httpOnly: false,
+      })
+      const url = `${SERVER}/nav/http-only`
+      await openPage(url)
+      const inPage: string = await evaluate('document.cookie')
+      const sent = (await received(url)).at(-1) ?? ''
+      const stored = await view.getCookies(SERVER)
+      const flag = (name: string) =>
+        stored.find((c) => c.name === name)?.httpOnly
+      cookieState = `page sees "${inPage}", server got "${sent}", getCookies ${JSON.stringify(stored)}`
+      // Android's cookie store returns only names and values.
+      const flags =
+        platform === 'ios'
+          ? flag('secret') === true && flag('open') === false
+          : flag('secret') === undefined && flag('open') === undefined
+      if (
+        inPage !== 'open=1' ||
+        !sent.includes('secret=1') ||
+        !sent.includes('open=1') ||
+        stored.length !== 2 ||
+        !flags
+      )
+        throw new Error(cookieState)
+    },
+    () => cookieState
+  )
+  // A past date deletes a cookie. A page that already read the cookie must not see it any more.
+  await check(
+    'effect:expiredCookie',
+    async () => {
+      const states: string[] = []
+      for (const httpOnly of [false, true]) {
+        const name = `expired${httpOnly}`
+        const url = `${SERVER}/nav/${name}`
+        await view.setCookie(SERVER, { name, value: '1' })
+        await openPage(`${url}-page`)
+        await until('the page reads the cookie', async () =>
+          (await evaluate('document.cookie')).includes(name)
+        )
+        await view.setCookie(SERVER, {
+          name,
+          value: '',
+          httpOnly,
+          expires: Date.now() - 60000,
+        })
+        await openPage(url)
+        const inPage: string = await evaluate('document.cookie')
+        const sent = (await received(url)).at(-1) ?? ''
+        const stored = JSON.stringify(await view.getCookies(SERVER))
+        states.push(
+          `httpOnly ${httpOnly}: page sees "${inPage}", server got "${sent}"`
+        )
+        cookieState = states.join('; ')
+        if ((inPage + sent + stored).includes(name))
+          throw new Error(cookieState)
+      }
+    },
+    () => cookieState
+  )
+  // Without a domain, a cookie belongs to that host only. The iOS example app cannot open this HTTP host.
+  await check(
+    'effect:androidHostOnlyCookie',
+    async () => {
+      const url = `${SUBDOMAIN}/nav/subdomain`
+      await openPage(url)
+      cookieState = `subdomain got "${(await received(url)).at(-1)}"`
+      if (/secret|open/.test(cookieState)) throw new Error(cookieState)
+    },
+    () => cookieState
+  )
+  await view.clearCookies()
   await check(
     'onFileDownload',
     () => evaluate(`location.href = '/file.bin', 1`),
@@ -421,7 +1027,7 @@ export async function runEvents(
     () => setSource({ uri: 'https://nonexistent.invalid/' }),
     () => last('onError')?.url.includes('nonexistent') && last('onError')
   )
-  // Last, because Android destroys the WebView.
+  // After this, Android has no WebView.
   await check(
     'onRenderProcessGone',
     () =>
@@ -429,5 +1035,27 @@ export async function runEvents(
         ? askHost('kill-web-content')
         : setSource({ uri: 'chrome://crash' }),
     () => events('onRenderProcessGone').at(-1)
+  )
+  await check(
+    'effect:iosWindowThenUnmount',
+    () =>
+      withHeldAnswers(async () => {
+        setProp(
+          'onShouldStartLoadWithRequest',
+          eventProps.onShouldStartLoadWithRequest
+        )
+        await sleep(500)
+        const url = `${SERVER}/nav/window-unmount`
+        await openPage(`${url}-page`)
+        await holdWindow(url)
+        unmount()
+        await sleep(500)
+        held[url]!(true)
+        await sleep(1500)
+        const count = (await received(url)).length
+        if (count) throw new Error(`requested ${count} times`)
+        return ''
+      }),
+    () => true
   )
 }
