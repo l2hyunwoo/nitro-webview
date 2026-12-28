@@ -667,6 +667,38 @@ export function RegressionVerificationScreen({
           return 'first load succeeded with zero inline/injected script markers or messages';
         },
       ],
+      [
+        'props-reset',
+        async () => {
+          const settings: Settings = {
+            domStorageEnabled: false,
+            allowFileAccess: false,
+            injectedJavaScript: 'true;',
+            defaultHeaders: { 'X-Regression': 'reset' },
+            allowedMessageOrigins: [origin],
+          };
+          const names = Object.keys(settings) as (keyof Settings)[];
+          const view = await mount('/200', settings);
+          await ready(view);
+          const native = ref(view) as NitroWebViewMethods & Settings;
+          check(
+            names.every(name => native[name] !== undefined),
+            'a prop did not reach native',
+          );
+          // One prop changes to undefined; the others are no longer passed.
+          view.settings = { domStorageEnabled: undefined };
+          setViews([view]);
+          await until(
+            () => names.every(name => native[name] === undefined),
+            'native props to reset',
+          );
+          check(
+            view.ref === native && (await evaluate(view, '2+2')) === 4,
+            'resetting props replaced the WebView',
+          );
+          return `${names.length} props returned to their defaults and the WebView stayed`;
+        },
+      ],
     ];
 
     for (const [name, verdict, pause] of [

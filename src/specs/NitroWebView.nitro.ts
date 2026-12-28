@@ -241,7 +241,7 @@ export interface NitroWebViewProps extends HybridViewProps {
   domStorageEnabled?: boolean
 
   /**
-   * Enable the HTTP resource cache.
+   * Enable the HTTP resource cache. Defaults to `true`.
    *
    *   - Android (WebSettings): `true` → `WebSettings.cacheMode =
    *     LOAD_DEFAULT`; `false` → `LOAD_NO_CACHE`. Mutable anytime.
@@ -339,6 +339,7 @@ export interface NitroWebViewProps extends HybridViewProps {
 
   /**
    * Android-only. Accept third-party (cross-site) cookies for this WebView.
+   * Defaults to `false`.
    *
    *   - Android (CookieManager): `CookieManager.setAcceptThirdPartyCookies(
    *     webView, value)` - scoped to THIS WebView, mutable anytime.

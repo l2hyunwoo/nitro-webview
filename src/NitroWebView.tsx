@@ -1,8 +1,13 @@
 import React, { forwardRef, useMemo } from 'react'
-import { Platform, type HostInstance, type ViewProps } from 'react-native'
+import {
+  NativeComponentRegistry,
+  Platform,
+  type HostInstance,
+  type ViewProps,
+} from 'react-native'
 import {
   callback,
-  getHostComponent,
+  type ReactNativeView,
   type HybridView,
   type HybridViewProps,
   type NitroViewWrappedCallback,
@@ -15,6 +20,7 @@ import type {
 import type { OnShouldStartLoadWithRequest } from './originWhitelist'
 import { createShouldStartLoadBridge } from './shouldStartLoadBridge'
 import { patchAndroidPostMessage } from './bridgeScript'
+import { markUnsetProps, nativeAttributes } from './unsetProps'
 
 type EventHandler = (...args: never[]) => unknown
 type CallbackProp<T extends EventHandler> =
@@ -38,10 +44,11 @@ export type NitroWebViewType = Readonly<
   HybridView<HybridViewProps, NitroWebViewMethods>
 >
 
-const NativeNitroWebView = getHostComponent<
-  NativeNitroWebViewProps,
-  NitroWebViewMethods
->('NitroWebView', () => NitroWebViewConfig)
+// Nitro's getHostComponent installs its own attributes, which cannot unset a prop.
+const NativeNitroWebView = NativeComponentRegistry.get('NitroWebView', () => ({
+  ...NitroWebViewConfig,
+  validAttributes: nativeAttributes(NitroWebViewConfig.validAttributes),
+})) as unknown as ReactNativeView<NativeNitroWebViewProps, NitroWebViewMethods>
 
 // Nitro's optional callback converter still requires the object envelope when clearing it.
 const emptyCallback = { f: undefined }
@@ -114,7 +121,7 @@ export const NitroWebView: React.ForwardRefExoticComponent<
   )
   return (
     <NativeNitroWebView
-      {...props}
+      {...markUnsetProps(props, NitroWebViewConfig.validAttributes)}
       ref={ref}
       hybridRef={nativeHybridRef}
       onMessage={useNativeCallback(onMessage)}

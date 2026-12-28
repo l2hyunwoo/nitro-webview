@@ -11,11 +11,11 @@
 | `userAgent` | `string` | Overrides the UA for all WebView requests. Empty restores the default. |
 | `javaScriptEnabled` | `boolean` | Default true. Android mutable; iOS initial-only. |
 | `domStorageEnabled` | `boolean` | Default true. Android only; iOS always enables DOM storage. |
-| `cacheEnabled` | `boolean` | Android cache mode; iOS policy on the next source load. |
+| `cacheEnabled` | `boolean` | Default true. Android cache mode; iOS policy on the next source load. |
 | `incognito` | `boolean` | Default false. iOS separate ephemeral store; Android rejects true. |
 | `sharedCookiesEnabled` | `boolean` | Default false. iOS one-time app-cookie import before the first load. |
 | `allowFileAccess` | `boolean` | Default true. Lets Android open `file://` URLs. App assets and resources always open. iOS ignores it. |
-| `thirdPartyCookiesEnabled` | `boolean` | Android per-view third-party cookie policy; iOS ignores it. |
+| `thirdPartyCookiesEnabled` | `boolean` | Default false. Android per-view third-party cookie policy; iOS ignores it. |
 | `scrollEnabled` | `boolean` | Default true. iOS only; Android no-op. |
 | `bounces` | `boolean` | Default true. iOS only; Android no-op. |
 | `scalesPageToFit` | `boolean` | Default false. Android overview and wide viewport; iOS no-op. |
