@@ -1144,7 +1144,7 @@ final class WebViewEngine:
       complete(true)
       return
     }
-    hook(payload) { allow in complete(allow ?? true) }
+    hook(payload) { allow in complete(allow ?? false) }
   }
 
   /// Build the cross-platform navigation payload from a WKNavigationAction.

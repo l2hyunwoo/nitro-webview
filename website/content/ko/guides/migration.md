@@ -15,6 +15,34 @@
 
 문서에 있는 prop만 구현합니다. react-native-webview의 모든 prop에 대응하는 기능이 있는 것은 아닙니다. [Props](../reference/props.md)와 [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
+## 0.3.2에서 0.4.0으로 전환 {#from-0-3-2-to-0-4-0}
+
+**올리기 전에 `onShouldStartLoadWithRequest` 핸들러를 확인하세요.** 핸들러의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. 0.3.2까지는 다음 탐색을 허용했지만, 0.4.0은 두 플랫폼 모두 막습니다.
+
+- 핸들러가 boolean이 아닌 값을 반환한 경우. `return`이 없는 핸들러의 `undefined`도 여기에 해당합니다.
+- 핸들러가 예외를 던지거나 거부된 Promise를 반환한 경우. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다.
+
+Android는 네이티브 코드에서 핸들러를 호출하다가 오류가 났을 때도 막습니다.
+
+**iOS에서는 첫 `source` 로드도 핸들러가 결정합니다.** 이 로드를 막으면 화면이 비어 있고 `onLoadStart`, `onLoad`, `onLoadEnd`, `onError`가 발생하지 않습니다. `onLoadEnd`를 기다리는 로딩 표시는 사라지지 않습니다. Android의 `source` 로드는 핸들러를 거치지 않으므로 그 뒤의 탐색만 막힙니다.
+
+페이지를 열어야 하는 모든 경로에서 `true`를 반환하세요.
+
+```tsx
+// 이전: 핸들러가 undefined를 반환해서 다른 링크가 열렸습니다.
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+}}
+
+// 이후
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+  return true
+}}
+```
+
+오류가 나도 페이지를 열려면 핸들러에서 오류를 잡아 `true`를 반환하세요. 개발 빌드에서는 핸들러가 예외를 던지거나, Promise가 거부되거나, 값이 boolean이 아니면 콘솔 경고로 이유를 알립니다. 경고의 URL에는 사용자 정보, 쿼리, 해시가 없습니다. 핸들러가 없으면 지금처럼 모든 탐색을 허용합니다. Android의 대기 시간도 그대로여서, 약 250ms 안에 응답이 없으면 탐색을 허용합니다.
+
 ## 0.3.0에서 0.3.2로 전환 {#from-0-3-0-to-0-3-2}
 
 0.3.2에는 Nitro Modules `^0.37.2`가 필요합니다. `nitro-webview`와 `react-native-nitro-modules`를 함께 올린 뒤 Android/iOS 네이티브 앱을 다시 빌드하세요. React Native peer 범위는 `>=0.88.0 <0.90.0`으로 넓어져 0.88을 유지해도 되고 0.89로 올려도 됩니다. React 범위는 `^19.3.0` 그대로입니다.
@@ -112,10 +140,10 @@ Cookie URL 메서드에는 유효한 HTTP(S) URL이 필요합니다.
 0.2.0과 0.2.1의 공개 탐색 콜백은 `boolean | Promise<boolean>`을 받으며, 컴포넌트 prop에서는 `callback(...)`으로 감싸야 합니다.
 컴포넌트가 내부 decision resolver로 결과를 전달하므로 네이티브 앱을 다시 빌드해야 합니다.
 콜백은 React props로 설정하세요. Hybrid ref에 직접 대입하면 bridge를 우회하므로 공개 타입에서 허용하지 않습니다.
-Android의 명목상 대기 예산은 250 ms이며 시간 초과·거부·중단 시 허용하는 fallback을 유지합니다.
+Android의 명목상 대기 예산은 250 ms이며 시간 초과·거부·중단 시 허용하는 fallback을 유지합니다. 0.4.0부터는 [거부되면 요청을 막습니다](#from-0-3-2-to-0-4-0).
 이 예산은 느린 콜백을 중단하지 않으며 최대 지연을 보장하지 않습니다. Subframe 가로채기는 opt-in이며 iframe이 많으면 대기 시간이 늘어날 수 있습니다.
 iOS에는 라이브러리 timeout이 없으며 뷰가 활성인 동안 Promise가 끝날 때까지 기다립니다.
-콜백의 throw나 거부는 두 플랫폼 모두 허용하는 fallback을 유지합니다.
+콜백의 throw나 거부는 두 플랫폼 모두 허용하는 fallback을 유지합니다. 0.4.0부터는 요청을 막습니다.
 Unmount, content process 종료, `stopLoading()`은 대기 중인 결정을 취소합니다. 늦은 결과로 이미 끝난 탐색을 재실행하거나 취소하지 않습니다.
 Android 플랫폼 hook은 앱의 `loadUrl` 호출과 POST 요청을 다루지 않습니다.
 
