@@ -26,6 +26,7 @@ const commonCases = [
   'headers-duplicate-source',
   'cookie-url-validation',
   'initial-javascript-disabled',
+  'props-reset',
   'navigation-allow',
   'navigation-block',
   'navigation-delayed-false',
