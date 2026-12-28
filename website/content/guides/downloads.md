@@ -45,4 +45,4 @@ For iOS camera/photo usage, add the usage strings your app needs:
 <string>Record audio with your video.</string>
 ```
 
-On Android, the library provides a FileProvider at `${applicationId}.nitrowebview.fileprovider`. Declare permissions appropriate to the picker/capture features and target Android version. Camera capture requires `CAMERA`; media-library access may require `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or legacy storage permission on older devices. See [permissions](./permissions.md).
+On Android, the library provides a FileProvider at `${applicationId}.nitrowebview.fileprovider`. File inputs open the system picker and the camera app, so they need no camera or media permission. If your app declares `CAMERA` for another feature, the user must grant it before the camera app can take a photo or video. The library does not request it for file inputs. See [permissions](./permissions.md).
