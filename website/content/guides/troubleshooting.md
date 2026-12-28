@@ -10,9 +10,11 @@ Install both packages, install iOS pods, and rebuild the native app. Confirm the
 
 Version 0.2.1 requires `callback` from `nitro-webview` or `react-native-nitro-modules` for events, `hybridRef`, and navigation callbacks. Since 0.2.2, the component wraps plain functions internally and also accepts existing wrappers. Confirm that each handler is a function or `undefined`.
 
-## Links do not open {#links-do-not-open}
+## Links or the first page do not open {#links-do-not-open}
 
-Check that `onShouldStartLoadWithRequest` returns `true` on every path that should open the page. A handler that returns nothing, throws, or rejects blocks the request. See [allow or cancel a request](./navigation.md#allow-or-cancel-a-request).
+Check that `onShouldStartLoadWithRequest` returns `true` on every path that should open the page. A handler that returns nothing, throws, or rejects blocks the request. In a development build, look for a `[NitroWebView] Blocked` warning in the console.
+
+On iOS, the handler also decides the first `source` load. If it blocks that load, the view stays empty and no load event runs, so a loading indicator can stay on the screen. See [allow or cancel a request](./navigation.md#allow-or-cancel-a-request).
 
 ## A navigation unexpectedly loads
 

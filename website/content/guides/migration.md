@@ -22,7 +22,9 @@ Only documented props are implemented. There is no automatic equivalent for ever
 - The handler returns a value that is not a boolean, such as `undefined` from a handler without a `return`.
 - The handler throws or returns a rejected Promise. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`.
 
-Android also blocks a navigation when it cannot call the handler.
+Android also blocks a navigation when calling the handler from native code throws an error.
+
+**On iOS, the handler also decides the first `source` load.** If it blocks that load, the view stays empty and `onLoadStart`, `onLoad`, `onLoadEnd`, and `onError` do not run. A loading indicator that waits for `onLoadEnd` stays on the screen. On Android, the `source` load does not go through the handler, so only later navigations are blocked.
 
 Return `true` on every path that should open the page:
 
@@ -39,7 +41,7 @@ onShouldStartLoadWithRequest={(request) => {
 }}
 ```
 
-To open the page after an error, catch the error and return `true`. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
+To open the page after an error, catch the error and return `true`. In a development build, a console warning names the blocked URL and the reason when the handler throws, rejects, or gives a value that is not a boolean. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
 
 ## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
 
@@ -148,12 +150,12 @@ Cookie URL methods require valid HTTP(S) URLs.
 In 0.2.0 and 0.2.1, public navigation callbacks accept `boolean | Promise<boolean>` and require `callback(...)` on component props.
 Rebuild the native app: the component now forwards settled results through an internal decision resolver.
 Set navigation callbacks through React props. Direct assignment through the hybrid ref bypasses this bridge and is rejected by the public types.
-Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback.
+Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback. Since 0.4.0, [a rejection blocks the request](#from-0-3-2-to-0-4-0).
 The budget does not preempt a slow callback or guarantee a strict maximum delay.
 Subframe interception remains opt-in and can add waiting time on iframe-heavy pages.
 
 iOS has no library timeout for a pending decision. It waits until the Promise settles while the view remains active.
-Thrown or rejected callbacks retain the allow fallback on both platforms.
+Thrown or rejected callbacks retain the allow fallback on both platforms. Since 0.4.0, they block the request.
 Unmount, content-process termination, and `stopLoading()` cancel pending decisions.
 Late results do not replay or cancel an already completed navigation.
 Android's platform hook does not cover app-initiated `loadUrl` calls or POST requests.

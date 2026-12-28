@@ -53,6 +53,7 @@ This file describes the installed version. Props and types are in `src/specs/Nit
 - **Inline HTML with an origin list.** A page from `source.html` without `baseUrl` has the origin `"null"`, which no list can allow. Set `source.baseUrl` to an HTTPS origin that you own, and put that origin in `allowedMessageOrigins`. `isMainFrame` only excludes iframes. It does not show who the sender is, because the main frame can open another page.
 - **Calling methods on `ref`.** Methods such as `reload()` are on `hybridRef={(view) => { webview.current = view }}`. `ref` is the host view.
 - **Reading `evaluateJavaScript` results directly.** The result is a JSON string. Call `JSON.parse` once.
+- **Navigation handlers that do not return `true`.** Only `true` opens the page. A handler that returns nothing, throws, or rejects blocks it. On iOS this includes the first `source` load, and no load event runs.
 - **Slow navigation handlers on Android.** `onShouldStartLoadWithRequest` waits about 250 ms and then allows the page. Return a `boolean` when you can. The hook does not cover the app's own `source` loads or POST requests on Android.
 - **Changing iOS initial props.** `incognito`, `sharedCookiesEnabled`, and `javaScriptEnabled` apply at mount. Change the React `key` to change them.
 - **Continuing after `onRenderProcessGone` on Android.** The view is destroyed. Clear the saved `hybridRef` and mount a new view with a new `key`.

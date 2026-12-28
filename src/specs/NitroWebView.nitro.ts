@@ -419,8 +419,8 @@ export interface NitroWebViewProps extends HybridViewProps {
    *     `shouldOverrideUrlLoading(WebView, WebResourceRequest)`. The native
    *     side uses a nominal 250 ms monotonic budget, starting before callback
    *     invocation and Promise subscription. An in-budget result decides.
-   *     Timeout and an interrupted wait allow the request. A callback that
-   *     cannot be called blocks it. Late results are ignored. Callback execution and
+   *     Timeout and an interrupted wait allow the request. An error
+   *     while calling the callback blocks it. Late results are ignored. Callback execution and
    *     OS scheduling cannot be preempted, so total UI delay can exceed 250 ms.
    *
    * When the prop is unset every navigation is allowed (allow-all default).

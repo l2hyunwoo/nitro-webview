@@ -814,6 +814,37 @@ export function RegressionVerificationScreen({
       ]);
     }
 
+    tests.push([
+      'navigation-native-no-value',
+      async () => {
+        const view = await mount('/native-no-value', {}, () => true);
+        await ready(view);
+        // The component always sends a boolean, so answer the native request directly.
+        let asked = 0;
+        const native = ref(view) as unknown as {
+          onShouldStartLoadWithRequest: (
+            request: ShouldStartLoadRequest,
+            decision: { resolve(allow?: boolean): void },
+          ) => void;
+        };
+        native.onShouldStartLoadWithRequest = (request, decision) => {
+          if (request.url.includes('/target')) asked += 1;
+          decision.resolve(undefined);
+        };
+        click(view);
+        await until(() => asked > 0, 'native navigation callback');
+        await delay(650);
+        const requests = (await records()).filter(
+          request => request.path === '/target',
+        );
+        check(
+          asked === 1 && requests.length === 0,
+          `asked ${asked} times, target requests: ${requests.length}`,
+        );
+        return 'native code blocked a request that got no value';
+      },
+    ]);
+
     tests.push(
       [
         'origin-whitelist-block',

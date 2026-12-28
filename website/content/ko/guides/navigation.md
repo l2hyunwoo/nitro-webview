@@ -24,7 +24,7 @@ export default function Browser() {
 
 공개 핸들러는 `ShouldStartLoadRequest`를 받아 `boolean | Promise<boolean>`을 반환합니다. `true`일 때만 페이지를 엽니다. `false`나 다른 값은 오류 이벤트 없이 요청을 취소합니다. `return`이 없는 핸들러의 `undefined`도 마찬가지입니다.
 
-핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 막습니다. Android는 핸들러를 호출하지 못했을 때도 막습니다. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다. 오류가 나도 페이지를 열려면 핸들러에서 오류를 잡아 `true`를 반환하세요. Android에서는 아래 대기 예산 안에 응답해야 합니다.
+핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 막습니다. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다. Android는 네이티브 코드에서 핸들러를 호출하다가 오류가 났을 때도 막습니다. 개발 빌드에서는 콘솔 경고로 이유를 알립니다. 오류가 나도 페이지를 열려면 핸들러에서 오류를 잡아 `true`를 반환하세요. Android에서는 아래 대기 예산 안에 응답해야 합니다.
 
 ### 응답 시간 {#timing}
 

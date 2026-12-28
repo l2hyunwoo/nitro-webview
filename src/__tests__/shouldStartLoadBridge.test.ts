@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { describe, it, mock } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { createShouldStartLoadBridge } from '../shouldStartLoadBridge.ts'
 import { createOriginWhitelistGuard } from '../originWhitelist.ts'
@@ -145,5 +145,49 @@ describe('createShouldStartLoadBridge', () => {
     })
     await setImmediate()
     assert.deepEqual(decisions, [false])
+  })
+
+  describe('development warnings', () => {
+    const failure = new Error('callback failed')
+    const cases: [string, () => unknown, RegExp | null][] = [
+      ['true', () => true, null],
+      ['false', async () => false, null],
+      ['no value', () => undefined, /gave undefined instead of a boolean/],
+      ['an async string', async () => 'true', /gave string instead of/],
+      ['a rejection', () => Promise.reject(failure), /rejected Promise/],
+      [
+        'a throw',
+        () => {
+          throw failure
+        },
+        /threw an error/,
+      ],
+    ]
+    for (const dev of [true, false, undefined]) {
+      for (const [name, handler, expected] of cases) {
+        it(`${dev && expected ? 'warns once' : 'does not warn'} for ${name} when __DEV__ is ${dev}`, async () => {
+          const scope = globalThis as { __DEV__?: boolean }
+          scope.__DEV__ = dev
+          const warn = mock.method(console, 'warn', () => {})
+          try {
+            createShouldStartLoadBridge(
+              handler as OnShouldStartLoadWithRequest
+            )(request, { resolve() {} })
+            await setImmediate()
+            const calls = warn.mock.calls.map((call) => call.arguments)
+            assert.equal(calls.length, dev && expected ? 1 : 0)
+            if (calls[0] && expected) {
+              assert.match(calls[0][0], expected)
+              assert.ok(calls[0][0].includes(request.url))
+              if (/throw|rejection/.test(name))
+                assert.equal(calls[0][1], failure)
+            }
+          } finally {
+            warn.mock.restore()
+            delete scope.__DEV__
+          }
+        })
+      }
+    }
   })
 })
