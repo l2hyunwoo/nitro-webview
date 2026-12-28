@@ -17,7 +17,7 @@ await webview.setCookie('https://app.example.com', {
 const cookies = await webview.getCookies('https://app.example.com')
 ```
 
-URL은 `https://`까지 모두 적어야 합니다(`http://`도 됩니다). `expires`에는 Unix epoch부터 센 시간을 초가 아니라 **밀리초**로 넣습니다. 적지 않으면 세션 쿠키가 됩니다.
+URL은 `https://`나 `http://`로 시작하는 전체 주소를 적으세요. `expires`에는 Unix epoch부터 센 시간을 초가 아니라 **밀리초**로 넣습니다. 적지 않으면 세션 쿠키가 됩니다.
 
 Android에서는 `getCookies()`로 이름과 값만 받을 수 있습니다. iOS에서는 호스트와 경로, `secure` 설정이 URL과 맞는 쿠키를 찾아 `domain`, `path`, `expires`, `secure`, `httpOnly`까지 돌려줍니다.
 
