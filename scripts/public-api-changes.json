@@ -31,6 +31,7 @@
     "OnLoadStart",
     "sourceToCommand",
     "WebKitMessageHandler",
-    "(referenced) > BlobDownloadPayload"
+    "(referenced) > BlobDownloadPayload",
+    "NitroWebViewProps > interface > properties > allowFileAccess"
   ]
 }

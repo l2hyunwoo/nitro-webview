@@ -21,6 +21,12 @@ import XCTest
     let httpOnly: Bool?
   }
 
+  private final class PageLoad: NSObject, WKNavigationDelegate {
+    let loaded: XCTestExpectation
+    init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
+  }
+
   final class HybridNitroWebViewSetCookieTests: XCTestCase {
 
     // MARK: - Helpers
@@ -37,7 +43,7 @@ import XCTest
     private func toHTTPCookie(_ cookie: CookieFields, fallbackUrl: String) -> HTTPCookie? {
       NitroWebViewHTTPCookie.make(
         name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
-        expires: cookie.expires, secure: cookie.secure, fallbackUrl: fallbackUrl
+        expires: cookie.expires, secure: cookie.secure, httpOnly: cookie.httpOnly, fallbackUrl: fallbackUrl
       )
     }
 
@@ -49,7 +55,9 @@ import XCTest
         completion(false)
         return
       }
-      store.setCookie(httpCookie) { completion(true) }
+      let writes = NitroWebViewHTTPCookie.writes(for: httpCookie)
+      writes.dropLast().forEach { store.setCookie($0) }
+      store.setCookie(writes.last ?? httpCookie) { completion(true) }
     }
 
     // MARK: - Defaults applied
@@ -250,6 +258,209 @@ import XCTest
         http?.isSecure ?? true,
         "secure=false must NOT produce a secure HTTPCookie."
       )
+    }
+
+    // MARK: - HttpOnly
+
+    private func fields(
+      name: String = "session", value: String = "token", domain: String? = nil, path: String? = nil,
+      expires: Double? = nil, secure: Bool? = true, httpOnly: Bool? = true
+    ) -> CookieFields {
+      CookieFields(name: name, value: value, domain: domain, path: path, expires: expires, secure: secure, httpOnly: httpOnly)
+    }
+
+    func test_httpOnly_isSetOnlyWhenTrue() {
+      for (httpOnly, expected) in [(true, true), (false, false), (nil, false)] as [(Bool?, Bool)] {
+        let cookie = toHTTPCookie(fields(httpOnly: httpOnly), fallbackUrl: "https://example.com/")
+        XCTAssertEqual(cookie?.isHTTPOnly, expected, "httpOnly: \(String(describing: httpOnly))")
+      }
+    }
+
+    func test_httpOnly_keepsTheOtherFields() {
+      let expires = (Date().timeIntervalSince1970 + 7 * 24 * 60 * 60) * 1000
+      let cases = [
+        fields(), fields(secure: nil), fields(domain: ".example.com"), fields(domain: "example.com"),
+        fields(path: "/account"), fields(expires: expires), fields(value: ""), fields(value: "a=b"),
+        fields(value: "eyJ.a-b_c=="), fields(value: "\"quoted\""), fields(name: "__Host-id"),
+      ]
+      for item in cases {
+        let plain = toHTTPCookie(
+          CookieFields(name: item.name, value: item.value, domain: item.domain, path: item.path,
+                       expires: item.expires, secure: item.secure, httpOnly: nil),
+          fallbackUrl: "https://app.example.com/")
+        let cookie = toHTTPCookie(item, fallbackUrl: "https://app.example.com/")
+        XCTAssertNotNil(cookie, "\(item)")
+        XCTAssertEqual(cookie?.isHTTPOnly, true, "\(item)")
+        XCTAssertEqual(cookie?.name, item.name)
+        XCTAssertEqual(cookie?.value, item.value)
+        XCTAssertEqual(cookie?.domain, plain?.domain, "\(item)")
+        XCTAssertEqual(cookie?.path, plain?.path)
+        XCTAssertEqual(cookie?.isSecure, plain?.isSecure)
+        XCTAssertEqual(
+          cookie?.expiresDate?.timeIntervalSince1970 ?? 0, plain?.expiresDate?.timeIntervalSince1970 ?? 0, accuracy: 1)
+      }
+    }
+
+    /// The Set-Cookie header must not widen a cookie to subdomains. `getAllCookies` marks a domain cookie with a dot.
+    func test_httpOnly_doesNotWidenTheHost() {
+      let cases: [(domain: String?, stored: String)] = [
+        (nil, "example.com"), ("example.com", "example.com"), (".example.com", ".example.com"),
+      ]
+      for (domain, stored) in cases {
+        for httpOnly in [false, true] {
+          let store = makeIsolatedStore()
+          let done = expectation(description: "stored")
+          setCookie(url: "https://example.com/", cookie: fields(domain: domain, httpOnly: httpOnly), store: store) { ok in
+            XCTAssertTrue(ok)
+            store.getAllCookies { cookies in
+              XCTAssertEqual(cookies.map(\.domain), [stored], "domain: \(domain ?? "nil") httpOnly: \(httpOnly)")
+              done.fulfill()
+            }
+          }
+          wait(for: [done], timeout: 30)
+        }
+      }
+    }
+
+    func test_httpOnly_worksForLocalServers() {
+      for (host, secure) in [("localhost", nil), ("127.0.0.1", nil), ("[::1]", nil), ("example.com", true)] as [(String, Bool?)] {
+        let cookie = toHTTPCookie(fields(secure: secure), fallbackUrl: "http://\(host):3000/")
+        XCTAssertEqual(cookie?.isHTTPOnly, true, host)
+      }
+    }
+
+    /// A field that the header cannot carry must not become another attribute, another cookie or a shorter value.
+    func test_httpOnly_rejectsFieldsThatTheHeaderWouldChange() {
+      let texts = ["a;b", "a; Domain=.evil.test", "a, b=c", "a\nX=1", "a\r\nSet-Cookie: x=y", "a\0b", "한글", " a "]
+      for text in texts {
+        XCTAssertNil(toHTTPCookie(fields(value: text), fallbackUrl: "https://example.com/"), text.debugDescription)
+        XCTAssertNil(toHTTPCookie(fields(name: text), fallbackUrl: "https://example.com/"), text.debugDescription)
+      }
+      XCTAssertNil(toHTTPCookie(fields(name: "a=b"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(domain: "example.com\0.evil.test"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(path: "/app\0/private"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(path: "/a; Domain=.evil.test"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(domain: "example.com; Path=/x"), fallbackUrl: "https://example.com/"))
+    }
+
+    /// The page must not read the cookie, and the store must report it as HttpOnly.
+    func test_httpOnly_hidesTheCookieFromThePage() {
+      let configuration = WKWebViewConfiguration()
+      configuration.websiteDataStore = .nonPersistent()
+      let store = configuration.websiteDataStore.httpCookieStore
+      let url = "https://app.example.com/"
+      for cookie in [fields(name: "hidden"), fields(name: "visible", httpOnly: false)] {
+        let done = expectation(description: cookie.name)
+        setCookie(url: url, cookie: cookie, store: store) { ok in
+          XCTAssertTrue(ok)
+          done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+      }
+
+      let webView = WKWebView(frame: .zero, configuration: configuration)
+      let page = PageLoad(expectation(description: "page loads"))
+      webView.navigationDelegate = page
+      webView.loadHTMLString("<p>page</p>", baseURL: URL(string: url))
+      wait(for: [page.loaded], timeout: 60)
+      let read = expectation(description: "document.cookie")
+      webView.evaluateJavaScript("document.cookie") { result, _ in
+        XCTAssertEqual(result as? String, "visible=token")
+        read.fulfill()
+      }
+      let listed = expectation(description: "getAllCookies")
+      store.getAllCookies { cookies in
+        XCTAssertEqual(cookies.first { $0.name == "hidden" }?.isHTTPOnly, true)
+        XCTAssertEqual(cookies.first { $0.name == "visible" }?.isHTTPOnly, false)
+        listed.fulfill()
+      }
+      wait(for: [read, listed], timeout: 60)
+    }
+
+    private func stored(_ cookies: [CookieFields], url: String = "https://example.com/") -> [HTTPCookie] {
+      let store = makeIsolatedStore()
+      for cookie in cookies {
+        let done = expectation(description: "stored \(cookie.value)")
+        setCookie(url: url, cookie: cookie, store: store) { _ in done.fulfill() }
+        wait(for: [done], timeout: 60)
+      }
+      var result: [HTTPCookie] = []
+      let listed = expectation(description: "getAllCookies")
+      store.getAllCookies {
+        result = $0
+        listed.fulfill()
+      }
+      wait(for: [listed], timeout: 60)
+      return result
+    }
+
+    func test_httpOnly_replacesOnlyTheSameCookie() {
+      let cookies = stored([
+        fields(value: "parent", domain: ".example.com", httpOnly: false),
+        fields(value: "path", path: "/account", httpOnly: false),
+        fields(value: "sibling", domain: "other.example.com", httpOnly: false),
+        fields(name: "Session", value: "case", httpOnly: false),
+        fields(value: "old", httpOnly: false), fields(value: "new"),
+      ], url: "https://app.example.com/")
+      XCTAssertEqual(Set(cookies.map(\.value)), ["parent", "path", "sibling", "case", "new"])
+    }
+
+    /// Apps delete a cookie, for example at logout, by storing it again with a past date.
+    func test_expiredCookie_deletesTheStoredCookie() {
+      for old in [true, false] {
+        for new in [true, false, nil] as [Bool?] {
+          let cookies = stored([fields(value: "old", httpOnly: old), fields(value: "", expires: 0, httpOnly: new)])
+          XCTAssertEqual(cookies.count, 0, "old: \(old) new: \(String(describing: new))")
+        }
+      }
+    }
+
+    /// A page that read a cookie must not keep it after the app deletes it.
+    func test_expiredCookie_disappearsFromAPageThatReadIt() {
+      for httpOnly in [false, true] {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let store = configuration.websiteDataStore.httpCookieStore
+        let url = "https://app.example.com/"
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        func save(_ cookie: CookieFields) {
+          let done = expectation(description: "stored")
+          setCookie(url: url, cookie: cookie, store: store) { _ in done.fulfill() }
+          wait(for: [done], timeout: 60)
+        }
+        func pageCookies() -> String? {
+          var value: String?
+          let read = expectation(description: "document.cookie")
+          webView.evaluateJavaScript("document.cookie") { result, _ in
+            value = result as? String
+            read.fulfill()
+          }
+          wait(for: [read], timeout: 60)
+          return value
+        }
+
+        save(fields(value: "old", httpOnly: false))
+        let page = PageLoad(expectation(description: "page loads"))
+        webView.navigationDelegate = page
+        webView.loadHTMLString("<p>page</p>", baseURL: URL(string: url))
+        wait(for: [page.loaded], timeout: 60)
+        // WebKit tells the page about a change a few milliseconds after the store reports it.
+        func waitForPageCookies(_ expected: String) {
+          let deadline = Date().addingTimeInterval(30)
+          while pageCookies() != expected, Date() < deadline { usleep(10_000) }
+          XCTAssertEqual(pageCookies(), expected, "httpOnly: \(httpOnly)")
+        }
+        waitForPageCookies("session=old")
+        save(fields(value: "", expires: 0, httpOnly: httpOnly))
+        waitForPageCookies("")
+      }
+    }
+
+    func test_isBlocked_findsTheHttpOnlyCookieThatStays() throws {
+      let new = try XCTUnwrap(toHTTPCookie(fields(value: "new", httpOnly: false), fallbackUrl: "https://example.com/"))
+      XCTAssertTrue(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(value: "old"), fields(value: "new", httpOnly: false)])))
+      XCTAssertFalse(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(value: "old", httpOnly: false), fields(value: "new", httpOnly: false)])))
+      XCTAssertFalse(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(path: "/account"), fields(value: "new", httpOnly: false)])))
     }
 
     // MARK: - Persisted in WKHTTPCookieStore
