@@ -29,7 +29,7 @@ On iOS, the Promise rejects if the code throws or the result cannot become JSON.
 webview.injectJavaScript("document.body.dataset.theme = 'dark'")
 ```
 
-This method returns nothing, so you cannot tell whether the code succeeded or finished. If you need to know, use `evaluateJavaScript`.
+This method returns nothing, so you cannot tell whether the code succeeded or finished. If you need to know, use `evaluateJavaScript` with code that returns a value other than `null`.
 
 ## Run on every navigation
 

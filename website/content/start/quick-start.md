@@ -33,6 +33,7 @@ When a page calls `window.ReactNativeWebView.postMessage()`, your app gets the s
   style={{ flex: 1 }}
   source={{
     html: `
+      <meta name="viewport" content="width=device-width">
       <button onclick="
         window.ReactNativeWebView.postMessage('hello from the web')
       ">Say hello</button>

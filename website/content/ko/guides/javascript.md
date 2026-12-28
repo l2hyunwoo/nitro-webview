@@ -29,7 +29,7 @@ iOS에서는 코드가 실패하거나 결과를 JSON으로 바꿀 수 없으면
 webview.injectJavaScript("document.body.dataset.theme = 'dark'")
 ```
 
-아무것도 돌려주지 않으므로 코드가 끝났는지, 성공했는지 알 수 없습니다. 확인해야 한다면 `evaluateJavaScript`를 쓰세요.
+아무것도 돌려주지 않으므로 코드가 끝났는지, 성공했는지 알 수 없습니다. 확인해야 한다면 `evaluateJavaScript`를 쓰고, 코드가 `null`이 아닌 값을 돌려주게 하세요.
 
 ## 페이지를 열 때마다 실행하기 {#run-on-every-navigation}
 
