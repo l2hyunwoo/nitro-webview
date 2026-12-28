@@ -146,6 +146,7 @@ function setVersion(cwd, version, nitroUiVersion = version) {
     name: RN,
     version,
     peerDependencies: {
+      "nitro-core": "1.0.0-alpha.1",
       "react-native": ">=0.90.0",
       "react-native-nitro-modules": "1.0.0-alpha.1",
     },
