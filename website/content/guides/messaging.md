@@ -5,14 +5,16 @@ Page messages are strings. Native sender metadata and a message-origin policy le
 ## Receive a message
 
 ```tsx
+import { NitroWebView } from 'nitro-webview'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
   allowedMessageOrigins={['https://app.example.com']}
-  onMessage={callback(({ nativeEvent }) => {
+  onMessage={({ nativeEvent }) => {
     if (nativeEvent.sourceOrigin !== 'https://app.example.com') return
     if (nativeEvent.isMainFrame !== true) return
     console.log(nativeEvent.data)
-  })}
+  }}
 />
 ```
 
