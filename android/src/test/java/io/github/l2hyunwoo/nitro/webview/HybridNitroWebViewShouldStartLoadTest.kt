@@ -33,6 +33,9 @@ class HybridNitroWebViewShouldStartLoadTest {
       )
   }
 
+  private val payload =
+    ShouldStartLoadRequest("https://example.com/", WebViewNavigationType.OTHER, null, true, true)
+
   @Test
   fun `nominal timeout remains 250ms`() {
     assertEquals(250L, WebViewEngine.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS)
@@ -89,9 +92,9 @@ class HybridNitroWebViewShouldStartLoadTest {
   }
 
   @Test
-  fun `rejection fails open without waiting`() {
+  fun `rejection blocks without waiting`() {
     val clock = Clock()
-    assertTrue(clock.await { _, reject -> reject(RuntimeException("JS rejection")) })
+    assertFalse(clock.await { _, reject -> reject(RuntimeException("JS rejection")) })
     assertTrue(clock.waits.isEmpty())
   }
 
@@ -109,37 +112,39 @@ class HybridNitroWebViewShouldStartLoadTest {
   }
 
   @Test
-  fun `subscription failure fails open and seals late completions`() {
+  fun `subscription failure blocks and seals late completions`() {
     val clock = Clock()
     var resolve: ((Boolean) -> Unit)? = null
-    assertTrue(
+    assertFalse(
       clock.await { onResolve, _ ->
         resolve = onResolve
         throw Exception("subscription failed")
       },
     )
     val reads = clock.reads
-    resolve!!(false)
+    resolve!!(true)
     assertEquals(reads, clock.reads)
     assertTrue(clock.waits.isEmpty())
   }
 
   @Test
-  fun `hook invocation failure fails open`() {
-    val payload =
-      ShouldStartLoadRequest(
-        "https://example.com/",
-        WebViewNavigationType.OTHER,
-        null,
-        true,
-        true,
-      )
-    assertTrue(
+  fun `hook invocation failure blocks`() {
+    assertFalse(
       WebViewEngine.awaitShouldStart(
         hook = { _, _ -> throw IllegalStateException("callback failed") },
         payload = payload,
       ),
     )
+  }
+
+  @Test
+  fun `only true allows the navigation`() {
+    for (answer in listOf(true, false, null)) {
+      assertEquals(
+        answer == true,
+        WebViewEngine.awaitShouldStart(hook = { _, resolve -> resolve(answer) }, payload = payload),
+      )
+    }
   }
 
   @Test(expected = AssertionError::class)
@@ -181,9 +186,9 @@ class HybridNitroWebViewShouldStartLoadTest {
   }
 
   @Test
-  fun `interrupted callback fails open and restores interrupt`() {
+  fun `interrupted callback blocks and restores interrupt`() {
     try {
-      assertTrue(Clock().await { _, _ -> throw InterruptedException("callback interrupted") })
+      assertFalse(Clock().await { _, _ -> throw InterruptedException("callback interrupted") })
       assertTrue(Thread.currentThread().isInterrupted)
     } finally {
       Thread.interrupted()

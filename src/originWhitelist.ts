@@ -150,7 +150,7 @@ function globMatch(input: string, pattern: string): boolean {
  *   2. If the URL matches the allowlist AND [inner] is supplied, the
  *      sync or async result of `inner(event)` decides the final verdict.
  *      Throws and rejected Promises propagate as guard rejections,
- *      and the WebView allows the navigation.
+ *      and the WebView blocks the navigation.
  *   3. If the URL matches the allowlist AND [inner] is absent, resolve
  *      `true` (the default RNW behavior: any whitelisted origin is
  *      allowed).
@@ -193,7 +193,7 @@ export function createOriginWhitelistGuard(
  *
  * Non-matching URLs resolve `false` without invoking `handler`. Matching
  * URLs receive the handler's sync or async decision. Throws and rejected
- * Promises propagate as guard rejections, and the WebView allows the
+ * Promises propagate as guard rejections, and the WebView blocks the
  * navigation. The guard checks only events delivered by the native
  * navigation callback.
  */

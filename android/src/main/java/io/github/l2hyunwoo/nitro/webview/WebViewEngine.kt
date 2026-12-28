@@ -1119,8 +1119,8 @@ class WebViewEngine(
    *      lock. Callback execution and OS scheduling can exceed the nominal
    *      budget.
    *   3. When `resolve` runs inside the window the boolean decides (`null`
-   *      allows). When the hook throws, default to allow. When the window
-   *      elapses without notification, default to allow (mirrors
+   *      blocks). When the hook throws, block. When the window
+   *      elapses without notification, allow (mirrors
    *      `RNCWebViewClient.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS`).
    *
    * The block-then-wait pattern is the same one react-native-webview uses
@@ -1424,7 +1424,7 @@ class WebViewEngine(
     /**
      * Start the wait budget before invoking [hook]. The resolve closure
      * retains only this call's decision state, not the view or callback.
-     * A missing decision (`null`) allows the navigation.
+     * A missing decision (`null`) blocks the navigation.
      */
     @JvmStatic
     internal fun awaitShouldStart(
@@ -1434,14 +1434,14 @@ class WebViewEngine(
     ): Boolean =
       awaitBooleanWithTimeout(
         timeoutMs = timeoutMs,
-        subscribe = { onResolve, _ -> hook(payload) { allow -> onResolve(allow ?: true) } },
+        subscribe = { onResolve, _ -> hook(payload) { allow -> onResolve(allow ?: false) } },
       )
 
     /**
      * Pure-Kotlin decision wait, shared with JVM tests. The clock and wait
      * seams allow deterministic deadline and spurious-wakeup checks without
-     * JNI or real sleeps. Timeout, rejection, recoverable callback/subscription
-     * failure and interruption fail open; fatal native errors propagate.
+     * JNI or real sleeps. Timeout and an interrupted wait allow the navigation.
+     * Rejection and a [subscribe] that throws block it; fatal native errors propagate.
      */
     @JvmStatic
     internal fun awaitBooleanWithTimeout(
@@ -1471,17 +1471,17 @@ class WebViewEngine(
         }
       }
       try {
-        subscribe({ value -> complete(value) }, { _ -> complete(true) })
+        subscribe({ value -> complete(value) }, { _ -> complete(false) })
       } catch (e: InterruptedException) {
         Thread.currentThread().interrupt()
         synchronized(lock) {
           completed = true
-          return true
+          return false
         }
       } catch (e: Exception) {
         synchronized(lock) {
           completed = true
-          return true
+          return false
         }
       }
       synchronized(lock) {
