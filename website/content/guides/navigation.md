@@ -45,7 +45,19 @@ Navigation helpers are not a complete network security boundary. Configure messa
 
 `target="_blank"` and `window.open()` surface through `onOpenWindow`. No second native WebView is created.
 
-Without a handler, the destination loads in the current view. With a handler, the fallback is suppressed. Update `source` to load in place, or validate the URL before opening it elsewhere. The callback's return value has no effect.
+Without a handler, iOS loads the destination in the current view, and Android opens nothing. With a handler, the fallback is suppressed. To load in place, update `source`. The callback's return value has no effect.
+
+The URL comes from the page and can come from an iframe of another site. Check it before you use it, also when you load it in the same view:
+
+```tsx
+onOpenWindow={callback(({ nativeEvent }) => {
+  if (originMatches(nativeEvent.url, ['https://app.example.com'])) {
+    setSource({ uri: nativeEvent.url })
+  }
+})}
+```
+
+`source.uri` does not accept `javascript:` URLs. The WebView keeps its page and calls `onError`.
 
 ## History and SPA routes
 

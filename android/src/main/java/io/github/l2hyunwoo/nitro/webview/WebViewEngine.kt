@@ -652,6 +652,12 @@ class WebViewEngine(
       complete(Result.failure(IllegalArgumentException("Cookie URL must be an absolute HTTP(S) URL.")))
       return@withView
     }
+    if (!validCookieFields(cookie)) {
+      complete(
+        Result.failure(IllegalArgumentException("Cookie name, value, domain, and path cannot contain ';' or control characters.")),
+      )
+      return@withView
+    }
     assembleAndWriteCookie(url, cookie, cookieWriter) { complete(Result.success(Unit)) }
   }
 
@@ -1332,6 +1338,13 @@ class WebViewEngine(
       }
 
     private const val DEFAULT_ALLOW_FILE_ACCESS = true
+
+    /** In a Set-Cookie string, `;` starts another attribute. Control characters other than tab are not valid. */
+    internal fun validCookieFields(cookie: Cookie): Boolean =
+      listOfNotNull(cookie.name, cookie.value, cookie.domain, cookie.path).none { field ->
+        field.any { it == ';' || (it < ' ' && it != '\t') || it == '\u007F' }
+      }
+
     private const val BRIDGE_NAME = "ReactNativeWebView"
 
     /**
@@ -1502,6 +1515,7 @@ class WebViewEngine(
       defaultHeaders: Map<String, String>?,
       loader: UrlLoader,
     ) {
+      require(!NitroWebViewSourceHandler.isJavaScriptUrl(uriSource.uri)) { "source.uri cannot be a javascript: URL" }
       val merged = mergeHeaders(defaultHeaders, uriSource.headers)
       val body =
         NitroWebViewSourceHandler.postBody(

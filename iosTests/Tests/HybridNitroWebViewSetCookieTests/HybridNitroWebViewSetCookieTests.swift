@@ -1,46 +1,17 @@
 import XCTest
+@testable import NitroWebViewSource
 
 #if canImport(WebKit)
   import WebKit
 #endif
 
-/// Tests for iOS `setCookie(url, cookie)`:
-///
-/// `ios/HybridNitroWebView.swift` implements `setCookie(url, cookie)` by
-/// constructing an `HTTPCookie` properties dictionary with `name`/`value`,
-/// `domain` defaulting to URL host when unset, `path` defaulting to `"/"`
-/// when unset, `expires` converted via
-/// `Date(timeIntervalSince1970: expires/1000)`, and the secure flag,
-/// then instantiating `HTTPCookie(properties:)` and calling
-/// `httpCookieStore.setCookie(_:completionHandler:)`.
-///
-/// The production class cannot be linked into this SwiftPM harness because
-/// it depends on Nitro-generated bridge code (`HybridNitroWebViewSpec`,
-/// `NitroModules`) that only resolves at CocoaPods install time. Following
-/// the pre-existing pattern used by `HybridNitroWebViewHeaderMergeTests`
-/// and `HybridNitroWebViewUIDelegateBindingTests`, this test exercises a
-/// `SetCookieProbe` whose `toHTTPCookie` / `setCookie` methods mirror the
-/// production logic byte-for-byte. The probe is fed through both halves
-/// of the contract:
-///
-///   1. **Defaults applied** — domain defaults to URL host when unset,
-///      path defaults to "/" when unset, expires is converted from
-///      milliseconds, and the secure flag is honored. Asserted directly
-///      against the `HTTPCookie` instance the probe constructs.
-///   2. **Persisted in WKHTTPCookieStore** — calling
-///      `setCookie(url:cookie:)` writes the cookie into a real
-///      `WKHTTPCookieStore` (instantiated from an isolated, non-persistent
-///      `WKWebsiteDataStore` to keep the test hermetic). The cookie must be
-///      observable via `httpCookieStore.getAllCookies(_:)` after the
-///      completion handler fires.
+/// Tests for `NitroWebViewHTTPCookie.make`, which `WebViewEngine.setCookie`
+/// uses before writing to the cookie store. The persistence tests write the
+/// result to an isolated `WKHTTPCookieStore`.
 #if canImport(WebKit)
 
-  // MARK: - Cookie payload (mirror of the generated `Cookie` struct)
-
-  /// Faithful structural mirror of the Nitro-generated `Cookie` payload.
-  /// Field set and optionality must stay in lock-step with the
-  /// `Cookie` interface in `src/specs/NitroWebView.nitro.ts`.
-  fileprivate struct ProbeCookie {
+  /// Stand-in for the generated `Cookie` payload, so a test can omit fields.
+  fileprivate struct CookieFields {
     let name: String
     let value: String
     let domain: String?
@@ -50,60 +21,10 @@ import XCTest
     let httpOnly: Bool?
   }
 
-  // MARK: - Production-logic mirror
-
-  /// Byte-for-byte mirror of `HybridNitroWebView.toHTTPCookie(_:fallbackUrl:)`
-  /// and `HybridNitroWebView.setCookie(url:cookie:)`. Any change to those
-  /// production functions must be ported here for the contract to keep
-  /// being exercised on the SwiftPM host.
-  fileprivate enum SetCookieProbe {
-    /// Mirror of `HybridNitroWebView.toHTTPCookie(_:fallbackUrl:)`.
-    /// Constructs an `HTTPCookie` properties dictionary with:
-    ///   - name / value
-    ///   - domain defaulting to the URL host when unset
-    ///   - path defaulting to "/" when unset
-    ///   - expires converted via `Date(timeIntervalSince1970: expires/1000)`
-    ///   - secure flag honored when true
-    static func toHTTPCookie(_ cookie: ProbeCookie, fallbackUrl: String) -> HTTPCookie? {
-      let urlObj = URL(string: fallbackUrl)
-      let domain = cookie.domain ?? urlObj?.host ?? ""
-      let path = cookie.path ?? "/"
-      var props: [HTTPCookiePropertyKey: Any] = [
-        .name: cookie.name,
-        .value: cookie.value,
-        .domain: domain,
-        .path: path,
-      ]
-      if let exp = cookie.expires {
-        props[.expires] = Date(timeIntervalSince1970: exp / 1000.0)
-      }
-      if cookie.secure == true {
-        props[.secure] = "TRUE"
-      }
-      return HTTPCookie(properties: props)
-    }
-
-    /// Mirror of `HybridNitroWebView.setCookie(url:cookie:)`.
-    /// Persists the cookie into the supplied `WKHTTPCookieStore` via
-    /// `setCookie(_:completionHandler:)` and resolves the supplied
-    /// completion handler when the store reports completion. Returns
-    /// `false` (and skips the store call) when the cookie could not be
-    /// constructed — mirroring the production error path that rejects the
-    /// promise.
-    static func setCookie(
-      url: String,
-      cookie: ProbeCookie,
-      store: WKHTTPCookieStore,
-      completion: @escaping (Bool) -> Void
-    ) {
-      guard let httpCookie = toHTTPCookie(cookie, fallbackUrl: url) else {
-        completion(false)
-        return
-      }
-      store.setCookie(httpCookie) {
-        completion(true)
-      }
-    }
+  private final class PageLoad: NSObject, WKNavigationDelegate {
+    let loaded: XCTestExpectation
+    init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
   }
 
   final class HybridNitroWebViewSetCookieTests: XCTestCase {
@@ -119,6 +40,26 @@ import XCTest
       WKWebsiteDataStore.nonPersistent().httpCookieStore
     }
 
+    private func toHTTPCookie(_ cookie: CookieFields, fallbackUrl: String) -> HTTPCookie? {
+      NitroWebViewHTTPCookie.make(
+        name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
+        expires: cookie.expires, secure: cookie.secure, httpOnly: cookie.httpOnly, fallbackUrl: fallbackUrl
+      )
+    }
+
+    private func setCookie(
+      url: String, cookie: CookieFields, store: WKHTTPCookieStore,
+      completion: @escaping (Bool) -> Void
+    ) {
+      guard let httpCookie = toHTTPCookie(cookie, fallbackUrl: url) else {
+        completion(false)
+        return
+      }
+      let writes = NitroWebViewHTTPCookie.writes(for: httpCookie)
+      writes.dropLast().forEach { store.setCookie($0) }
+      store.setCookie(writes.last ?? httpCookie) { completion(true) }
+    }
+
     // MARK: - Defaults applied
 
     /// Defaults: when the supplied `Cookie` omits `domain`, the constructed
@@ -127,7 +68,7 @@ import XCTest
     /// `HTTPCookie` so the defaults rule is pinned independently of the
     /// store-persistence step.
     func test_toHTTPCookie_defaultsDomainToUrlHost_andPathToSlash() {
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "session",
         value: "abc",
         domain: nil,     // ← unset; must default to URL host
@@ -137,7 +78,7 @@ import XCTest
         httpOnly: nil
       )
 
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/some/page"
       )
@@ -172,7 +113,7 @@ import XCTest
     /// only kicks in when the field is `nil`). Guards against a regression
     /// that would always rewrite `domain`/`path` to URL-derived values.
     func test_toHTTPCookie_preservesExplicitDomainAndPath() {
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "auth",
         value: "token",
         domain: ".example.com",
@@ -181,7 +122,7 @@ import XCTest
         secure: nil,
         httpOnly: nil
       )
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/"
       )
@@ -210,7 +151,7 @@ import XCTest
       let expectedSeconds = nowSeconds + (7 * 24 * 60 * 60)
       let expectedMillis = expectedSeconds * 1000
 
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "remember_me",
         value: "1",
         domain: nil,
@@ -219,7 +160,7 @@ import XCTest
         secure: nil,
         httpOnly: nil
       )
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/"
       )
@@ -243,7 +184,7 @@ import XCTest
     /// platform clamping behaviour because the target date is far in the
     /// past (Unix epoch + 5 seconds), so the platform stores it verbatim.
     func test_toHTTPCookie_expiresDivideBy1000_arithmeticPin() {
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "epoch_plus_five",
         value: "v",
         domain: nil,
@@ -252,7 +193,7 @@ import XCTest
         secure: nil,
         httpOnly: nil
       )
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/"
       )
@@ -277,7 +218,7 @@ import XCTest
     /// The secure flag must propagate when set to true. Mirrors the
     /// production guard `if cookie.secure == true { props[.secure] = "TRUE" }`.
     func test_toHTTPCookie_setsSecureFlagWhenTrue() {
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "session",
         value: "v",
         domain: nil,
@@ -286,7 +227,7 @@ import XCTest
         secure: true,
         httpOnly: nil
       )
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/"
       )
@@ -300,7 +241,7 @@ import XCTest
     /// Together with `test_toHTTPCookie_setsSecureFlagWhenTrue`, this
     /// covers the conditional in `if cookie.secure == true`.
     func test_toHTTPCookie_doesNotSetSecureFlagWhenFalse() {
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "session",
         value: "v",
         domain: nil,
@@ -309,7 +250,7 @@ import XCTest
         secure: false,
         httpOnly: nil
       )
-      let http = SetCookieProbe.toHTTPCookie(
+      let http = toHTTPCookie(
         cookie,
         fallbackUrl: "https://example.com/"
       )
@@ -317,6 +258,209 @@ import XCTest
         http?.isSecure ?? true,
         "secure=false must NOT produce a secure HTTPCookie."
       )
+    }
+
+    // MARK: - HttpOnly
+
+    private func fields(
+      name: String = "session", value: String = "token", domain: String? = nil, path: String? = nil,
+      expires: Double? = nil, secure: Bool? = true, httpOnly: Bool? = true
+    ) -> CookieFields {
+      CookieFields(name: name, value: value, domain: domain, path: path, expires: expires, secure: secure, httpOnly: httpOnly)
+    }
+
+    func test_httpOnly_isSetOnlyWhenTrue() {
+      for (httpOnly, expected) in [(true, true), (false, false), (nil, false)] as [(Bool?, Bool)] {
+        let cookie = toHTTPCookie(fields(httpOnly: httpOnly), fallbackUrl: "https://example.com/")
+        XCTAssertEqual(cookie?.isHTTPOnly, expected, "httpOnly: \(String(describing: httpOnly))")
+      }
+    }
+
+    func test_httpOnly_keepsTheOtherFields() {
+      let expires = (Date().timeIntervalSince1970 + 7 * 24 * 60 * 60) * 1000
+      let cases = [
+        fields(), fields(secure: nil), fields(domain: ".example.com"), fields(domain: "example.com"),
+        fields(path: "/account"), fields(expires: expires), fields(value: ""), fields(value: "a=b"),
+        fields(value: "eyJ.a-b_c=="), fields(value: "\"quoted\""), fields(name: "__Host-id"),
+      ]
+      for item in cases {
+        let plain = toHTTPCookie(
+          CookieFields(name: item.name, value: item.value, domain: item.domain, path: item.path,
+                       expires: item.expires, secure: item.secure, httpOnly: nil),
+          fallbackUrl: "https://app.example.com/")
+        let cookie = toHTTPCookie(item, fallbackUrl: "https://app.example.com/")
+        XCTAssertNotNil(cookie, "\(item)")
+        XCTAssertEqual(cookie?.isHTTPOnly, true, "\(item)")
+        XCTAssertEqual(cookie?.name, item.name)
+        XCTAssertEqual(cookie?.value, item.value)
+        XCTAssertEqual(cookie?.domain, plain?.domain, "\(item)")
+        XCTAssertEqual(cookie?.path, plain?.path)
+        XCTAssertEqual(cookie?.isSecure, plain?.isSecure)
+        XCTAssertEqual(
+          cookie?.expiresDate?.timeIntervalSince1970 ?? 0, plain?.expiresDate?.timeIntervalSince1970 ?? 0, accuracy: 1)
+      }
+    }
+
+    /// The Set-Cookie header must not widen a cookie to subdomains. `getAllCookies` marks a domain cookie with a dot.
+    func test_httpOnly_doesNotWidenTheHost() {
+      let cases: [(domain: String?, stored: String)] = [
+        (nil, "example.com"), ("example.com", "example.com"), (".example.com", ".example.com"),
+      ]
+      for (domain, stored) in cases {
+        for httpOnly in [false, true] {
+          let store = makeIsolatedStore()
+          let done = expectation(description: "stored")
+          setCookie(url: "https://example.com/", cookie: fields(domain: domain, httpOnly: httpOnly), store: store) { ok in
+            XCTAssertTrue(ok)
+            store.getAllCookies { cookies in
+              XCTAssertEqual(cookies.map(\.domain), [stored], "domain: \(domain ?? "nil") httpOnly: \(httpOnly)")
+              done.fulfill()
+            }
+          }
+          wait(for: [done], timeout: 30)
+        }
+      }
+    }
+
+    func test_httpOnly_worksForLocalServers() {
+      for (host, secure) in [("localhost", nil), ("127.0.0.1", nil), ("[::1]", nil), ("example.com", true)] as [(String, Bool?)] {
+        let cookie = toHTTPCookie(fields(secure: secure), fallbackUrl: "http://\(host):3000/")
+        XCTAssertEqual(cookie?.isHTTPOnly, true, host)
+      }
+    }
+
+    /// A field that the header cannot carry must not become another attribute, another cookie or a shorter value.
+    func test_httpOnly_rejectsFieldsThatTheHeaderWouldChange() {
+      let texts = ["a;b", "a; Domain=.evil.test", "a, b=c", "a\nX=1", "a\r\nSet-Cookie: x=y", "a\0b", "한글", " a "]
+      for text in texts {
+        XCTAssertNil(toHTTPCookie(fields(value: text), fallbackUrl: "https://example.com/"), text.debugDescription)
+        XCTAssertNil(toHTTPCookie(fields(name: text), fallbackUrl: "https://example.com/"), text.debugDescription)
+      }
+      XCTAssertNil(toHTTPCookie(fields(name: "a=b"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(domain: "example.com\0.evil.test"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(path: "/app\0/private"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(path: "/a; Domain=.evil.test"), fallbackUrl: "https://example.com/"))
+      XCTAssertNil(toHTTPCookie(fields(domain: "example.com; Path=/x"), fallbackUrl: "https://example.com/"))
+    }
+
+    /// The page must not read the cookie, and the store must report it as HttpOnly.
+    func test_httpOnly_hidesTheCookieFromThePage() {
+      let configuration = WKWebViewConfiguration()
+      configuration.websiteDataStore = .nonPersistent()
+      let store = configuration.websiteDataStore.httpCookieStore
+      let url = "https://app.example.com/"
+      for cookie in [fields(name: "hidden"), fields(name: "visible", httpOnly: false)] {
+        let done = expectation(description: cookie.name)
+        setCookie(url: url, cookie: cookie, store: store) { ok in
+          XCTAssertTrue(ok)
+          done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+      }
+
+      let webView = WKWebView(frame: .zero, configuration: configuration)
+      let page = PageLoad(expectation(description: "page loads"))
+      webView.navigationDelegate = page
+      webView.loadHTMLString("<p>page</p>", baseURL: URL(string: url))
+      wait(for: [page.loaded], timeout: 60)
+      let read = expectation(description: "document.cookie")
+      webView.evaluateJavaScript("document.cookie") { result, _ in
+        XCTAssertEqual(result as? String, "visible=token")
+        read.fulfill()
+      }
+      let listed = expectation(description: "getAllCookies")
+      store.getAllCookies { cookies in
+        XCTAssertEqual(cookies.first { $0.name == "hidden" }?.isHTTPOnly, true)
+        XCTAssertEqual(cookies.first { $0.name == "visible" }?.isHTTPOnly, false)
+        listed.fulfill()
+      }
+      wait(for: [read, listed], timeout: 60)
+    }
+
+    private func stored(_ cookies: [CookieFields], url: String = "https://example.com/") -> [HTTPCookie] {
+      let store = makeIsolatedStore()
+      for cookie in cookies {
+        let done = expectation(description: "stored \(cookie.value)")
+        setCookie(url: url, cookie: cookie, store: store) { _ in done.fulfill() }
+        wait(for: [done], timeout: 60)
+      }
+      var result: [HTTPCookie] = []
+      let listed = expectation(description: "getAllCookies")
+      store.getAllCookies {
+        result = $0
+        listed.fulfill()
+      }
+      wait(for: [listed], timeout: 60)
+      return result
+    }
+
+    func test_httpOnly_replacesOnlyTheSameCookie() {
+      let cookies = stored([
+        fields(value: "parent", domain: ".example.com", httpOnly: false),
+        fields(value: "path", path: "/account", httpOnly: false),
+        fields(value: "sibling", domain: "other.example.com", httpOnly: false),
+        fields(name: "Session", value: "case", httpOnly: false),
+        fields(value: "old", httpOnly: false), fields(value: "new"),
+      ], url: "https://app.example.com/")
+      XCTAssertEqual(Set(cookies.map(\.value)), ["parent", "path", "sibling", "case", "new"])
+    }
+
+    /// Apps delete a cookie, for example at logout, by storing it again with a past date.
+    func test_expiredCookie_deletesTheStoredCookie() {
+      for old in [true, false] {
+        for new in [true, false, nil] as [Bool?] {
+          let cookies = stored([fields(value: "old", httpOnly: old), fields(value: "", expires: 0, httpOnly: new)])
+          XCTAssertEqual(cookies.count, 0, "old: \(old) new: \(String(describing: new))")
+        }
+      }
+    }
+
+    /// A page that read a cookie must not keep it after the app deletes it.
+    func test_expiredCookie_disappearsFromAPageThatReadIt() {
+      for httpOnly in [false, true] {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let store = configuration.websiteDataStore.httpCookieStore
+        let url = "https://app.example.com/"
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        func save(_ cookie: CookieFields) {
+          let done = expectation(description: "stored")
+          setCookie(url: url, cookie: cookie, store: store) { _ in done.fulfill() }
+          wait(for: [done], timeout: 60)
+        }
+        func pageCookies() -> String? {
+          var value: String?
+          let read = expectation(description: "document.cookie")
+          webView.evaluateJavaScript("document.cookie") { result, _ in
+            value = result as? String
+            read.fulfill()
+          }
+          wait(for: [read], timeout: 60)
+          return value
+        }
+
+        save(fields(value: "old", httpOnly: false))
+        let page = PageLoad(expectation(description: "page loads"))
+        webView.navigationDelegate = page
+        webView.loadHTMLString("<p>page</p>", baseURL: URL(string: url))
+        wait(for: [page.loaded], timeout: 60)
+        // WebKit tells the page about a change a few milliseconds after the store reports it.
+        func waitForPageCookies(_ expected: String) {
+          let deadline = Date().addingTimeInterval(30)
+          while pageCookies() != expected, Date() < deadline { usleep(10_000) }
+          XCTAssertEqual(pageCookies(), expected, "httpOnly: \(httpOnly)")
+        }
+        waitForPageCookies("session=old")
+        save(fields(value: "", expires: 0, httpOnly: httpOnly))
+        waitForPageCookies("")
+      }
+    }
+
+    func test_isBlocked_findsTheHttpOnlyCookieThatStays() throws {
+      let new = try XCTUnwrap(toHTTPCookie(fields(value: "new", httpOnly: false), fallbackUrl: "https://example.com/"))
+      XCTAssertTrue(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(value: "old"), fields(value: "new", httpOnly: false)])))
+      XCTAssertFalse(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(value: "old", httpOnly: false), fields(value: "new", httpOnly: false)])))
+      XCTAssertFalse(NitroWebViewHTTPCookie.isBlocked(new, by: stored([fields(path: "/account"), fields(value: "new", httpOnly: false)])))
     }
 
     // MARK: - Persisted in WKHTTPCookieStore
@@ -327,7 +471,7 @@ import XCTest
     /// `WKWebsiteDataStore` so the assertion is hermetic.
     func test_setCookie_persistsCookieInWKHTTPCookieStore() {
       let store = makeIsolatedStore()
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "persist_me",
         value: "yes",
         domain: nil,
@@ -338,7 +482,7 @@ import XCTest
       )
 
       let setDone = expectation(description: "setCookie completes")
-      SetCookieProbe.setCookie(
+      setCookie(
         url: "https://example.com/",
         cookie: cookie,
         store: store
@@ -381,7 +525,7 @@ import XCTest
     /// fields.
     func test_setCookie_persistsExplicitDomainPathSecureFields() {
       let store = makeIsolatedStore()
-      let cookie = ProbeCookie(
+      let cookie = CookieFields(
         name: "fully_specified",
         value: "v",
         domain: ".example.com",
@@ -392,7 +536,7 @@ import XCTest
       )
 
       let setDone = expectation(description: "setCookie completes")
-      SetCookieProbe.setCookie(
+      setCookie(
         url: "https://example.com/",
         cookie: cookie,
         store: store

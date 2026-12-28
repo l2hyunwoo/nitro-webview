@@ -578,7 +578,10 @@ final class WebViewEngine:
       complete(.failure(Self.stateError()))
         return
     }
-    guard let httpCookie = Self.toHTTPCookie(cookie, fallbackUrl: url) else {
+    guard let httpCookie = NitroWebViewHTTPCookie.make(
+      name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
+      expires: cookie.expires, secure: cookie.secure, httpOnly: cookie.httpOnly, fallbackUrl: url
+    ) else {
       complete(.failure(NSError(
         domain: "NitroWebView",
         code: -1,
@@ -587,8 +590,15 @@ final class WebViewEngine:
       )))
         return
     }
-    store.setCookie(httpCookie) {
-      complete(.success(()))
+    let writes = NitroWebViewHTTPCookie.writes(for: httpCookie)
+    writes.dropLast().forEach { store.setCookie($0) }
+    store.setCookie(writes.last ?? httpCookie) {
+      store.getAllCookies { stored in
+        guard !NitroWebViewHTTPCookie.isBlocked(httpCookie, by: stored) else {
+          return complete(.failure(Self.stateError("An httpOnly cookie with this name exists. Pass httpOnly: true to replace it.")))
+        }
+        complete(.success(()))
+      }
     }
     }
   }
@@ -1275,25 +1285,6 @@ final class WebViewEngine:
     )
   }
 
-  static func toHTTPCookie(_ cookie: Cookie, fallbackUrl: String) -> HTTPCookie? {
-    let urlObj = URL(string: fallbackUrl)
-    let domain = cookie.domain ?? urlObj?.host ?? ""
-    let path = cookie.path ?? "/"
-    var props: [HTTPCookiePropertyKey: Any] = [
-      .name: cookie.name,
-      .value: cookie.value,
-      .domain: domain,
-      .path: path,
-    ]
-    if let exp = cookie.expires {
-      props[.expires] = Date(timeIntervalSince1970: exp / 1000.0)
-    }
-    if cookie.secure == true {
-      props[.secure] = "TRUE"
-    }
-    return HTTPCookie(properties: props)
-  }
-
   fileprivate func emitDownloadError(_ error: Error, url: String?) {
     guard !isDropped else { return }
     emitError(NSError(domain: "NitroWebViewDownload", code: -1,
@@ -1442,7 +1433,7 @@ fileprivate final class UIDelegate: NSObject, WKUIDelegate {
     let url = navigationAction.request.url?.absoluteString ?? ""
     if let owner = owner, owner.onOpenWindow != nil {
       owner.emitOpenWindow(targetUrl: url)
-    } else {
+    } else if !NitroWebViewSourceHandler.isJavaScriptURL(url) {
       webView.load(navigationAction.request)
     }
     return nil
