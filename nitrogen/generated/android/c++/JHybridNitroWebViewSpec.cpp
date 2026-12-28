@@ -377,6 +377,15 @@ namespace margelo::nitro::nitrowebview {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JBoolean> /* allowsBackForwardNavigationGestures */)>("setAllowsBackForwardNavigationGestures");
     method(_javaPart, allowsBackForwardNavigationGestures.has_value() ? jni::JBoolean::valueOf(allowsBackForwardNavigationGestures.value()) : nullptr);
   }
+  std::optional<bool> JHybridNitroWebViewSpec::getAllowFileAccess() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JBoolean>()>("getAllowFileAccess");
+    auto __result = method(_javaPart);
+    return __result != nullptr ? std::make_optional(static_cast<bool>(__result->value())) : std::nullopt;
+  }
+  void JHybridNitroWebViewSpec::setAllowFileAccess(std::optional<bool> allowFileAccess) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JBoolean> /* allowFileAccess */)>("setAllowFileAccess");
+    method(_javaPart, allowFileAccess.has_value() ? jni::JBoolean::valueOf(allowFileAccess.value()) : nullptr);
+  }
   std::optional<bool> JHybridNitroWebViewSpec::getThirdPartyCookiesEnabled() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JBoolean>()>("getThirdPartyCookiesEnabled");
     auto __result = method(_javaPart);

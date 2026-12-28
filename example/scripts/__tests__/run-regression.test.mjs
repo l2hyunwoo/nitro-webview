@@ -237,7 +237,7 @@ const result = (platform = 'ios') => ({
 
 test('accepts completed production result schema', () => {
   assert.equal(validateRegressionResults(result(), 'ios'), 35);
-  assert.equal(validateRegressionResults(result('android'), 'android'), 39);
+  assert.equal(validateRegressionResults(result('android'), 'android'), 40);
 });
 
 test('iOS core requires an explicit profile and all 31 cases', () => {

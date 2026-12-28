@@ -126,6 +126,8 @@ namespace margelo::nitro::nitrowebview {
       virtual void setAllowsInlineMediaPlayback(std::optional<bool> allowsInlineMediaPlayback) = 0;
       virtual std::optional<bool> getAllowsBackForwardNavigationGestures() = 0;
       virtual void setAllowsBackForwardNavigationGestures(std::optional<bool> allowsBackForwardNavigationGestures) = 0;
+      virtual std::optional<bool> getAllowFileAccess() = 0;
+      virtual void setAllowFileAccess(std::optional<bool> allowFileAccess) = 0;
       virtual std::optional<bool> getThirdPartyCookiesEnabled() = 0;
       virtual void setThirdPartyCookiesEnabled(std::optional<bool> thirdPartyCookiesEnabled) = 0;
       virtual std::optional<bool> getSharedCookiesEnabled() = 0;

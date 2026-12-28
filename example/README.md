@@ -89,7 +89,7 @@ directory, leaving that process running. It refuses an unrelated Metro process.
 Android uses explicit-device `adb reverse` for both ports. Cleanup stops only the
 runner's own processes and session, leaving the device booted.
 
-The full runner polls for up to 600 seconds after launch. Success requires all 39 named Android cases
+The full runner polls for up to 600 seconds after launch. Success requires all 40 named Android cases
 or all 35 named iOS cases, with `complete: true` and every `ok: true`. Missing,
 incomplete, duplicate, or failed cases make the command fail. Android includes an
 actual renderer crash, stale-ref checks, and an explicit fresh-view retry.

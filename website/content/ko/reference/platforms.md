@@ -45,6 +45,7 @@ API 최소 버전은 기기 검증 결과가 아닙니다. Peer 범위 안의 �
 | 히스토리 삭제 | No-op. 초기화하려면 다시 마운트. | 현재 페이지 외 항목 삭제 |
 | Scroll 비활성화·bounces | 지원 | No-op |
 | Overview scaling | No-op | `scalesPageToFit` |
+| `file://` source | 앱이 읽을 수 있는 파일을 엶 | `allowFileAccess`가 `false`가 아니면 열림 |
 | 미디어 origin prop | 무시. 시스템 웹사이트 프롬프트 사용. | 정확한 origin allowlist. 기본 차단. |
 | Renderer 복구 | 기존 뷰 reload | API 26+: 기존 뷰 파괴, 다시 마운트 |
 | 쿠키 속성 조회 | 선택 store의 속성 | 이름·값만 조회 |

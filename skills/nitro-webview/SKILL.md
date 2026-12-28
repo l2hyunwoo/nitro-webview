@@ -75,7 +75,7 @@ This file describes the installed version. Props and types are in `src/specs/Nit
 Some Android defaults change without a type error:
 
 - `thirdPartyCookiesEnabled` and `scalesPageToFit` are off. `react-native-webview` turned them on. Set both to `true` to keep the old behavior; sign-in and payment pages often need the cookies.
-- File access is always on, and there is no `allowFileAccess` prop. `react-native-webview` turned it off by default. Tell the user if the app opens pages that it does not trust.
+- `allowFileAccess` is on. `react-native-webview` turned it off. Set it to `false` to keep the old behavior, unless the WebView opens `file://` URLs. App assets (`file:///android_asset/`) and file inputs work either way.
 - Camera, microphone, and location requests are denied. List the pages that need them in `mediaCapturePermissionOrigins` and `geolocationPermissionOrigins`.
 
 Run TypeScript after the change: it reports the props that do not exist. Do not cast them away. If the app needs one, stop and tell the user. Add `allowedMessageOrigins` to each WebView that has `onMessage`. Inline HTML also needs a `baseUrl`, as described above.
