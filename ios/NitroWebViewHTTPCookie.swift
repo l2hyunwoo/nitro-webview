@@ -85,7 +85,7 @@ enum NitroWebViewHTTPCookie {
     guard let first = a.expiresDate, let second = b.expiresDate else {
       return a.expiresDate == nil && b.expiresDate == nil
     }
-    return abs(first.timeIntervalSince(second)) <= 1
+    return first.timeIntervalSince(second).magnitude <= 1
   }
 
   private static let httpDate: DateFormatter = {
