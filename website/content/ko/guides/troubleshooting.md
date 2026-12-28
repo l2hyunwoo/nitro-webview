@@ -12,7 +12,7 @@
 
 ## 링크나 첫 페이지가 열리지 않음 {#links-do-not-open}
 
-`onShouldStartLoadWithRequest`가 페이지를 열어야 하는 모든 경로에서 `true`를 반환하는지 확인하세요. 핸들러가 아무 값도 반환하지 않거나, 예외를 던지거나, Promise가 거부되면 요청을 막습니다. 개발 빌드라면 콘솔에서 `[NitroWebView] Blocked` 경고를 찾아보세요.
+`onShouldStartLoadWithRequest`가 페이지를 열어야 하는 모든 경로에서 `true`를 반환하는지 확인하세요. 핸들러가 아무 값도 반환하지 않거나, 예외를 던지거나, Promise가 거부되면 요청을 막습니다. 개발 빌드라면 콘솔에서 `[NitroWebView] onShouldStartLoadWithRequest` 경고를 찾아보세요.
 
 iOS에서는 첫 `source` 로드도 핸들러가 결정합니다. 이 로드를 막으면 화면이 비어 있고 로드 이벤트가 발생하지 않아 로딩 표시가 남을 수 있습니다. [요청 허용·취소](./navigation.md#allow-or-cancel-a-request)를 확인하세요.
 

@@ -41,7 +41,7 @@ onShouldStartLoadWithRequest={(request) => {
 }}
 ```
 
-To open the page after an error, catch the error and return `true`. In a development build, a console warning names the blocked URL and the reason when the handler throws, rejects, or gives a value that is not a boolean. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
+To open the page after an error, catch the error and return `true`. In a development build, a console warning gives the reason when the handler throws, rejects, or gives a value that is not a boolean. The URL in the warning has no credentials, query, or fragment. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
 
 ## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
 

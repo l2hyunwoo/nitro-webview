@@ -12,7 +12,7 @@ Version 0.2.1 requires `callback` from `nitro-webview` or `react-native-nitro-mo
 
 ## Links or the first page do not open {#links-do-not-open}
 
-Check that `onShouldStartLoadWithRequest` returns `true` on every path that should open the page. A handler that returns nothing, throws, or rejects blocks the request. In a development build, look for a `[NitroWebView] Blocked` warning in the console.
+Check that `onShouldStartLoadWithRequest` returns `true` on every path that should open the page. A handler that returns nothing, throws, or rejects blocks the request. In a development build, look for a `[NitroWebView] onShouldStartLoadWithRequest` warning in the console.
 
 On iOS, the handler also decides the first `source` load. If it blocks that load, the view stays empty and no load event runs, so a loading indicator can stay on the screen. See [allow or cancel a request](./navigation.md#allow-or-cancel-a-request).
 

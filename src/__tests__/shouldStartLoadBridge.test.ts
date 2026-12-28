@@ -153,6 +153,7 @@ describe('createShouldStartLoadBridge', () => {
       ['true', () => true, null],
       ['false', async () => false, null],
       ['no value', () => undefined, /gave undefined instead of a boolean/],
+      ['null', () => null, /gave null instead of a boolean/],
       ['an async string', async () => 'true', /gave string instead of/],
       ['a rejection', () => Promise.reject(failure), /rejected Promise/],
       [
@@ -179,6 +180,7 @@ describe('createShouldStartLoadBridge', () => {
             if (calls[0] && expected) {
               assert.match(calls[0][0], expected)
               assert.ok(calls[0][0].includes(request.url))
+              assert.doesNotMatch(calls[0][0], /blocked/i)
               if (/throw|rejection/.test(name))
                 assert.equal(calls[0][1], failure)
             }
@@ -188,6 +190,45 @@ describe('createShouldStartLoadBridge', () => {
           }
         })
       }
+    }
+
+    const urls: [string, string][] = [
+      [
+        'https://user:pw@a.test:8443/cb?code=SECRET&x=1#access_token=TOK',
+        'https://a.test:8443/cb',
+      ],
+      ['https://a.test?code=SECRET', 'https://a.test'],
+      ['https://a.test#TOK', 'https://a.test'],
+      ['https://a.test/@name?next=https://b.test', 'https://a.test/@name'],
+      ['https://user@pw@a.test/', 'https://a.test/'],
+      ['myapp://callback?token=SECRET', 'myapp://callback'],
+      ['data:text/html,<p>SECRET</p>', 'a data: URL'],
+      ['mailto:user@a.test', 'a mailto: URL'],
+      ['SECRET', 'an unknown URL'],
+    ]
+    for (const [url, shown] of urls) {
+      it(`shows ${shown} for ${url}`, async () => {
+        const scope = globalThis as { __DEV__?: boolean }
+        scope.__DEV__ = true
+        const warn = mock.method(console, 'warn', () => {})
+        try {
+          createShouldStartLoadBridge(
+            (() => undefined) as unknown as OnShouldStartLoadWithRequest
+          )({ ...request, url }, { resolve() {} })
+          await setImmediate()
+          assert.deepEqual(
+            warn.mock.calls.map((call) => call.arguments),
+            [
+              [
+                `[NitroWebView] onShouldStartLoadWithRequest gave undefined instead of a boolean for ${shown}. Return true to open the page or false to block it.`,
+              ],
+            ]
+          )
+        } finally {
+          warn.mock.restore()
+          delete scope.__DEV__
+        }
+      })
     }
   })
 })
