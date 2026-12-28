@@ -11,7 +11,7 @@
 | `evaluateJavaScript(code: string)` | `Promise<string>` | 코드를 실행하고 결과를 JSON 문자열로 받습니다. `JSON.parse`로 한 번 풀어 쓰세요. iOS에서는 코드가 실패하거나 결과를 JSON으로 바꿀 수 없으면 Promise가 거부됩니다. Android에서는 코드가 실패해도 결과가 `null`일 때와 똑같이 `"null"`이 옵니다. |
 | `injectJavaScript(code: string)` | `void` | 결과 없이 코드만 실행합니다. 언제 끝났는지, 성공했는지는 알 수 없습니다. |
 | `postMessage(data: string)` | `void` | 페이지에 메시지를 한 번 보냅니다. 페이지에서는 iOS라면 `window`, Android라면 `document`로 받습니다. |
-| `getCookies(url: string)` | `Promise<Cookie[]>` | URL의 쿠키를 읽습니다. URL은 `https://`까지 모두 적어야 합니다(`http://`도 됩니다). Android에서는 이름과 값만 받습니다. iOS에서는 이 WebView가 쓰는 쿠키 저장소에서 읽습니다. |
+| `getCookies(url: string)` | `Promise<Cookie[]>` | URL의 쿠키를 읽습니다. URL은 `https://`나 `http://`로 시작하는 전체 주소를 적으세요. Android에서는 이름과 값만 받습니다. iOS에서는 이 WebView가 쓰는 쿠키 저장소에서 읽습니다. |
 | `setCookie(url: string, cookie: Cookie)` | `Promise<void>` | 이 WebView가 쓰는 쿠키 저장소에 저장합니다. `expires`는 밀리초로 넣습니다. |
 | `clearCookies()` | `Promise<void>` | 쿠키 저장소에 있는 모든 사이트의 쿠키를 지웁니다. 저장소를 함께 쓰는 다른 WebView의 쿠키도 사라집니다. |
 | `clearCache()` | `Promise<void>` | 캐시한 파일만 지웁니다. 쿠키와 DOM storage, 방문 기록은 그대로 남습니다. 캐시를 함께 쓰는 다른 WebView에도 영향을 줍니다. Android에서는 앱의 모든 WebView가, iOS에서는 같은 저장소를 쓰는 WebView가 여기에 해당합니다. |
