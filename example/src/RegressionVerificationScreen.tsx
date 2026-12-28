@@ -65,6 +65,7 @@ type Settings = Pick<
   | 'geolocationPermissionOrigins'
   | 'allowsInlineMediaPlayback'
   | 'allowedMessageOrigins'
+  | 'allowFileAccess'
 >;
 type MessageRecord = WebViewMessageEvent['nativeEvent'];
 type Decision = (request: ShouldStartLoadRequest) => boolean | Promise<boolean>;
@@ -1464,7 +1465,9 @@ export function RegressionVerificationScreen({
         [
           'android-file-upload',
           async () => {
-            const view = await mount('/upload-fixture');
+            const view = await mount('/upload-fixture', {
+              allowFileAccess: false,
+            });
             await ready(view);
             await interact('chooser-upload');
             await until(
@@ -1695,6 +1698,40 @@ export function RegressionVerificationScreen({
         ],
       );
       tests.push([
+        'android-file-access',
+        async () => {
+          // Every app can read this system file.
+          const file = 'file:///system/etc/hosts';
+          const asset = 'file:///android_asset/file-access.html';
+          const open = async (uri: string, settings: Settings = {}) => {
+            const view = await mount('', settings, undefined, { uri });
+            await until(() => view.events.includes('end'), `end of ${uri}`);
+            return view;
+          };
+          const byDefault = await open(file);
+          check(byDefault.events.includes('load'), 'default blocked the file');
+          check(
+            String(
+              await evaluate(byDefault, 'document.body.innerText'),
+            ).includes('localhost'),
+            'file content is missing',
+          );
+          await unmount();
+          const blocked = await open(file, { allowFileAccess: false });
+          check(
+            !blocked.events.includes('load') && blocked.errors.length === 1,
+            'allowFileAccess={false} opened the file',
+          );
+          await unmount();
+          const bundled = await open(asset, { allowFileAccess: false });
+          check(
+            (await evaluate(bundled, 'document.title')) === 'app asset',
+            'allowFileAccess={false} blocked an app asset',
+          );
+          return `file:// opened by default; allowFileAccess={false} reported ${blocked.errors[0]?.description} and still opened the app asset`;
+        },
+      ],
+      [
         'android-incognito-rejection',
         async () => {
           const name = `reg_before_incognito_${runID}`;

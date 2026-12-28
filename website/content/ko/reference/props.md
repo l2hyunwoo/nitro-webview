@@ -14,6 +14,7 @@
 | `cacheEnabled` | `boolean` | Android 캐시 모드. iOS는 다음 source 로드의 요청 정책. |
 | `incognito` | `boolean` | 기본 false. iOS 별도 비영구 store. Android는 true 거부. |
 | `sharedCookiesEnabled` | `boolean` | 기본 false. iOS 첫 로드 전 앱 쿠키를 한 번 가져옴. |
+| `allowFileAccess` | `boolean` | 기본 true. Android의 `file://` URL 허용. 앱 asset과 resource는 항상 열림. iOS 무시. |
 | `thirdPartyCookiesEnabled` | `boolean` | Android 뷰별 third-party cookie 정책. iOS 무시. |
 | `scrollEnabled` | `boolean` | 기본 true. iOS만 적용. Android no-op. |
 | `bounces` | `boolean` | 기본 true. iOS만 적용. Android no-op. |

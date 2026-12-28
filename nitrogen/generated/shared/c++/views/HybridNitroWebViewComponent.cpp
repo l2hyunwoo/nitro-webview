@@ -37,6 +37,7 @@ namespace margelo::nitro::nitrowebview::views {
     mediaPlaybackRequiresUserAction(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "mediaPlaybackRequiresUserAction", rawProps, sourceProps.mediaPlaybackRequiresUserAction)),
     allowsInlineMediaPlayback(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "allowsInlineMediaPlayback", rawProps, sourceProps.allowsInlineMediaPlayback)),
     allowsBackForwardNavigationGestures(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "allowsBackForwardNavigationGestures", rawProps, sourceProps.allowsBackForwardNavigationGestures)),
+    allowFileAccess(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "allowFileAccess", rawProps, sourceProps.allowFileAccess)),
     thirdPartyCookiesEnabled(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "thirdPartyCookiesEnabled", rawProps, sourceProps.thirdPartyCookiesEnabled)),
     sharedCookiesEnabled(nitro::ReactProp<std::optional<bool>>::fromRawValue("NitroWebView", "sharedCookiesEnabled", rawProps, sourceProps.sharedCookiesEnabled)),
     injectedJavaScript(nitro::ReactProp<std::optional<std::string>>::fromRawValue("NitroWebView", "injectedJavaScript", rawProps, sourceProps.injectedJavaScript)),
@@ -79,6 +80,7 @@ namespace margelo::nitro::nitrowebview::views {
       case hashString("mediaPlaybackRequiresUserAction"): return true;
       case hashString("allowsInlineMediaPlayback"): return true;
       case hashString("allowsBackForwardNavigationGestures"): return true;
+      case hashString("allowFileAccess"): return true;
       case hashString("thirdPartyCookiesEnabled"): return true;
       case hashString("sharedCookiesEnabled"): return true;
       case hashString("injectedJavaScript"): return true;

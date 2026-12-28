@@ -134,6 +134,11 @@ void JHybridNitroWebViewStateUpdater::updateViewProps(jni::alias_ref<jni::JClass
     hybridView->setAllowsBackForwardNavigationGestures(newProps->allowsBackForwardNavigationGestures.get());
   }
   if (oldProps == nullptr
+        ? newProps->allowFileAccess.isProvided()
+        : !newProps->allowFileAccess.hasSameValue(oldProps->allowFileAccess)) {
+    hybridView->setAllowFileAccess(newProps->allowFileAccess.get());
+  }
+  if (oldProps == nullptr
         ? newProps->thirdPartyCookiesEnabled.isProvided()
         : !newProps->thirdPartyCookiesEnabled.hasSameValue(oldProps->thirdPartyCookiesEnabled)) {
     hybridView->setThirdPartyCookiesEnabled(newProps->thirdPartyCookiesEnabled.get());

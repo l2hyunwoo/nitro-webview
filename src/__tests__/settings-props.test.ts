@@ -1,7 +1,7 @@
 /**
  * Settings-props prop-contract smoke test.
  *
- * The 12 settings props are OPTIONAL `boolean` toggles on `NitroWebViewProps`
+ * The 13 settings props are OPTIONAL `boolean` toggles on `NitroWebViewProps`
  * (nitrogen codegens `boolean?` as a nullable native field, so `undefined`
  * means "leave the platform default untouched", so the setter never fires).
  * The type check below is the contract: it fails to compile if any prop
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 
 import type { NitroWebViewProps } from '../specs/NitroWebView.nitro.ts'
 
-test('the 12 settings props are optional booleans (tri-state)', () => {
+test('the 13 settings props are optional booleans (tri-state)', () => {
   const props: NitroWebViewProps = {
     source: { uri: 'https://example.com' },
     javaScriptEnabled: true,
@@ -26,6 +26,7 @@ test('the 12 settings props are optional booleans (tri-state)', () => {
     mediaPlaybackRequiresUserAction: false,
     allowsInlineMediaPlayback: true,
     allowsBackForwardNavigationGestures: true,
+    allowFileAccess: false,
     thirdPartyCookiesEnabled: false,
     sharedCookiesEnabled: undefined, // omission is a valid third state
   }
