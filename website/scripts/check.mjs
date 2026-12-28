@@ -134,6 +134,8 @@ for (const suffix of ['.md', '.txt'])
     assert(text.includes(version), `${path} must name the current version`)
     for (const [, href] of text.matchAll(/\]\((https?:[^)\s]+)\)/g)) {
       if (!href.startsWith(siteUrl)) continue
+      // The prerelease docs are a separate build under next/.
+      if (new URL(href).pathname.startsWith(`${base}next/`)) continue
       const url = new URL(href)
       const target = resolve(
         dist,

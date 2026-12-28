@@ -1,6 +1,6 @@
 # 1.0 사전 배포 버전
 
-1.0은 `@nitro-webview/react-native`라는 이름으로 `next` 태그에 배포하고 있습니다. 이 사이트의 다른 페이지는 `nitro-webview` 0.x를 설명합니다.
+1.0은 npm의 `next` 태그에 `@nitro-webview/react-native`라는 이름으로 배포하고 있습니다. 이 사이트의 다른 쪽은 모두 `nitro-webview` 0.x를 설명합니다.
 
 ::: warning 주의
 `1.0.0-next` 버전은 아직 바뀔 수 있습니다. 프로덕션에서는 0.x를 사용하세요.
@@ -16,13 +16,13 @@ New Architecture를 사용하는 React Native 0.88 이상, iOS 16 이상, Androi
 npm view @nitro-webview/react-native@next peerDependencies
 ```
 
-확인한 버전으로 세 패키지를 함께 설치합니다.
+두 Nitro 패키지의 버전은 서로 같습니다. 아래 명령의 `NITRO_VERSION`을 확인한 버전으로 바꿔 세 패키지를 함께 설치하세요.
 
 ```sh
-npm install @nitro-webview/react-native@next react-native-nitro-modules@<version> nitro-core@<version>
+npm install @nitro-webview/react-native@next react-native-nitro-modules@NITRO_VERSION nitro-core@NITRO_VERSION
 ```
 
-iOS는 CocoaPods가 아니라 Swift Package Manager로 연결합니다. 먼저 앱의 iOS 배포 대상을 16.0 이상으로 설정하세요. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환하세요.
+iOS에서는 CocoaPods가 아니라 Swift Package Manager로 설치합니다. 먼저 앱의 최소 iOS 버전(deployment target)을 16.0 이상으로 바꾸세요. CocoaPods를 쓰는 앱이라면 변경 사항을 커밋한 뒤 다음 명령으로 전환하세요.
 
 ```sh
 npx react-native spm add --deintegrate
@@ -63,20 +63,20 @@ React Native 0.88, iOS, NitroUI 앱에는 필요 없습니다.
 
 ## 0.x에서 달라진 점 {#changes-from-0-x}
 
-Prop, 메서드, 이벤트, payload의 이름과 타입은 그대로입니다. 달라지는 점은 다음과 같습니다.
+prop, 메서드, 이벤트와 이벤트가 전달하는 값의 이름과 타입은 그대로입니다. 설치 방법과 다음 내용이 달라집니다.
 
 - 패키지 이름이 `@nitro-webview/react-native`로 바뀌었습니다. import를 모두 바꾸세요.
-- Nitro Modules peer가 1.0 사전 배포 버전 하나로 고정되고 `nitro-core`가 새로 필요합니다. 함께 쓰는 다른 Nitro 라이브러리도 Nitro Modules 1.0을 지원해야 합니다.
-- iOS에서는 CocoaPods 대신 Swift Package Manager로 연결합니다. 최소 버전은 iOS 16입니다.
-- `callback()`은 deprecated이며 받은 인자를 그대로 반환합니다. 일반 함수를 전달하세요. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다.
+- Nitro Modules는 정해진 1.0 사전 배포 버전 하나만 쓸 수 있고, `nitro-core`도 새로 필요합니다. 함께 쓰는 다른 Nitro 라이브러리도 Nitro Modules 1.0을 지원해야 합니다.
+- iOS에서는 CocoaPods 대신 Swift Package Manager로 설치합니다. 최소 버전은 iOS 16입니다.
+- `callback()`은 지원 종료 예정(deprecated)이며 받은 인자를 그대로 돌려주기만 합니다. 함수를 바로 넘기세요. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
 
 ## 안정성 {#stability}
 
-1.0.0부터 stable API의 호환되지 않는 변경은 major 버전에서만 합니다. 다음 경우를 뺀 모든 prop, 메서드, 이벤트, export가 stable입니다.
+1.0.0부터는 기존 코드가 깨지는 변경을 메이저 버전에서만 합니다. 다음과 같이 표시한 것을 뺀 모든 prop, 메서드, 이벤트, export에 이 약속이 적용됩니다.
 
-- **experimental**: minor 버전에서 바뀔 수 있으며, changelog에 적습니다.
-- **internal**: export돼 있지만 앱에서 쓰라고 만든 것이 아닙니다. 어느 버전에서든 바뀔 수 있습니다.
-- **deprecated**: 아직 동작하지만 이후 major 버전에서 없앱니다.
+- **experimental**(실험): 마이너 버전에서 바뀔 수 있습니다. 바뀌면 changelog에 적습니다.
+- **internal**(내부용): 가져다 쓸 수는 있지만 앱에서 쓰라고 만든 것이 아닙니다. 어느 버전에서든 바뀔 수 있습니다.
+- **deprecated**(지원 종료 예정): 아직 동작하지만 이후 메이저 버전에서 없앱니다.
 
-[전체 규칙과 예외 목록](https://github.com/l2hyunwoo/nitro-webview/blob/next/website/content/ko/reference/stability.md)은 `next` 브랜치에 있습니다.
+[전체 규칙과 예외 목록](https://l2hyunwoo.github.io/nitro-webview/next/ko/reference/stability)은 1.0 문서에 있습니다.
