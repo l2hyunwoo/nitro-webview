@@ -15,9 +15,9 @@ Nitro WebView shares familiar WebView concepts, but migration requires API and b
 
 Only documented props are implemented. There is no automatic equivalent for every react-native-webview prop. Check [props](../reference/props.md) and [platform support](../reference/platforms.md).
 
-## From 0.3.2 to 0.4.0 {#from-0-3-2-to-0-4-0}
+## From 0.3.3 to 0.4.0 {#from-0-3-3-to-0-4-0}
 
-**Check your `onShouldStartLoadWithRequest` handler before you upgrade.** A navigation now opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Version 0.3.2 and earlier allowed these navigations, and 0.4.0 blocks them on both platforms:
+**Check your `onShouldStartLoadWithRequest` handler before you upgrade.** A navigation now opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Version 0.3.3 and earlier allowed these navigations, and 0.4.0 blocks them on both platforms:
 
 - The handler returns a value that is not a boolean, such as `undefined` from a handler without a `return`.
 - The handler throws or returns a rejected Promise. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`.
@@ -150,7 +150,7 @@ Cookie URL methods require valid HTTP(S) URLs.
 In 0.2.0 and 0.2.1, public navigation callbacks accept `boolean | Promise<boolean>` and require `callback(...)` on component props.
 Rebuild the native app: the component now forwards settled results through an internal decision resolver.
 Set navigation callbacks through React props. Direct assignment through the hybrid ref bypasses this bridge and is rejected by the public types.
-Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback. Since 0.4.0, [a rejection blocks the request](#from-0-3-2-to-0-4-0).
+Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback. Since 0.4.0, [a rejection blocks the request](#from-0-3-3-to-0-4-0).
 The budget does not preempt a slow callback or guarantee a strict maximum delay.
 Subframe interception remains opt-in and can add waiting time on iframe-heavy pages.
 
