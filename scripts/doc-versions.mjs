@@ -13,6 +13,14 @@ const rnMinimum = rnRange.match(/^>=(\d+\.\d+)\.0$/)?.[1]
 assert(rnMinimum, `The docs cannot state the react-native range ${rnRange}`)
 const versionLine = rn.version.replace(/(-next)\.\d+$/, '$1')
 
+const homeInstall = [
+  [
+    'react-native-nitro-modules@{} \\\n',
+    rn.peerDependencies['react-native-nitro-modules'],
+  ],
+  ['nitro-core@{}\n', rn.peerDependencies['nitro-core']],
+]
+
 // `{}` marks the value in each sentence. A reworded sentence must be updated here too.
 const facts = {
   'packages/react-native/README.md': [
@@ -23,6 +31,8 @@ const facts = {
     ['`nitro-ui-core` `{}`', nitroUi.peerDependencies['nitro-ui-core']],
     ['`nitro-ui-renderer` `{}`', nitroUi.peerDependencies['nitro-ui-renderer']],
   ],
+  'website/content/index.md': homeInstall,
+  'website/content/ko/index.md': homeInstall,
   'website/content/start/installation.md': [
     ['describe the `{}` versions', versionLine],
     ['React Native **{}** or later', rnMinimum],

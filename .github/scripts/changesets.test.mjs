@@ -24,6 +24,8 @@ const docs = [
   "website/content/ko/start/installation.md",
   "website/content/reference/platforms.md",
   "website/content/ko/reference/platforms.md",
+  "website/content/index.md",
+  "website/content/ko/index.md",
 ];
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const release = parse(
