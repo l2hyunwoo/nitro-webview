@@ -685,6 +685,12 @@ export function RegressionVerificationScreen({
             names.every(name => native[name] !== undefined),
             'a prop did not reach native',
           );
+          // Android applies the setting to the page; iOS has no such setting.
+          const storage = 'window.localStorage !== null';
+          check(
+            Platform.OS === 'ios' || (await evaluate(view, storage)) === false,
+            'domStorageEnabled={false} kept DOM storage on',
+          );
           // One prop changes to undefined; the others are no longer passed.
           view.settings = { domStorageEnabled: undefined };
           setViews([view]);
@@ -695,6 +701,16 @@ export function RegressionVerificationScreen({
           check(
             view.ref === native && (await evaluate(view, '2+2')) === 4,
             'resetting props replaced the WebView',
+          );
+          const loads = view.events.filter(event => event === 'end').length;
+          native.reload();
+          await until(
+            () => view.events.filter(event => event === 'end').length > loads,
+            'reload',
+          );
+          check(
+            (await evaluate(view, storage)) === true,
+            'DOM storage stayed off after the reset',
           );
           return `${names.length} props returned to their defaults and the WebView stayed`;
         },
