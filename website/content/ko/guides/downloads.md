@@ -36,7 +36,7 @@ blob을 받지 못하면 `onError`로 domain이 `NitroWebViewDownload`이고 cod
 
 페이지의 `<input type="file">`을 누르면 시스템의 파일 선택 창이 열립니다. JavaScript가 켜져 있어야 합니다. 폼을 시험할 때는 파일을 고르는 경우와 취소하는 경우를 모두 확인하세요.
 
-iOS에서는 폼에서 사진이나 동영상을 찍거나 사진 보관함을 연다면 필요한 사용 설명을 `Info.plist`에 추가하세요.
+iOS에서 폼으로 사진이나 동영상을 찍거나 사진 보관함을 열려면 필요한 사용 설명을 `Info.plist`에 추가하세요.
 
 ```xml
 <key>NSCameraUsageDescription</key>

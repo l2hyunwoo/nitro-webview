@@ -16,7 +16,7 @@
 
 ## Source 변환 {#source-conversion}
 
-`isHtmlSource`와 `isUriSource`는 `source`가 HTML인지 URL인지 알려 줍니다. `normalizeHtmlSource`와 `sourceToCommand`는 `source`를 `NativeViewCommand`로 바꿉니다. `NativeViewCommand`는 `LoadUrlCommand`나 `LoadHtmlCommand`입니다.
+`isHtmlSource`와 `isUriSource`는 `source`가 HTML인지 URL인지 알려 줍니다. `sourceToCommand`는 `source`를 `NativeViewCommand`로 바꿉니다. `NativeViewCommand`는 `LoadUrlCommand`나 `LoadHtmlCommand`입니다. `normalizeHtmlSource`는 HTML만 바꾸고, URL이면 `null`을 돌려줍니다.
 
 페이지를 열 때는 컴포넌트에 `source`를 넘기면 되므로 이 함수들은 필요 없습니다. 호출해도 페이지가 열리지 않으며, 네이티브 코드가 하는 `source`와 헤더 검사를 건너뛸 수도 없습니다.
 

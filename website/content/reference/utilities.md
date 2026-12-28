@@ -16,7 +16,7 @@ The helper accepts `*`, not regular expressions. An empty pattern list blocks al
 
 ## Source conversion
 
-`isHtmlSource` and `isUriSource` tell you which kind of `source` you have. `normalizeHtmlSource` and `sourceToCommand` turn a `source` into a `NativeViewCommand`, which is a `LoadUrlCommand` or a `LoadHtmlCommand`.
+`isHtmlSource` and `isUriSource` tell you which kind of `source` you have. `sourceToCommand` turns a `source` into a `NativeViewCommand`, which is a `LoadUrlCommand` or a `LoadHtmlCommand`. `normalizeHtmlSource` does this only for HTML, and returns `null` for a URL.
 
 You do not need these helpers to show a page: pass `source` to the component. They load nothing, and they do not let you skip the native checks of the source and headers.
 
