@@ -40,7 +40,7 @@ home:
 
 ## 플랫폼마다 다른 기능이 있습니다 {#some-features-differ-by-platform}
 
-두 플랫폼에 같은 props를 넘기지만 한쪽에서만 동작하는 기능이 있습니다. 쓰려는 기능이 있다면 아래 표를 먼저 확인하세요.
+두 플랫폼에 같은 props를 넘기지만 한쪽에서만 동작하는 기능이 있습니다. 쓰려는 기능이 있다면 표를 먼저 확인하세요.
 
 ```tsx
 import { NitroWebView } from '@nitro-webview/react-native'
@@ -65,6 +65,6 @@ export default function Screen() {
 | 비공개 세션 | WebView마다 따로 | 지원하지 않음 |
 | `getCookies()` | 이름과 값, 속성 | 이름과 값 |
 | 방문 기록 지우기 | 효과 없음 | 지원 |
-| 웹 페이지 프로세스가 죽었을 때 앱이 할 일 | `reload()` 호출 | `key`를 바꿔 다시 마운트(API 26 이상) |
+| 웹 프로세스가 죽으면 | `reload()` 호출 | 다시 마운트(API 26+) |
 
 </LibraryHome>

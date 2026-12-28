@@ -40,7 +40,7 @@ home:
 
 ## Some features differ by platform
 
-You pass the same props on both platforms, but some features work on only one. Check this table before you depend on one of them.
+You pass the same props on both platforms, but some features work on only one. Check the table before you depend on one of them.
 
 ```tsx
 import { NitroWebView } from '@nitro-webview/react-native'
@@ -65,6 +65,6 @@ export default function Screen() {
 | Private session | Per view | Not supported |
 | `getCookies()` | Name, value, and attributes | Name and value |
 | Clear history | No effect | Supported |
-| When the web page process crashes, your app must | Call `reload()` | Remount with a new `key` (API 26+) |
+| After a crash | Call `reload()` | Remount (API 26+) |
 
 </LibraryHome>

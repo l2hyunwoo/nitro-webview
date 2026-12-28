@@ -32,9 +32,11 @@ When a page calls `window.ReactNativeWebView.postMessage()`, your app gets the s
 <NitroWebView
   style={{ flex: 1 }}
   source={{
-    html: `<button onclick="window.ReactNativeWebView.postMessage('hello from the web')">
-      Say hello
-    </button>`,
+    html: `
+      <button onclick="
+        window.ReactNativeWebView.postMessage('hello from the web')
+      ">Say hello</button>
+    `,
   }}
   onMessage={({ nativeEvent }) => {
     console.log('Page said:', nativeEvent.data)
