@@ -402,6 +402,8 @@ final class WebViewEngine:
   var sharedCookiesEnabled: Bool?
   var domStorageEnabled: Bool?
   var scalesPageToFit: Bool?
+  // Android only; WKWebView has no such setting.
+  var allowFileAccess: Bool?
   var thirdPartyCookiesEnabled: Bool?
   // Android origin policy; WKWebView keeps its own per-origin system prompts.
   var mediaCapturePermissionOrigins: [String]?

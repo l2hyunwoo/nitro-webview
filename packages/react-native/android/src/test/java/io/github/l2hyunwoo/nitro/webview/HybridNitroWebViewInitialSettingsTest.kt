@@ -10,6 +10,7 @@ import com.margelo.nitro.nitrowebview.WebViewSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,6 +59,20 @@ class HybridNitroWebViewInitialSettingsTest {
     assertEquals(listOf("NitroWebViewConfiguration"), errors)
     assertNull(shadowOf(hybrid.view).lastLoadedUrl)
     assertEquals("existing=fixture", CookieManager.getInstance().getCookie("https://fixture.test"))
+    hybrid.onDropView()
+  }
+
+  @Test
+  fun `file access is off by default and follows the prop`() {
+    val hybrid = newView()
+    val settings = hybrid.view.settings
+    assertFalse(settings.allowFileAccess)
+    hybrid.allowFileAccess = true
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(settings.allowFileAccess)
+    hybrid.allowFileAccess = null
+    shadowOf(Looper.getMainLooper()).idle()
+    assertFalse(settings.allowFileAccess)
     hybrid.onDropView()
   }
 }

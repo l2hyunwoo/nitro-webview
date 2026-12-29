@@ -228,6 +228,17 @@ export declare class NitroWebView
   allowsBackForwardNavigationGestures?: boolean
 
   /**
+   * Android-only. Allow the WebView to open `file://` URLs. Defaults to
+   * `false`. Applies to the next load.
+   *
+   *   - Android (WebSettings): `WebSettings.allowFileAccess`. App assets and
+   *     resources (`file:///android_asset`, `file:///android_res`), file
+   *     inputs and downloads work either way.
+   *   - iOS (WKWebView): no-op - WKWebView has no such setting.
+   */
+  allowFileAccess?: boolean
+
+  /**
    * Android-only. Accept third-party (cross-site) cookies for this WebView.
    *
    *   - Android (CookieManager): `CookieManager.setAcceptThirdPartyCookies(

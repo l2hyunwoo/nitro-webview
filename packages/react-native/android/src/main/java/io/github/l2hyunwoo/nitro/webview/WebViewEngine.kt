@@ -71,10 +71,7 @@ class WebViewEngine(
       // stay ON by default; the prop setters below override them on demand.
       wv.settings.javaScriptEnabled = true
       wv.settings.domStorageEnabled = true
-      // Required for `<input type="file">` to open the file chooser via the
-      // WebChromeClient bridge (NitroWebChromeClient). Without these, Android
-      // WebView short-circuits the input element to a no-op.
-      wv.settings.allowFileAccess = true
+      wv.settings.allowFileAccess = DEFAULT_ALLOW_FILE_ACCESS
       wv.settings.allowContentAccess = true
     }
 
@@ -302,6 +299,13 @@ class WebViewEngine(
           view.settings.useWideViewPort = value
         }
       }
+    }
+
+  /** `null` restores the default. */
+  var allowFileAccess: Boolean? = null
+    set(value) {
+      field = value
+      postIfAvailable { view.settings.allowFileAccess = value ?: DEFAULT_ALLOW_FILE_ACCESS }
     }
 
   var thirdPartyCookiesEnabled: Boolean? = null
@@ -1424,6 +1428,7 @@ class WebViewEngine(
         field.any { it == ';' || (it < ' ' && it != '\t') || it == '\u007F' }
       }
 
+    private const val DEFAULT_ALLOW_FILE_ACCESS = false
     private const val BRIDGE_NAME = "ReactNativeWebView"
 
     /**
