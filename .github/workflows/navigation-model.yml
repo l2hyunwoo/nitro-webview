@@ -49,6 +49,14 @@ jobs:
       - name: Check the model and compare the test paths
         run: python3 scripts/navigation-model/run.py
 
-      # The runner image includes kotlinc.
+      - name: Download kotlinc 2.3.21
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 10 --max-time 180 \
+            https://github.com/JetBrains/kotlin/releases/download/v2.3.21/kotlin-compiler-2.3.21.zip --output "$RUNNER_TEMP/kotlinc.zip"
+          printf '%s  %s\n' a8cfc1d62cd4d0de4d04f42575e40135bd620588c17d568a20eb9c7c259af14f "$RUNNER_TEMP/kotlinc.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
+          echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+
       - name: Find every injected defect
         run: python3 scripts/navigation-model/run.py --self-test

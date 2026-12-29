@@ -105,12 +105,16 @@ Cancel ==
   /\ main = "idle" /\ ReplaceAll
   /\ IF Broken = "cancel-ignored" THEN UNCHANGED <<held, approved>> ELSE held' = 0 /\ approved' = FALSE
   /\ UNCHANGED <<page, main, current, count, url, at, mainFrame, value, finished, waiting, posting, queue, result, answers, first, reopened, used>>
-\* onPageStarted. The same page is a late report of the page that asked.
-PageStarted(p) ==
-  /\ main = "idle" /\ page' = p
-  /\ IF p # page THEN ReplaceAll ELSE UNCHANGED replaced
+\* A history snapshot can change before WebView delivers the callback.
+Commit(p) ==
+  /\ main = "idle" /\ page # p /\ page' = p
+  /\ IF Broken = "commit-cancels-early" THEN held' = 0 /\ approved' = FALSE ELSE UNCHANGED <<held, approved>>
+  /\ UNCHANGED <<main, current, count, url, at, mainFrame, value, finished, waiting, posting, queue, result, answers, first, replaced, reopened, used>>
+PageStarted ==
+  /\ main = "idle" /\ UNCHANGED page
+  /\ IF held # 0 /\ at[held] # page THEN ReplaceAll ELSE UNCHANGED replaced
   /\ IF /\ held # 0
-        /\ \/ at[held] # p /\ Broken # "new-page-ignored"
+        /\ \/ at[held] # page /\ Broken # "new-page-ignored"
            \/ Broken = "same-page-cancels"
      THEN held' = 0 /\ approved' = FALSE ELSE UNCHANGED <<held, approved>>
   /\ UNCHANGED <<main, current, count, url, at, mainFrame, value, finished, waiting, posting, queue, result, answers, first, reopened, used>>
@@ -142,7 +146,8 @@ Next ==
   \/ \E u \in Urls: UseApproval(u) \/ Ask(u, TRUE) \/ Ask(u, FALSE)
   \/ WaitAnswered \/ WaitFinished \/ WaitTimedOut \/ Hold
   \/ RunLate(FALSE) \/ RunLate(TRUE) \/ Cancel
-  \/ \E p \in Pages: PageStarted(p)
+  \/ \E p \in Pages: Commit(p)
+  \/ PageStarted
   \/ \E r \in Requests: (\E o \in Outcomes: Answer(r, o)) \/ Post(r) \/ Finish(r)
 \* The main thread keeps running and a thread that started to answer finishes the call. Nothing makes the hook answer.
 Fairness == /\ WF_vars(EndOfWait) /\ WF_vars(Hold) /\ WF_vars(RunLate(FALSE) \/ RunLate(TRUE))
@@ -150,7 +155,7 @@ Fairness == /\ WF_vars(EndOfWait) /\ WF_vars(Hold) /\ WF_vars(RunLate(FALSE) \/ 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
 \* ---- safety ----
-\* WebView loads a URL only if the hook allowed that request, or a late allow of the same URL.
+\* The decision returns allow or requests a reopen only if the hook allowed that request, or a late allow of the same URL.
 LoadsNeedAnAllow ==
   \A r \in Requests: /\ result[r] = "allow" \/ reopened[r] > 0 => first[r] = "allow"
                      /\ used[r] # <<>> => reopened[r] > 0
@@ -168,7 +173,7 @@ ReopenedNavigationPasses ==
 ReplacedRequestHasNoEffect ==
   [][\A r \in Requests: replaced[r] => reopened'[r] = reopened[r] /\ used'[r] = used[r]]_vars
 \* ---- liveness ----
-\* A main-frame navigation that the hook allows opens, unless something replaces it.
+\* An allowed main-frame request gets an immediate allow or a reopen callback, unless something replaces it.
 AllowedNavigationOpens ==
   \A r \in Requests: (first[r] = "allow" /\ mainFrame[r]) ~> (result[r] = "allow" \/ reopened[r] > 0 \/ replaced[r])
 ====

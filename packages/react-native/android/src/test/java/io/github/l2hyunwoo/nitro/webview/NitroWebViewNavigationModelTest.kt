@@ -12,6 +12,11 @@ class NitroWebViewNavigationModelTest {
   }
 
   @Test
+  fun `a hook call that throws never opens the navigation`() {
+    assertNull(NavigationDecisionsReplay.throwingHook())
+  }
+
+  @Test
   fun `an answer while the wait ends is neither lost nor used twice`() {
     assertNull(NavigationDecisionsReplay.race())
   }

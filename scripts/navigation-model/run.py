@@ -9,13 +9,14 @@ ROOT = HERE.parents[1]
 JAVA_DIR = 'java/io/github/l2hyunwoo/nitro/webview'
 SOURCE = ROOT / f'packages/core/android/src/main/{JAVA_DIR}/NitroWebViewNavigationDecisions.kt'
 TESTS = ROOT / 'packages/react-native/android/src/test'
+LOCK_STEPS = HERE / 'LockSteps.kt'
 REPLAY = TESTS / JAVA_DIR / 'NavigationDecisionsReplay.kt'
 PATHS = TESTS / 'resources/navigation-decisions-paths.txt'
 SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 
 # What a handler means that gives no boolean, throws or rejects: "allow" or "deny".
 # It must match shouldStartLoadBridge.ts and Answer.resolve. After a change, run with --write.
-OTHER_RESULT = 'allow'
+OTHER_RESULT = 'deny'
 
 SAFETY = 'INVARIANTS LoadsNeedAnAllow AllowIsUsedOnce FirstAnswerCounts SubframesNeverReopen ReopenedNavigationPasses\nPROPERTY ReplacedRequestHasNoEffect\n'
 LIVENESS = 'PROPERTY AllowedNavigationOpens\n'
@@ -24,7 +25,7 @@ GRAPHS = [(1, 2), (2, 1)]
 MODEL_DEFECTS = [
     'approval-without-answer', 'approval-for-any-url', 'approval-kept', 'newer-navigation-keeps-held',
     'late-answer-dropped', 'wait-ends-in-two-steps', 'timeout-allows', 'subframe-held',
-    'late-answer-for-any-request', 'late-deny-opens', 'cancel-ignored', 'new-page-ignored',
+    'late-answer-for-any-request', 'late-deny-opens', 'cancel-ignored', 'new-page-ignored', 'commit-cancels-early',
     'same-page-cancels', 'last-answer-wins', 'late-answer-skips-main-queue', 'other-result-flipped',
 ]
 # name: (text in NitroWebViewNavigationDecisions.kt, replacement)
@@ -47,6 +48,10 @@ CODE_DEFECTS = {
     'late-answer-skips-main-queue': ('        runOnMain {', '        run {'),
     'other-result-flipped': ('allow ?: true', 'allow ?: false') if OTHER_RESULT == 'allow' else ('allow ?: false', 'allow ?: true'),
     'answer-does-not-wake': ('        value = answer\n        lock.notifyAll()', '        value = answer'),
+    'first-answer-checked-before-lock': ('      synchronized(lock) {\n        if (value != null) return\n', '      if (value != null) return\n      synchronized(lock) {\n'),
+    'held-read-by-answering-thread': ('        runOnMain {\n          if (held === current) {', '        val mine = held === current\n        runOnMain {\n          if (mine) {'),
+    'held-also-read-by-answering-thread': ('        runOnMain {\n          if (held === current) {', '        val mine = held === current\n        runOnMain {\n          if (mine && held === current) {'),
+    'throwing-hook-allows': ('      answer.resolve(false)', '      answer.resolve(true)'),
     'finish-does-not-wake': ('        finished = true\n        lock.notifyAll()', '        finished = true'),
 }
 
@@ -107,7 +112,9 @@ def step(action, a, b):
     if action == 'UseApproval':
         return f'approved:{a["url"][a["held"] - 1]}'
     if action == 'PageStarted':
-        return f'page:{b["page"]}'
+        return 'started'
+    if action == 'Commit':
+        return f'commit:{b["page"]}'
     if action == 'Answer':
         r = changed('answers')
         return f'answer:{r + 1}:{b["value"][r] if a["value"][r] == "none" else "again"}'
@@ -254,9 +261,10 @@ def replay(out, name, source):
     work.mkdir()
     (work / 'NitroWebViewNavigationDecisions.kt').write_text(source)
     shutil.copy(REPLAY, work)
+    shutil.copy(LOCK_STEPS, work)
     (work / 'Main.kt').write_text('package io.github.l2hyunwoo.nitro.webview\n\nfun main(args: Array<String>) {\n'
                                   '  val lines = java.io.File(args[0]).readLines()\n'
-                                  '  println(NavigationDecisionsReplay.replayAll(lines) ?: NavigationDecisionsReplay.race() ?: "OK")\n'
+                                  '  println(NavigationDecisionsReplay.replayAll(lines, stopAtLocks = true) ?: NavigationDecisionsReplay.replayAll(lines) ?: NavigationDecisionsReplay.throwingHook() ?: "OK")\n'
                                   '  kotlin.system.exitProcess(0)\n}\n')
     build = subprocess.run([os.environ.get('KOTLINC', 'kotlinc'), '-nowarn', *map(str, sorted(work.glob('*.kt'))), '-include-runtime', '-d', str(work / 'replay.jar')],
                            capture_output=True, text=True)

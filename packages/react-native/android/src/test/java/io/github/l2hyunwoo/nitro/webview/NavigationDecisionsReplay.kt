@@ -20,14 +20,33 @@ internal object NavigationDecisionsReplay {
   private const val STEP_LIMIT_MS = 20_000L
   private const val LONG_WAIT_MS = 60_000L
 
-  /** Replays every path of the model. Returns the first difference, or null. */
-  fun replayAll(lines: List<String>): String? {
+  private val beforeLock = ThreadLocal<() -> Unit>()
+  private val afterLock = ThreadLocal<() -> Unit>()
+
+  /** LockSteps.kt calls these around each lock of the class. In the Gradle build nothing calls them. */
+  fun beforeLock() {
+    beforeLock.get()?.invoke()
+  }
+
+  fun afterLock() {
+    afterLock.get()?.invoke()
+  }
+
+  /**
+   * Replays every path of the model. Returns the first difference, or null.
+   * With [stopAtLocks], every answer of a request starts when the hook is asked and stops before its lock until its
+   * step, and the main thread stops after the lock of await until the return step. This needs LockSteps.kt.
+   */
+  fun replayAll(
+    lines: List<String>,
+    stopAtLocks: Boolean = false,
+  ): String? {
     val paths = lines.filter { it.isNotBlank() && !it.startsWith("#") }
     if (paths.isEmpty()) return "no paths"
     val threads = Threads()
     try {
       for (path in paths) {
-        Replay(path.split(' '), threads).run()?.let { return "$it\n  path: $path" }
+        Replay(path.split(' '), threads, stopAtLocks).run()?.let { return "$it\n  path: $path" }
       }
       return null
     } finally {
@@ -49,8 +68,10 @@ internal object NavigationDecisionsReplay {
     }
   }
 
-  /** A resolve call that reached runOnMain but has not added its action yet. */
+  /** A resolve call. It can stop before its lock, and it stops in runOnMain before it adds its action. */
   private class Posting {
+    val started = CountDownLatch(1)
+    val enter = CountDownLatch(1)
     val reached = CountDownLatch(1)
     val proceed = CountDownLatch(1)
     lateinit var call: Future<*>
@@ -64,6 +85,7 @@ internal object NavigationDecisionsReplay {
   private class Replay(
     private val steps: List<String>,
     private val threads: Threads,
+    private val stopAtLocks: Boolean,
   ) {
     private val answering = ThreadLocal<Posting>()
     private val queue = ArrayDeque<() -> Unit>()
@@ -73,10 +95,13 @@ internal object NavigationDecisionsReplay {
           it.reached.countDown()
           it.proceed.await()
         }
-        synchronized(queue) { queue += action }
+        kotlin.synchronized(queue) { queue += action }
       }
     private val requests = mutableListOf<Request>()
     private val postings = mutableMapOf<Int, Posting>()
+    private val waitingAnswers = mutableMapOf<Int, ArrayDeque<Posting>>()
+    private var waitEnded = CountDownLatch(0)
+    private var waitReturns = CountDownLatch(0)
     private val reopened = sortedMapOf<Int, Int>()
     private val heldBy = mutableMapOf<Any, Int>()
     private var page = "p"
@@ -94,7 +119,7 @@ internal object NavigationDecisionsReplay {
           try {
             take(action.split(':'), index)
             // The main thread can already hold the request after the step that wakes it.
-            differs(if (index == wakingStep) expected.replaceBefore('/', "-") else expected)
+            differs(if (index == wakingStep && !stopAtLocks) expected.replaceBefore('/', "-") else expected)
           } catch (error: ExecutionException) {
             "${error.cause}"
           } catch (_: TimeoutException) {
@@ -109,8 +134,12 @@ internal object NavigationDecisionsReplay {
 
     /** Leaves no thread behind, because the next path uses the same main thread. */
     private fun finishPath(): String? {
-      postings.values.forEach { it.proceed.countDown() }
+      (postings.values + waitingAnswers.values.flatten()).forEach {
+        it.proceed.countDown()
+        it.enter.countDown()
+      }
       askReturns.countDown()
+      waitReturns.countDown()
       requests.forEach { it.finish() }
       return try {
         decision?.get(STEP_LIMIT_MS, MILLISECONDS)
@@ -134,15 +163,15 @@ internal object NavigationDecisionsReplay {
         }
 
         "answered" -> {
-          endWait(action[1] == "allow")
+          endWait(action[1] == "allow", index)
         }
 
         "finished", "timeout" -> {
-          endWait(false)
+          endWait(false, index)
         }
 
         "return" -> {
-          Unit
+          if (stopAtLocks) result(false)
         }
 
         "answer" -> {
@@ -165,8 +194,11 @@ internal object NavigationDecisionsReplay {
           onMain { decisions.cancel() }
         }
 
-        "page" -> {
+        "commit" -> {
           page = action[1]
+        }
+
+        "started" -> {
           onMain { decisions.onPageStarted { page } }
         }
 
@@ -222,42 +254,93 @@ internal object NavigationDecisionsReplay {
       askReturns = CountDownLatch(if (really) 0 else 1)
       val returns = askReturns
       val asked = CountDownLatch(1)
+      val ended = CountDownLatch(if (stopAtLocks) 1 else 0)
+      val proceed = CountDownLatch(if (stopAtLocks) 1 else 0)
+      waitEnded = ended
+      waitReturns = proceed
       decision =
         threads.main.submit(
           Callable {
+            if (stopAtLocks) {
+              afterLock.set {
+                ended.countDown()
+                proceed.await()
+              }
+            }
             decide(url, isMainFrame, { resolve, finish ->
               requests += Request(resolve, finish)
               asked.countDown()
               returns.await()
-            }, if (timesOut) 1 else LONG_WAIT_MS)
+            }, if (timesOut) 1 else LONG_WAIT_MS).also { afterLock.remove() }
           },
         )
       waitFor { asked.count == 0L || decision!!.isDone }
       check(asked.count == 0L) { "the hook was not asked" }
+      if (stopAtLocks) {
+        waitingAnswers[request] =
+          steps
+            .filter { it.startsWith("answer:$request:") }
+            .mapTo(ArrayDeque()) { startAnswer(request, it.substringBefore('/').substringAfterLast(':').toBooleanStrictOrNull()) }
+      }
       if (really) waitFor { threads.mainThread.state == Thread.State.TIMED_WAITING }
     }
 
-    private fun endWait(allowed: Boolean) {
+    private fun endWait(
+      allowed: Boolean,
+      index: Int,
+    ) {
       askReturns.countDown()
+      if (stopAtLocks) {
+        waitFor { waitEnded.count == 0L || decision!!.isDone }
+        check(waitEnded.count == 0L) { "await takes no lock" }
+        // The model has a return step only for a wait without an answer.
+        if (steps[index].startsWith("answered")) result(allowed)
+      } else {
+        result(allowed)
+      }
+    }
+
+    private fun result(allowed: Boolean) {
+      waitReturns.countDown()
       val result = decision!!.get(STEP_LIMIT_MS, MILLISECONDS)
       decision = null
       check(result == allowed) { if (result) "the navigation is allowed" else "the navigation is blocked" }
+    }
+
+    private fun startAnswer(
+      request: Int,
+      allow: Boolean?,
+    ): Posting {
+      val posting = Posting()
+      posting.call =
+        elsewhere {
+          answering.set(posting)
+          if (stopAtLocks) {
+            beforeLock.set {
+              posting.started.countDown()
+              posting.enter.await()
+            }
+          }
+          try {
+            requests[request - 1].resolve(allow)
+          } finally {
+            answering.remove()
+            beforeLock.remove()
+          }
+        }
+      if (stopAtLocks) {
+        waitFor { posting.started.count == 0L || posting.call.isDone }
+        check(posting.started.count == 0L) { "resolve does not stop at a lock" }
+      }
+      return posting
     }
 
     private fun answer(
       request: Int,
       allow: Boolean?,
     ) {
-      val posting = Posting()
-      posting.call =
-        elsewhere {
-          answering.set(posting)
-          try {
-            requests[request - 1].resolve(allow)
-          } finally {
-            answering.remove()
-          }
-        }
+      val posting = waitingAnswers[request]?.removeFirst() ?: startAnswer(request, allow)
+      posting.enter.countDown()
       waitFor { posting.reached.count == 0L || posting.call.isDone }
       if (posting.reached.count == 0L) {
         postings.put(request, posting)?.proceed?.countDown()
@@ -274,13 +357,13 @@ internal object NavigationDecisionsReplay {
 
     private fun runLate(fromApp: Boolean) {
       openFromApp = fromApp
-      val action = synchronized(queue) { queue.removeFirst() }
+      val action = kotlin.synchronized(queue) { queue.removeFirst() }
       onMain(action)
     }
 
     private fun differs(expected: String): String? {
       val held = if (expected.startsWith("-")) "-" else held()
-      val count = synchronized(queue) { queue.size }
+      val count = kotlin.synchronized(queue) { queue.size }
       val opened = expected.substringAfterLast('/').indices.map { reopened[it + 1] ?: 0 }
       val actual = "$held/${postings.size}/$count/${opened.joinToString("")}"
       return if (actual == expected) null else "expected held/posting/queue/reopened $expected, but got $actual"
@@ -311,6 +394,22 @@ internal object NavigationDecisionsReplay {
   private val HELD =
     NitroWebViewNavigationDecisions::class.java.getDeclaredField("held").apply { isAccessible = true }
 
+  /** A hook call that throws blocks the URL, and a later allow changes nothing. Returns the first difference, or null. */
+  fun throwingHook(): String? {
+    val queue = ArrayDeque<() -> Unit>()
+    val decisions = NitroWebViewNavigationDecisions { action -> queue += action }
+    var answer: (Boolean?) -> Unit = {}
+    var reopened = 0
+    val allowed =
+      decisions.decide("https://next.test/", true, "page", { resolve, _ ->
+        answer = resolve
+        error("the hook call failed")
+      }, { reopened++ })
+    answer(true)
+    queue.forEach { it() }
+    return if (allowed || reopened > 0) "a hook call that throws opens the URL" else null
+  }
+
   /**
    * Answers with an allow while the wait ends, because the replay cannot stop the main thread inside await.
    * Each allow must open the URL once: at once, or by opening it again. Returns the first difference, or null.
@@ -322,7 +421,7 @@ internal object NavigationDecisionsReplay {
       repeat(rounds) { round ->
         val byTimeout = round % 20 == 0
         val queue = ArrayDeque<() -> Unit>()
-        val decisions = NitroWebViewNavigationDecisions { action -> synchronized(queue) { queue += action } }
+        val decisions = NitroWebViewNavigationDecisions { action -> kotlin.synchronized(queue) { queue += action } }
         val ready = AtomicInteger()
         var opened = 0
         val calls = mutableListOf<Future<*>>()
@@ -363,7 +462,7 @@ internal object NavigationDecisionsReplay {
             }
           }, { opened++ }, if (byTimeout) 1 else LONG_WAIT_MS)
         calls.forEach { it.get(LONG_WAIT_MS, MILLISECONDS) }
-        synchronized(queue) { queue.toList() }.forEach { it() }
+        kotlin.synchronized(queue) { queue.toList() }.forEach { it() }
         if (allowed) opened++
         if (opened != 1) return "race round $round: an allowed navigation opened $opened times"
       }
