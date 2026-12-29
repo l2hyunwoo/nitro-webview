@@ -115,7 +115,7 @@ const context = (change = {}) => ({
   ...change,
 })
 
-test('accepts a signed result while the GitHub job waits or runs', () => {
+test('accepts a signed result only while the GitHub job waits', () => {
   assert.equal(refusal(item(), context()), undefined)
   const late = {
     ...waiting,
@@ -123,7 +123,10 @@ test('accepts a signed result while the GitHub job waits or runs', () => {
     runner_name: 'r',
     started_at: at(30),
   }
-  assert.equal(refusal(item(), context({ jobs: [late] })), undefined)
+  assert.match(
+    refusal(item(), context({ jobs: [late] })),
+    /did not wait 10 minutes/
+  )
 })
 
 test('refuses a key that is not in hardware', () => {
@@ -361,7 +364,7 @@ test('without a valid result the gate keeps waiting for GitHub', async () => {
     assert.match((await gate(items)).reason, /^Timed out\. iOS .*: queued/)
 })
 
-test('the check before npm publish stops only after a failure', async () => {
+test('the check before npm publish catches failures', async () => {
   const options = { recheck: true, local: undefined }
   assert.equal((await gate([], options)).state, 'pass')
   assert.equal((await gate([], { ...options, ios: failedJob })).state, 'fail')

@@ -6,7 +6,7 @@
 
 ## Releases from `next`
 
-Merging the version pull request starts the **Publish next** workflow. Its **Require CI** job waits up to 90 minutes until every CI job has passed for the merged commit. Results of the pull request or of another commit do not count. Right before npm publish, the workflow checks again that no CI job failed.
+Merging the version pull request starts the **Publish next** workflow. Its **Require CI** job waits up to 90 minutes for CI on the merged commit. Only the iOS job can use a signed local result under the conditions below. Results of the pull request or of another commit do not count. Right before npm publish, the workflow checks again that no CI job failed.
 
 CI runs one push to `next` at a time, so keep this order:
 
@@ -22,7 +22,7 @@ Nothing is published yet. The job summary names the CI job and links to the CI r
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `<job>: failure`                      | If the cause is temporary, rerun the failed CI jobs. If the code is wrong, fix it in a new pull request to `next`. |
 | `<job>: cancelled` or `CI: cancelled` | Rerun CI. GitHub also cancels a waiting run when a newer commit reaches `next`.                                    |
-| `no runner picked up the job`         | Rerun the failed CI jobs, or use a local result.                                                                   |
+| `no runner picked up the job`         | Rerun the failed CI jobs. For iOS, see the local result rules below.                                               |
 | `Timed out`                           | Wait until CI finishes. Rerun it if a job failed.                                                                  |
 
 After CI passes for the same commit, rerun the failed jobs of **Publish next**:
@@ -37,7 +37,14 @@ Do not rerun **Publish next** when a newer commit on `next` already contains the
 
 ### Use a local result for the iOS job
 
-When the iOS job has waited 10 minutes for a runner, or no runner picked it up, a maintainer can run the same steps on a Mac. All other jobs must still pass on GitHub. The GitHub job keeps running: the first success counts, and a failure on GitHub always wins.
+The latest attempt of the newest CI run for the release commit on `next` determines whether a maintainer can start local checks. At least 10 minutes must have passed since GitHub created the iOS job. It must have no assigned runner and no steps, and meet one of these conditions:
+
+- The job is still queued.
+- GitHub cancelled the job and recorded `not acquired by Runner` in its annotations.
+
+A new attempt must meet these conditions even if GitHub cancelled an earlier attempt without assigning a runner. If the latest job is missing, has started or lacks evidence that it is unassigned, wait for GitHub. All other required jobs must pass on GitHub. An iOS failure in any attempt for the commit rules out a local result.
+
+Right before publishing, the workflow checks again for up to 5 minutes. If GitHub has assigned a runner, the workflow waits for the iOS job to pass. It stops if the check times out. This limit does not shorten the 10-minute wait.
 
 Check out the release commit, then run:
 
@@ -47,9 +54,9 @@ node scripts/ci/local.mjs sign <result directory> --key ~/.ssh/nitro-webview-ci
 node scripts/ci/local.mjs upload <result directory>
 ```
 
-- `run` uses a new checkout, an empty home directory and the versions in `scripts/ci/.tool-versions`. It needs Apple silicon, that Xcode and `gh`. If builds on the Mac share a queue, pass its command with `--slot` and its directory with `--queue`. A run that still waits in the queue stops when GitHub finishes first.
+- `run` uses a new checkout, an empty home directory and the versions in `scripts/ci/.tool-versions`. It needs Apple silicon, that Xcode and `gh`. If builds on the Mac share a queue, pass its command with `--slot` and its directory with `--queue`. When a slot opens, the command checks that the same iOS job still qualifies before starting the build.
 - `sign` must be run by hand in a terminal. It shows the repository, commit, version and result from the file that it signs, and asks for confirmation. Only then does the Touch ID window open.
-- `upload` adds the result and the log to the `ci-evidence` branch. **Require CI** reads it within a minute. If that job has already stopped, rerun the failed jobs of **Publish next**. The commit status `macOS (local)` is only for readers.
+- `upload` adds the result and the log to the `ci-evidence` branch. **Require CI** polls once a minute while the job qualifies and the public key is configured. If that job has already stopped, rerun the failed jobs of **Publish next**. The commit status `macOS (local)` is only for readers.
 
 The Touch ID window itself does not show what is signed. Approve only a window that opens right after you confirmed `sign`, and cancel every other one. A signature says that the maintainer vouches for the result. It does not prove that the checks ran.
 

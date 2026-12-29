@@ -54,9 +54,17 @@ export function expectedFrom(root, repository) {
   }
 }
 
+const unassigned = (job) =>
+  (job.runner_name === '' || job.runner_name === null) &&
+  (job.runner_id == null || job.runner_id === 0) &&
+  Array.isArray(job.steps) &&
+  job.steps.length === 0
+
 // A person can also cancel a job before it starts, so this alone does not mean "no runner".
 export const neverStarted = (job) =>
-  job.conclusion === 'cancelled' && !job.runner_name && job.steps.length === 0
+  job.status === 'completed' &&
+  job.conclusion === 'cancelled' &&
+  unassigned(job)
 
 export const isUnacquired = (job, messages) =>
   neverStarted(job) &&
@@ -64,12 +72,12 @@ export const isUnacquired = (job, messages) =>
     messages[job.id]?.some((text) => text.includes('not acquired by Runner'))
   )
 
-// GitHub gets 10 minutes to find a runner. A job that starts later can still be replaced.
 export function isReplaceable(job, messages, now) {
-  if (isUnacquired(job, messages)) return true
-  if (job.conclusion) return false
-  const until = job.runner_name ? Date.parse(job.started_at) : now
-  return until - Date.parse(job.created_at) >= queueLimit
+  return (
+    now - Date.parse(job.created_at) >= queueLimit &&
+    (isUnacquired(job, messages) ||
+      (job.status === 'queued' && job.conclusion === null && unassigned(job)))
+  )
 }
 
 export function verifySignature(
@@ -137,7 +145,7 @@ export function refusal(
   const job = jobs.find(({ id }) => id === result.replaces?.jobId)
   if (!job) return 'it does not replace a job of this commit'
   if (!isReplaceable(job, messages, now))
-    return 'the GitHub job did not wait 10 minutes for a runner'
+    return 'the GitHub job was assigned or did not wait 10 minutes for a runner'
   const started = Date.parse(result.startedAt)
   const finished = Date.parse(result.finishedAt)
   if (!(Date.parse(job.created_at) <= started))

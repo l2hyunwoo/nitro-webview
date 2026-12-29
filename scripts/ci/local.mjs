@@ -28,7 +28,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
-import { githubApi, iosFailure, readIosJobs, readRuns } from '../require-ci.mjs'
+import {
+  githubApi,
+  iosFailure,
+  readAttempt,
+  readIosJobs,
+  readRuns,
+} from '../require-ci.mjs'
 import {
   evidenceBranch,
   expectedFrom,
@@ -224,31 +230,45 @@ export function execute({
   }
 }
 
-async function findJob(api, commit) {
+export async function findJob(api, commit) {
   const { status } = await api(`compare/${branch}...${commit}`)
   if (status !== 'behind' && status !== 'identical')
     throw new Error(`${commit} is not on ${branch}`)
   const runs = await readRuns(api, { repository, sha: commit })
-  const ios = await readIosJobs(api, runs)
+  const [run] = runs
+  if (!run) return { job: undefined, done: false }
+  const latest = await readAttempt(api, run, run.run_attempt)
+  const ios = await readIosJobs(api, runs, latest)
   const failed = iosFailure(ios)
   if (failed)
     throw new Error(
       `The GitHub job is ${failed.conclusion}: ${failed.html_url}`
     )
-  const job = ios.jobs.findLast((each) =>
-    isReplaceable(each, ios.messages, Date.now())
-  )
+  const current = latest.jobs.find((each) => each.name === iosJob)
+  const job =
+    current && isReplaceable(current, latest.messages, Date.now())
+      ? { ...current, runId: run.id }
+      : undefined
   return { job, done: ios.jobs.some((each) => each.conclusion === 'success') }
 }
+
+export function stopReason({ job, done }, replaces) {
+  if (done) return 'The GitHub job already passed'
+  if (!job) return 'The latest iOS job is not eligible for local checks'
+  if (replaces && (job.id !== replaces.jobId || job.runId !== replaces.runId))
+    return 'The iOS job changed while waiting for a slot'
+}
+
+const apiForRepo = () => githubApi(repository, output('gh', ['auth', 'token']))
 
 async function run(commit, { slot, queue }) {
   if (!/^[0-9a-f]{40}$/.test(commit ?? ''))
     throw new Error('Give the full commit SHA')
-  const api = githubApi(repository, output('gh', ['auth', 'token']))
-  const { job, done } = await findJob(api, commit)
-  if (done) throw new Error('The GitHub job already passed')
-  if (!job)
-    throw new Error('The GitHub job has not waited 10 minutes for a runner')
+  const api = apiForRepo()
+  const found = await findJob(api, commit)
+  const reason = stopReason(found)
+  if (reason) throw new Error(reason)
+  const { job } = found
   const replaces = { runId: job.runId, jobId: job.id }
 
   if (queue && existsSync(queue))
@@ -279,7 +299,7 @@ async function run(commit, { slot, queue }) {
       await Promise.race([exited, delay(60_000)])
       if (exitCode !== undefined || existsSync(started)) break
       const reason = await findJob(api, commit).then(
-        (found) => found.done && 'The GitHub job passed',
+        (found) => stopReason(found, replaces),
         (error) => /^The GitHub job is/.test(error.message) && error.message
       )
       if (reason && !existsSync(started)) {
@@ -440,10 +460,10 @@ if (
     if (command === 'run') process.exitCode = await run(target, values)
     else if (command === 'execute') {
       writeFileSync(rest[1], '')
-      const { directory, failed } = execute({
-        commit: target,
-        replaces: JSON.parse(rest[0]),
-      })
+      const replaces = JSON.parse(rest[0])
+      const reason = stopReason(await findJob(apiForRepo(), target), replaces)
+      if (reason) throw new Error(reason)
+      const { directory, failed } = execute({ commit: target, replaces })
       console.log(
         failed
           ? `The checks FAILED. Log: ${directory}`
