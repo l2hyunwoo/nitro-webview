@@ -23,7 +23,7 @@ class NitroWebViewNavigationWaitTest {
 
   @Test
   fun `an answer before finish decides`() {
-    for ((answer, allowed) in listOf(true to true, false to false, null to true)) {
+    for ((answer, allowed) in listOf(true to true, false to false, null to false)) {
       assertEquals(
         allowed,
         decide { resolve, finish ->

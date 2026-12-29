@@ -22,14 +22,14 @@ export default function Browser() {
 }
 ```
 
-The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. `false` cancels silently. Blocked requests do not emit `onError`.
+The public handler accepts `ShouldStartLoadRequest` and returns `boolean | Promise<boolean>`. Only `true` opens the page: `false` or any other value cancels silently. A handler that throws or returns a rejected Promise also cancels the request. So does Android when it cannot call the handler. Blocked requests do not emit `onError`.
 
 ### Timing
 
 | Platform | Behavior |
 | --- | --- |
 | Android | A late answer cancels the navigation first and opens it again after `true`. See [late answers on Android](#late-answers). |
-| iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, view removal, or content-process termination cancel pending decisions. |
+| iOS | No library timeout. An unresolved Promise can keep navigation pending. `stopLoading()`, removing the handler, view removal, or content-process termination cancel pending decisions. |
 
 ### Late answers on Android {#late-answers}
 
@@ -37,9 +37,9 @@ Android applies a `boolean` immediately. The same is true for a Promise that doe
 
 React Native runs JavaScript on another thread, so the main thread waits while your handler runs. The wait ends after about 250 ms. An answer after that, for example because JavaScript is busy, is a late answer. Keep the handler fast.
 
-For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. Exceptions and rejections allow the request. Without an answer, the page does not open.
+For a later answer, the WebView cancels the navigation first. `true` opens the URL again, and `false` does nothing. A rejection also does nothing. Without an answer, the page does not open.
 
-- A new navigation, a `source` change, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, or view removal discards the pending answer.
+- A new navigation, a `source` change, `goBack()`, `goForward()`, `reload()`, `stopLoading()`, removing the handler, or view removal discards the pending answer.
 - The page opens the URL again with `location.href`. The user gesture is lost, and `location.replace()` adds a history entry.
 - If the app's own `source` load was redirected, or `javaScriptEnabled` is `false`, the app loads the URL instead. The request then has no `Referer` or `source` headers, and it can include `SameSite=Strict` cookies.
 - An iframe cannot be opened again. With `interceptSubframeNavigation`, a late answer always blocks the iframe request.
@@ -56,7 +56,24 @@ Navigation helpers are not a complete network security boundary. Configure messa
 
 `target="_blank"` and `window.open()` surface through `onOpenWindow`. No second native WebView is created.
 
-Without a handler, the destination loads in the current view. With a handler, the fallback is suppressed. Update `source` to load in place, or validate the URL before opening it elsewhere. The callback's return value has no effect.
+Without `onOpenWindow`:
+
+- **iOS:** the destination loads in the current view. `onShouldStartLoadWithRequest` runs first and can block it. If its answer comes after a newer navigation was requested, the destination does not open. This includes a link to a `#fragment`, but not `history.pushState()`, `history.replaceState()`, or `history.back()` within the same document.
+- **Android:** nothing opens, and `onShouldStartLoadWithRequest` does not run.
+
+With `onOpenWindow`, nothing opens by itself on either platform. To load in place, update `source`. The callback's return value has no effect.
+
+The URL comes from the page and can come from an iframe of another site. Check it before you use it, also when you load it in the same view:
+
+```tsx
+onOpenWindow={({ nativeEvent }) => {
+  if (originMatches(nativeEvent.url, ['https://app.example.com'])) {
+    setSource({ uri: nativeEvent.url })
+  }
+}}
+```
+
+`source.uri` does not accept `javascript:` URLs. The WebView keeps its page and calls `onError`.
 
 ## History and SPA routes
 

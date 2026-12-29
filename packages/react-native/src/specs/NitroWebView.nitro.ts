@@ -303,16 +303,16 @@ export declare class NitroWebView
   /**
    * Internal resolver bridge for requests delivered by the platform navigation
    * hook. The public component accepts boolean or Promise<boolean> and calls
-   * `decision.resolve` after settlement. Undefined indicates a thrown/rejected
-   * callback or invalid result; both platforms allow the request. The completion
-   * object avoids nested function-parameter conversion in Nitrogen 0.35.9.
+   * `decision.resolve` after settlement. Only `true` allows the request:
+   * a thrown/rejected callback or another result resolves `false`, and both
+   * platforms block `undefined`. The completion object avoids nested function-parameter conversion in Nitrogen 0.35.9.
    *
    *   - iOS (WKWebView): wired through
    *     `webView(_:decidePolicyFor:decisionHandler:)`. The native
    *     `decisionHandler` is stored under a unique decision ID. There is no
    *     library timeout: an unresolved Promise can keep navigation pending
-   *     while the view is active. `stopLoading()`, view removal and content
-   *     process termination cancel pending decisions exactly once. Late
+   *     while the view is active. `stopLoading()`, removing the callback, view removal
+   *     and content process termination cancel pending decisions exactly once. Late
    *     results are ignored. Another navigation does not cancel pending
    *     iframe decisions.
    *   - Android (WebViewClient): wired through
@@ -321,8 +321,8 @@ export declare class NitroWebView
    *     most. A later result is applied too: the navigation is canceled first,
    *     and a late `true` opens the URL again. There is no library timeout, so
    *     an unresolved Promise keeps the page closed. A late result for an iframe
-   *     request blocks it. A newer navigation, `stopLoading()` and view removal
-   *     drop the pending decision.
+   *     request blocks it. A newer navigation, `stopLoading()`, removing the
+   *     callback and view removal drop the pending decision.
    *
    * When the prop is unset every navigation is allowed (allow-all default).
    * Blocked navigations are silently cancelled and do not emit onError.
@@ -374,15 +374,15 @@ export declare class NitroWebView
    * (open the system browser, load it in-place via a `source` update, or
    * ignore it).
    *
-   * Default behavior when the prop is UNSET (react-native-webview parity):
+   * Default behavior when the prop is UNSET:
    *   - iOS: the request is loaded in the current WebView (a `_blank`
    *     link's new-window request collapses into an in-place navigation);
    *     no second `WKWebView` is created.
-   *   - Android: `onCreateWindow` loads the destination in the current
-   *     WebView.
+   *   - Android: nothing opens, and `onShouldStartLoadWithRequest` does not
+   *     run.
    *
-   * When the prop IS set, the in-place fallback is suppressed on both
-   * platforms — the event fires and nothing loads unless JS acts. The
+   * When the prop IS set, nothing opens by itself on either
+   * platform — the event fires and nothing loads unless JS acts. The
    * callback is notify-only; its return value does not gate loading (the
    * native window-creation callbacks are synchronous and cannot await a JS
    * Promise, unlike `onShouldStartLoadWithRequest`). To load the URL

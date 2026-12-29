@@ -3,6 +3,7 @@ package io.github.l2hyunwoo.nitro.webview
 import android.net.Uri
 import android.os.Looper
 import android.webkit.WebResourceRequest
+import com.margelo.nitro.nitrowebview.HtmlSource
 import com.margelo.nitro.nitrowebview.UriSource
 import com.margelo.nitro.nitrowebview.WebViewSource
 import org.junit.Assert.assertEquals
@@ -85,7 +86,7 @@ class NitroWebViewNavigationDecisionsTest {
 
   @Test
   fun `an immediate answer decides without a second request`() {
-    for ((answer, allowed) in listOf(true to true, false to false, null to true)) {
+    for ((answer, allowed) in listOf(true to true, false to false, null to false)) {
       engine.onShouldStartLoadWithRequest = { _, resolve, _ -> resolve(answer) }
       assertEquals(allowed, navigate(NEXT))
     }
@@ -94,8 +95,16 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
-  fun `a failing hook allows the navigation`() {
+  fun `a failing hook blocks the navigation`() {
     engine.onShouldStartLoadWithRequest = { _, _, _ -> throw IllegalStateException("no runtime") }
+    assertFalse(navigate(NEXT))
+    idle()
+    assertNull(reopened())
+  }
+
+  @Test
+  fun `without a hook the navigation is allowed`() {
+    engine.onShouldStartLoadWithRequest = null
     assertTrue(navigate(NEXT))
   }
 
@@ -114,7 +123,7 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
-  fun `a late answer without a boolean allows and a late denial does nothing`() {
+  fun `a late denial or a late answer without a boolean does nothing`() {
     assertFalse(navigate(NEXT))
     answers[0](false)
     answers[0](true)
@@ -122,8 +131,9 @@ class NitroWebViewNavigationDecisionsTest {
     assertNull(reopened())
     assertFalse(navigate(NEXT))
     answers[1](null)
+    answers[1](true)
     idle()
-    assertEquals(REOPEN, reopened())
+    assertNull(reopened())
   }
 
   @Test
@@ -174,7 +184,83 @@ class NitroWebViewNavigationDecisionsTest {
     view.webViewClient.onPageStarted(view, PAGE, null)
     answers.single()(true)
     idle()
+    assertEquals(REOPEN.replace("===0", "===1"), reopened())
+  }
+
+  @Test
+  fun `an allow that arrives before the start of the asking page runs again after it`() {
+    assertFalse(navigate(NEXT))
+    answers.single()(true)
+    idle()
+    assertEquals("the page has no ID yet and ignores this", REOPEN, reopened())
+    view.webViewClient.onPageStarted(view, PAGE, null)
+    assertEquals(REOPEN.replace("===0", "===1"), reopened())
+    assertTrue(navigate(NEXT))
+    assertEquals(1, answers.size)
+  }
+
+  @Test
+  fun `an allow that arrives before the start of a new page does not carry over to it`() {
+    view.webViewClient.onPageStarted(view, PAGE, null)
+    assertFalse(navigate(NEXT))
+    shadow.pushEntryToHistory(OTHER)
+    answers.single()(true)
+    idle()
+    assertEquals("only the asking page has this ID", REOPEN.replace("===0", "===1"), reopened())
+    view.webViewClient.onPageStarted(view, OTHER, null)
+    assertFalse("the new page is not asked to navigate", reopened()!!.contains("location.href="))
+    assertFalse("the approval is gone", navigate(NEXT))
+    assertEquals(2, answers.size)
+  }
+
+  @Test
+  fun `a page start before the commit of the new page drops the navigation`() {
+    view.webViewClient.onPageStarted(view, PAGE, null)
+    assertFalse(navigate(NEXT))
+    view.webViewClient.onPageStarted(view, OTHER, null)
+    val started = reopened()
+    answers.single()(true)
+    idle()
+    assertEquals("nothing runs after the start of the new page", started, reopened())
+  }
+
+  @Test
+  fun `removing the hook drops the navigation and its approval`() {
+    val hook = engine.onShouldStartLoadWithRequest
+    assertFalse(navigate(NEXT))
+    engine.onShouldStartLoadWithRequest = null
+    assertTrue(navigate(OTHER))
+    answers[0](true)
+    idle()
+    assertNull(reopened())
+
+    engine.onShouldStartLoadWithRequest = hook
+    assertFalse(navigate(NEXT))
+    answers[1](true)
+    idle()
+    engine.onShouldStartLoadWithRequest = null
+    engine.onShouldStartLoadWithRequest = hook
+    assertFalse("the approval is gone", navigate(NEXT))
+    assertEquals(3, answers.size)
+  }
+
+  @Test
+  fun `replacing the hook keeps the navigation`() {
+    assertFalse(navigate(NEXT))
+    engine.onShouldStartLoadWithRequest = { _, resolve, _ -> resolve(false) }
+    answers[0](true)
+    idle()
     assertEquals(REOPEN, reopened())
+  }
+
+  @Test
+  fun `without page JavaScript a late allow does not replace a new page`() {
+    view.settings.javaScriptEnabled = false
+    assertFalse(navigate(NEXT))
+    shadow.pushEntryToHistory(OTHER)
+    answers.single()(true)
+    idle()
+    assertEquals(PAGE, shadow.lastLoadedUrl)
   }
 
   @Test
@@ -217,12 +303,54 @@ class NitroWebViewNavigationDecisionsTest {
     assertEquals("started by the app", NEXT, shadow.lastLoadedUrl)
   }
 
+  @Test
+  fun `a page without a web origin reopens only outside web pages`() {
+    shadow.pushEntryToHistory("data:text/html,page")
+    assertFalse(navigate(NEXT))
+    answers.single()(true)
+    idle()
+    assertEquals("""if(window.__nitroPageId===0&&$NOT_WEB)$OPEN_NEXT""", reopened())
+  }
+
+  @Test
+  fun `an HTML source also reopens from the origin of its base URL`() {
+    engine.source = WebViewSource.create(HtmlSource(html = "<p>page</p>", baseUrl = "https://base.test/a"))
+    engine.afterUpdate()
+    idle()
+    shadow.pushEntryToHistory("data:text/html;charset=utf-8;base64,")
+    assertFalse(navigate(NEXT))
+    answers.single()(true)
+    idle()
+    val base = """location.origin==="https:\/\/base.test""""
+    assertEquals("""if(window.__nitroPageId===0&&($NOT_WEB||$base))$OPEN_NEXT""", reopened())
+  }
+
+  @Test
+  fun `a page that left the HTML source does not reopen from the origin of its base URL`() {
+    engine.source = WebViewSource.create(HtmlSource(html = "<p>page</p>", baseUrl = "https://base.test/a"))
+    engine.afterUpdate()
+    idle()
+    for (url in listOf("blob:https://page.test/id", "about:blank")) {
+      shadow.pushEntryToHistory(url)
+      assertFalse(navigate(NEXT))
+      answers.last()(true)
+      idle()
+      assertFalse(url, reopened()!!.contains("base.test"))
+      engine.stopLoading()
+      idle()
+    }
+  }
+
   private companion object {
+    const val NOT_WEB = """location.protocol!=="http:"&&location.protocol!=="https:""""
+    const val OPEN_NEXT = """location.href="https:\/\/next.test\/""""
     const val PAGE = "https://page.test/"
     const val NEXT = "https://next.test/"
 
     // JSONObject.quote escapes slashes; JavaScript reads the same URL.
-    const val REOPEN = """location.href="https:\/\/next.test\/""""
+    const val REOPEN =
+      """if(window.__nitroPageId===0&&location.origin==="https:\/\/page.test")""" +
+        """location.href="https:\/\/next.test\/""""
     const val OTHER = "https://other.test/"
   }
 }

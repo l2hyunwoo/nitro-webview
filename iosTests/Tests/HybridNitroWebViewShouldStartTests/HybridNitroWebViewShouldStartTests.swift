@@ -99,6 +99,46 @@ import XCTest
       XCTAssertNil(payload.mainDocumentURL)
     }
 
+    func test_windowOpensOnlyWhileItIsTheNewestNavigation() {
+      let url = URL(string: "https://popup.test/")!
+      let newer: [(String, (NitroWebViewWindowRequests) -> Void)] = [
+        ("goBack, goForward, reload, or a new source", { $0.cancel() }),
+        ("a navigation of the page", { $0.supersede() }),
+        ("another window", { _ = $0.begin() }),
+      ]
+      for (name, navigate) in newer {
+        let windows = NitroWebViewWindowRequests()
+        let window = windows.begin()
+        navigate(windows)
+        XCTAssertFalse(windows.allow(window, url: url), name)
+        XCTAssertFalse(windows.takeAllowed(URLRequest(url: url)), name)
+        XCTAssertTrue(windows.allow(windows.begin(), url: url), "a window after \(name)")
+      }
+    }
+
+    func test_allowedWindowPassesOnlyTheNextMainFrameRequest() {
+      let url = URL(string: "https://popup.test/")!
+      let other = URL(string: "https://other.test/")!
+      let windows = NitroWebViewWindowRequests()
+
+      XCTAssertTrue(windows.allow(windows.begin(), url: url))
+      XCTAssertTrue(windows.takeAllowed(URLRequest(url: url)))
+      XCTAssertFalse(windows.takeAllowed(URLRequest(url: url)), "a later load of the same URL asks again")
+
+      XCTAssertTrue(windows.allow(windows.begin(), url: url))
+      XCTAssertFalse(windows.takeAllowed(URLRequest(url: other)))
+      XCTAssertFalse(windows.takeAllowed(URLRequest(url: url)), "another request came first")
+
+      var post = URLRequest(url: url)
+      post.httpMethod = "POST"
+      XCTAssertTrue(windows.allow(windows.begin(), url: url))
+      XCTAssertFalse(windows.takeAllowed(post), "a POST to the same URL asks the hook")
+
+      XCTAssertTrue(windows.allow(windows.begin(), url: url))
+      windows.cancel()
+      XCTAssertFalse(windows.takeAllowed(URLRequest(url: url)), "the app navigated")
+    }
+
     func test_decisionsHaveUniqueIDs_andOneNavigationDoesNotCancelAnother() {
       let pending = NitroWebViewNavigationDecisions()
       var first: [Bool] = []

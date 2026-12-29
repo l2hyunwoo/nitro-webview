@@ -8,7 +8,6 @@
 | --- | --- |
 | stable | 호환되지 않는 변경은 major 버전에서만 합니다 |
 | experimental | Minor 버전에서 바뀌거나 없어질 수 있으며, changelog에 적습니다 |
-| internal | Export돼 있지만 앱에서 쓰라고 만든 것이 아닙니다. 어느 버전에서든 바뀌거나 없어질 수 있습니다 |
 | deprecated | 아직 동작하지만 이후 major 버전에서 없앱니다 |
 
 이 페이지에 따로 적지 않은 prop, 메서드, 이벤트, export는 모두 stable입니다. [전체 export 목록](https://github.com/l2hyunwoo/nitro-webview/tree/next/api)은 저장소에 있습니다. 패키지 루트에서 가져오는 것만 공개 API이고, 내부 경로를 직접 import하는 것은 지원하지 않습니다.
@@ -29,10 +28,6 @@ Stable 항목을 없앨 때는 먼저 minor 버전에서 대안과 함께 deprec
 | Export | 이유 | 등급 |
 | --- | --- | --- |
 | `callback` | 받은 인자를 그대로 반환합니다. 함수를 바로 전달하세요 | deprecated |
-| `BRIDGE_NAME`, `ANDROID_NATIVE_BRIDGE_NAME`, `buildBridgeScript`, `buildPostMessageScript`, `encodeJsStringLiteral`, `evaluateBridgeScript`, `BridgePlatform`, `IosBridgeSandbox`, `AndroidBridgeSandbox`, `AndroidNativeBridge`, `WebKitMessageHandler` | 페이지 bridge script와 테스트용 sandbox | internal |
-| `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `LoadStartDispatcher`, `LoadDispatcher`, `LoadEndDispatcher`, `LoadEndOutcome`, `NativeLoadStartPayload`, `NativeLoadPayload`, `NativeLoadEndPayload`, `OnLoadStart`, `OnLoad`, `OnLoadEnd` | 로드 이벤트 중복 제거. 컴포넌트에서는 쓰지 않습니다 | internal |
-| `sourceToCommand`, `normalizeHtmlSource`, `NativeViewCommand`, `LoadUrlCommand`, `LoadHtmlCommand` | Source 변환. 컴포넌트에서는 쓰지 않습니다 | internal |
-| `BlobDownloadRequest`, `BlobDownloadResult` | Android blob reader 프로토콜 | internal |
 
 다음은 experimental입니다.
 

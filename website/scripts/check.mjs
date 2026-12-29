@@ -46,7 +46,7 @@ const publicExports = new Set(
     (name) => name !== '(referenced)'
   )
 )
-const grades = ['stable', 'experimental', 'internal', 'deprecated']
+const grades = ['stable', 'experimental', 'deprecated']
 // Table rows that start with code, as cells.
 const rows = (markdown) =>
   markdown

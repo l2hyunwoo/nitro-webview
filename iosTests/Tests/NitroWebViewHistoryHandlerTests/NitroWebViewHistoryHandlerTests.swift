@@ -46,8 +46,7 @@ final class NitroWebViewHistoryHandlerTests: XCTestCase {
   }
 
   func test_handlerName_matchesShimSink() {
-    // Must match `HISTORY_SHIM_NAME` in bridgeScript.ts and the sink the
-    // injected iOS shim posts to.
+    // Must match the sink the injected iOS shim posts to.
     XCTAssertEqual(
       NitroWebViewHistoryHandler.scriptMessageHandlerName,
       "ReactNativeHistoryShim"

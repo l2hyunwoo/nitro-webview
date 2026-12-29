@@ -15,7 +15,6 @@ import kotlin.reflect.jvm.javaField
  * JUnit tests for the pure-Kotlin helper functions on
  * [WebViewEngine.Companion]:
  *
- *   - `mergeHeaders` — default + per-request header merging (per-request wins)
  *   - `parseCookieHeader` — `name=value; name2=value2` round-trip
  *   - `serializeCookie` — `Cookie` -> Set-Cookie–style string
  *
@@ -34,77 +33,6 @@ class HybridNitroWebViewCompanionTest {
     for (url in listOf("", "garbage", "file:///private", "about:blank", "wss://example.com", "https://", "https:///path")) {
       assertFalse(url, WebViewEngine.validCookieUrl(url))
     }
-  }
-
-  // region: mergeHeaders
-
-  @Test
-  fun `mergeHeaders_returnsEmptyMap_whenBothInputsAreNull`() {
-    val merged = WebViewEngine.mergeHeaders(null, null)
-    assertTrue(
-      "neither defaults nor per-request headers should yield an empty map",
-      merged.isEmpty(),
-    )
-  }
-
-  @Test
-  fun `mergeHeaders_returnsDefaults_whenPerRequestIsNullOrEmpty`() {
-    val defaults = mapOf("X-App" to "nitro", "Authorization" to "Bearer t")
-
-    val mergedNull = WebViewEngine.mergeHeaders(defaults, null)
-    val mergedEmpty = WebViewEngine.mergeHeaders(defaults, emptyMap())
-
-    assertEquals(defaults, mergedNull)
-    assertEquals(defaults, mergedEmpty)
-  }
-
-  @Test
-  fun `mergeHeaders_returnsPerRequest_whenDefaultsAreNullOrEmpty`() {
-    val per = mapOf("Authorization" to "Bearer u")
-
-    val a = WebViewEngine.mergeHeaders(null, per)
-    val b = WebViewEngine.mergeHeaders(emptyMap(), per)
-
-    assertEquals(per, a)
-    assertEquals(per, b)
-  }
-
-  @Test
-  fun `mergeHeaders_perRequest_overwrites_defaults_onExactKeyConflict`() {
-    val defaults =
-      mapOf(
-        "Authorization" to "Bearer default",
-        "X-App" to "nitro",
-      )
-    val per = mapOf("Authorization" to "Bearer override")
-
-    val merged = WebViewEngine.mergeHeaders(defaults, per)
-
-    assertEquals(
-      "per-request entries must win on key conflict",
-      "Bearer override",
-      merged["Authorization"],
-    )
-    assertEquals(
-      "non-conflicting default headers must still be preserved",
-      "nitro",
-      merged["X-App"],
-    )
-    assertEquals(2, merged.size)
-  }
-
-  @Test
-  fun `mergeHeaders_preservesAllNonConflictingDefaultsAndPerRequest`() {
-    val defaults = mapOf("X-App" to "nitro", "X-Region" to "kr")
-    val per = mapOf("Authorization" to "Bearer t", "X-Trace" to "abc")
-
-    val merged = WebViewEngine.mergeHeaders(defaults, per)
-
-    assertEquals(4, merged.size)
-    assertEquals("nitro", merged["X-App"])
-    assertEquals("kr", merged["X-Region"])
-    assertEquals("Bearer t", merged["Authorization"])
-    assertEquals("abc", merged["X-Trace"])
   }
 
   // region: parseCookieHeader
@@ -271,6 +199,71 @@ class HybridNitroWebViewCompanionTest {
       "past expires must clamp to Max-Age=0, never a negative number",
       serialized.contains("; Max-Age=0"),
     )
+  }
+
+  @Test
+  fun `webOrigin_matchesLocationOrigin`() {
+    val cases =
+      listOf(
+        "https://example.com/a?b#c" to "https://example.com",
+        "https://example.com" to "https://example.com",
+        "http://example.com:8080/" to "http://example.com:8080",
+        "https://example.com:443/" to "https://example.com",
+        "http://example.com:80/" to "http://example.com",
+        "https://example.com:80/" to "https://example.com:80",
+        "https://user:pass@example.com/@x" to "https://example.com",
+        "https://example.com?x=@evil.test/" to "https://example.com",
+        "http://127.0.0.1:3000/" to "http://127.0.0.1:3000",
+        "http://[::1]:3000/" to "http://[::1]:3000",
+        "HTTPS://EXAMPLE.com/A" to "https://example.com",
+        "https://xn--bcher-kva.example/" to "https://xn--bcher-kva.example",
+        "blob:https://example.com/id" to "https://example.com",
+        "blob:null/id" to null,
+        "about:blank" to null,
+        "data:text/html,https://example.com/" to null,
+        "file:///tmp/a.html" to null,
+        "" to null,
+        null to null,
+      )
+    for ((url, origin) in cases) assertEquals(url, origin, WebViewEngine.webOrigin(url))
+  }
+
+  @Test
+  fun `isAppLoad_isFalseForAnHtmlSourceWithoutAPendingLoad`() {
+    val html = "data:text/html;charset=utf-8;base64,"
+    assertFalse(WebViewEngine.isAppLoad("about:blank", html))
+    assertFalse(WebViewEngine.isAppLoad("about:blank#part", html))
+    assertFalse(WebViewEngine.isAppLoad(null, html))
+    assertFalse(WebViewEngine.isAppLoad("https://example.com/", "https://example.com/"))
+    assertTrue(WebViewEngine.isAppLoad("https://example.com/new", html))
+    assertTrue(WebViewEngine.isAppLoad("https://example.com/new", "https://example.com/"))
+  }
+
+  @Test
+  fun `asciiHost_changesOnlyUnicodeHosts`() {
+    assertEquals("https://xn--bcher-kva.example/ü", WebViewEngine.asciiHost("https://bücher.example/ü"))
+    assertEquals("http://xn--bcher-kva.example:8080", WebViewEngine.asciiHost("http://bücher.example:8080"))
+    for (url in listOf("https://example.com/ü", "about:blank", "", null)) assertEquals(url, WebViewEngine.asciiHost(url))
+  }
+
+  @Test
+  fun `validCookieFields_rejectsTextThatWouldAddAnAttribute`() {
+    fun cookie(
+      name: String = "session",
+      value: String = "abc",
+      domain: String? = null,
+      path: String? = null,
+    ) = Cookie(name = name, value = value, domain = domain, path = path, expires = null, secure = null, httpOnly = null)
+
+    for (text in listOf("a; Domain=.example.com", "a;b", "a\nb", "a\r\nSet-Cookie: x=y", "a\u0000b", "a\u007Fb")) {
+      assertFalse("name: $text", WebViewEngine.validCookieFields(cookie(name = text)))
+      assertFalse("value: $text", WebViewEngine.validCookieFields(cookie(value = text)))
+      assertFalse("domain: $text", WebViewEngine.validCookieFields(cookie(domain = text)))
+      assertFalse("path: $text", WebViewEngine.validCookieFields(cookie(path = text)))
+    }
+    for (value in listOf("", "a=b", "a b", "a\tb", "a, b", "\"quoted\"", "%3B", "한글")) {
+      assertTrue("value: $value", WebViewEngine.validCookieFields(cookie(value = value, domain = ".example.com", path = "/app")))
+    }
   }
 
   // region: Cookie round-trip

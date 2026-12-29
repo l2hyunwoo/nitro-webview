@@ -1,6 +1,6 @@
 {
   "name": "@nitro-webview/react-native",
-  "version": "1.0.0-next.4",
+  "version": "1.0.0-next.5",
   "description": "A WebView component for React Native built on Nitro Modules",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -12,7 +12,12 @@
     },
     "./package.json": "./package.json"
   },
+  "bin": {
+    "nitro-webview": "./bin/cli.js"
+  },
   "files": [
+    "bin",
+    "skills",
     "CHANGELOG.md",
     "README.md",
     "src",

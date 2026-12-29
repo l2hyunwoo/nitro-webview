@@ -36,7 +36,6 @@ final class WebViewEngine:
   private let navigationDelegate: NavigationDelegate
   private let uiDelegate: NitroWebViewUIDelegate
   private let scrollDelegate: ScrollDelegate
-  private var currentInjectedUserScript: WKUserScript?
   private var userScriptsNeedUpdating = false
 
   var onLoadStart: ((WebViewLoadEvent) -> Void)?
@@ -58,7 +57,12 @@ final class WebViewEngine:
   /// `.cancel`). No timeout is applied — the stashed `decisionHandler`
   /// stays parked until the resolver runs, loading stops, the view is
   /// dropped or its content process terminates.
-  var onShouldStartLoadWithRequest: ((ShouldStartLoadRequest, @escaping (Bool?) -> Void) -> Void)?
+  var onShouldStartLoadWithRequest: ((ShouldStartLoadRequest, @escaping (Bool?) -> Void) -> Void)? {
+    didSet {
+      guard onShouldStartLoadWithRequest == nil, oldValue != nil else { return }
+      NitroWebViewMainThread.run { [weak self] in self?.navigationDelegate.cancelPendingDecisions() }
+    }
+  }
 
   /// Opt-in flag for sub-frame navigation interception. On iOS this has no
   /// effect: `decidePolicyFor` already parks its decision handler
@@ -242,11 +246,10 @@ final class WebViewEngine:
   })();
   """
 
-  /// SPA history-API shim. Ships the same body `buildHistoryShimScript('ios')`
-  /// produces in `bridgeScript.ts` (which is the source of truth exercised by
-  /// the node:test suite). Hooks pushState/replaceState/popstate and posts the
-  /// nav-type to the dedicated `ReactNativeHistoryShim` sink. Idempotent via
-  /// `window.__nitroHistoryShimInstalled`.
+  /// SPA history-API shim. `history-shim.test.ts` reads this literal and runs
+  /// it, so keep it free of interpolation. Hooks pushState/replaceState/popstate
+  /// and posts the nav-type to the dedicated `ReactNativeHistoryShim` sink.
+  /// Idempotent via `window.__nitroHistoryShimInstalled`.
   private static let historyShimScript: String = """
   ;(function (history) {
     if (window.__nitroHistoryShimInstalled) { return; }
@@ -355,7 +358,7 @@ final class WebViewEngine:
 
   /// Default HTTP headers applied to every main-frame navigation initiated
   /// by a `source` change. Per-request `source.headers` win on key conflict
-  /// (case-insensitive comparison — see `Self.mergeHeaders`). Mutating
+  /// (case-insensitive comparison — see `NitroWebViewSourceHandler.mergeHeaders`). Mutating
   /// `defaultHeaders` alone does not trigger a navigation; the next
   /// `source` update is when the merged headers are applied.
   var defaultHeaders: [String: String]?
@@ -418,21 +421,24 @@ final class WebViewEngine:
 
   func goBack() {
     NitroWebViewMainThread.run { [weak self] in
-      guard let self, !self.isDropped else { return }
-      self.webView?.goBack()
+      guard let self, !self.isDropped, let webView = self.webView, webView.canGoBack else { return }
+      self.navigationDelegate.windows.cancel()
+      webView.goBack()
     }
   }
 
   func goForward() {
     NitroWebViewMainThread.run { [weak self] in
-      guard let self, !self.isDropped else { return }
-      self.webView?.goForward()
+      guard let self, !self.isDropped, let webView = self.webView, webView.canGoForward else { return }
+      self.navigationDelegate.windows.cancel()
+      webView.goForward()
     }
   }
 
   func reload() {
     NitroWebViewMainThread.run { [weak self] in
       guard let self, !self.isDropped else { return }
+      self.navigationDelegate.windows.cancel()
       self.webView?.reload()
     }
   }
@@ -570,7 +576,7 @@ final class WebViewEngine:
     }
     guard let httpCookie = NitroWebViewHTTPCookie.make(
       name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
-      expires: cookie.expires, secure: cookie.secure, fallbackUrl: url
+      expires: cookie.expires, secure: cookie.secure, httpOnly: cookie.httpOnly, fallbackUrl: url
     ) else {
       complete(.failure(NSError(
         domain: "NitroWebView",
@@ -580,8 +586,15 @@ final class WebViewEngine:
       )))
         return
     }
-    store.setCookie(httpCookie) {
-      complete(.success(()))
+    let writes = NitroWebViewHTTPCookie.writes(for: httpCookie)
+    writes.dropLast().forEach { store.setCookie($0) }
+    store.setCookie(writes.last ?? httpCookie) {
+      store.getAllCookies { stored in
+        guard !NitroWebViewHTTPCookie.isBlocked(httpCookie, by: stored) else {
+          return complete(.failure(Self.stateError("An httpOnly cookie with this name exists. Pass httpOnly: true to replace it.")))
+        }
+        complete(.success(()))
+      }
     }
     }
   }
@@ -603,12 +616,13 @@ final class WebViewEngine:
 
   private func applySource(_ source: WebViewSource) {
     guard let webView else { return }
+    navigationDelegate.windows.cancel()
     switch source {
     case .first(let uri):
       do {
         let request = try NitroWebViewSourceHandler.makeRequest(
           uri: uri.uri, method: uri.method?.stringValue, body: uri.body,
-          headers: Self.mergeHeaders(defaults: defaultHeaders, perRequest: uri.headers),
+          headers: NitroWebViewSourceHandler.mergeHeaders(defaults: defaultHeaders, perRequest: uri.headers),
           cachePolicy: NitroWebViewSourceHandler.cachePolicy(forCacheEnabled: cacheEnabled)
         )
         appliedSource = source
@@ -624,12 +638,6 @@ final class WebViewEngine:
       appliedSource = source
       sourceHandler.applyHtmlPayload(payload, to: webView)
     }
-  }
-
-  static func mergeHeaders(
-    defaults: [String: String]?, perRequest: [String: String]?
-  ) throws -> [String: String] {
-    try NitroWebViewSourceHandler.mergeHeaders(defaults: defaults, perRequest: perRequest)
   }
 
   /// Rebuild the `WKUserContentController`'s user-script list in a fixed
@@ -681,15 +689,12 @@ final class WebViewEngine:
     }
 
     // 4. after-load — atDocumentEnd, main frame only.
-    currentInjectedUserScript = nil
     if let after = injectedJavaScript, !after.isEmpty {
-      let userScript = WKUserScript(
+      controller.addUserScript(WKUserScript(
         source: after,
         injectionTime: .atDocumentEnd,
         forMainFrameOnly: true
-      )
-      controller.addUserScript(userScript)
-      currentInjectedUserScript = userScript
+      ))
     }
   }
 
@@ -743,7 +748,11 @@ final class WebViewEngine:
 
     private let pendingDecisions = NitroWebViewNavigationDecisions()
 
+    /// New windows that open in this view.
+    let windows = NitroWebViewWindowRequests()
+
     func cancelPendingDecisions() {
+      windows.cancel()
       pendingDecisions.cancelAll()
     }
 
@@ -796,11 +805,17 @@ final class WebViewEngine:
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+      windows.supersede()
       activeNavigation = navigation
       loading = true
       failed = false
       owner?.emitLoadStart()
       owner?.emitNavigationState()
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+      // A window can be asked for after this navigation started but before its page replaced the opener.
+      windows.supersede()
     }
 
     /// Navigation-interception entry point. When the host has no
@@ -836,12 +851,29 @@ final class WebViewEngine:
       let allowPolicy: WKNavigationActionPolicy =
         navigationAction.request.url?.scheme?.lowercased() == "blob" && navigationAction.shouldPerformDownload
           ? .download : .allow
+      let request = navigationAction.request
+      if navigationAction.targetFrame?.isMainFrame == true {
+        windows.supersede()
+        if windows.takeAllowed(request) {
+          decisionHandler(allowPolicy)
+          return
+        }
+      }
       guard owner.onShouldStartLoadWithRequest != nil else {
         decisionHandler(allowPolicy)
         return
       }
-      let id = pendingDecisions.park { allow in
-        decisionHandler(allow ? allowPolicy : .cancel)
+      let window = navigationAction.targetFrame == nil ? windows.begin() : nil
+      let id = pendingDecisions.park { [weak self, weak webView] allow in
+        guard allow, allowPolicy == .allow, let window else {
+          decisionHandler(allow ? allowPolicy : .cancel)
+          return
+        }
+        // `.allow` would call `createWebViewWith`, whose load asks the hook again.
+        decisionHandler(.cancel)
+        guard !NitroWebViewSourceHandler.isJavaScriptURL(request.url?.absoluteString ?? "") else { return }
+        guard let self, self.windows.allow(window, url: request.url) else { return }
+        webView?.load(request)
       }
       let payload = WebViewEngine.shouldStartPayload(for: navigationAction)
       owner.dispatchShouldStart(payload) { [weak pendingDecisions] allow in
@@ -1028,7 +1060,7 @@ final class WebViewEngine:
       complete(true)
       return
     }
-    hook(payload) { allow in complete(allow ?? true) }
+    hook(payload) { allow in complete(allow ?? false) }
   }
 
   static func shouldStartPayload(
@@ -1054,7 +1086,7 @@ final class WebViewEngine:
   /// `Content-Disposition` header, the parsed filename is preferred over
   /// `URLResponse.suggestedFilename` because iOS' built-in derivation is
   /// known to drop RFC 5987 `filename*` segments on some OS versions —
-  /// see `parseContentDispositionFilename(_:)`. `userAgent` is left nil
+  /// see `NitroWebViewContentDispositionParser`. `userAgent` is left nil
   /// because WKWebView does not expose the request UA in the response
   /// delegate.
   static func fileDownload(from response: URLResponse) -> FileDownload {
@@ -1067,7 +1099,7 @@ final class WebViewEngine:
 
     let contentDisposition = (response as? HTTPURLResponse)?
       .value(forHTTPHeaderField: "Content-Disposition")
-    let parsed = parseContentDispositionFilename(contentDisposition)
+    let parsed = NitroWebViewContentDispositionParser.parseFilename(from: contentDisposition)
     let fileName = parsed ?? response.suggestedFilename
 
     return FileDownload(
@@ -1077,22 +1109,6 @@ final class WebViewEngine:
       contentLength: contentLength,
       userAgent: nil
     )
-  }
-
-  /// Parse the decoded filename from a raw `Content-Disposition` header
-  /// value. Prefers the RFC 5987 `filename*=UTF-8'…` encoded form
-  /// (percent-decoded) and falls back to the plain `filename=` value
-  /// (with URL-decoding for unquoted percent-encoded values and
-  /// backslash-escape resolution for quoted values). Returns `nil` when
-  /// no filename is present.
-  ///
-  /// The actual grammar is implemented in
-  /// `NitroWebViewContentDispositionParser` so it can be exercised from
-  /// `swift test` on the macOS host without dragging the Nitro/WKWebView
-  /// dependency in. This entry point is the one the production hybrid
-  /// instance and its callers use.
-  static func parseContentDispositionFilename(_ header: String?) -> String? {
-    return NitroWebViewContentDispositionParser.parseFilename(from: header)
   }
 
   // MARK: - Cookie helpers

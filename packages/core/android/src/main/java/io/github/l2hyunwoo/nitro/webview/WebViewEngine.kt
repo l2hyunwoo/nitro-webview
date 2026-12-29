@@ -1,7 +1,6 @@
 package io.github.l2hyunwoo.nitro.webview
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -134,6 +133,9 @@ class WebViewEngine(
   private val sourceHandler = NitroWebViewSourceHandler()
   private val evaluator = NitroWebViewEvaluateJavaScriptHandler()
   private val navigationDecisions = NitroWebViewNavigationDecisions { action -> mainHandler.post(action) }
+
+  /** Set on the window of each started page, so a script can tell pages apart. */
+  private var pageId = 0
   private val blobDownloads = NitroWebViewBlobDownloads()
   private var blobDownloadTimeout: Runnable? = null
   private val htmlLoaderAdapter = AndroidWebViewHtmlLoader(view)
@@ -165,8 +167,7 @@ class WebViewEngine(
    * resolved lazily through an [ActivityResolver] that asks
    * [WebViewEngineHost.currentActivity] at each chooser invocation, so the
    * client keeps working after configuration changes that swap the host
-   * Activity. Callers may still override via
-   * [NitroWebChromeClient.hostActivity] for tests / late binding.
+   * Activity.
    */
   internal val webChromeClient: NitroWebChromeClient =
     NitroWebChromeClient(
@@ -326,11 +327,8 @@ class WebViewEngine(
 
   // endregion
 
+  /** Injected on every page load by the onPageFinished hook below. */
   var injectedJavaScript: String? = null
-    set(value) {
-      field = value
-      // Re-injects on every page load via onPageFinished hook below.
-    }
 
   /**
    * JS injected before the page's own scripts run, on every main-frame
@@ -391,6 +389,10 @@ class WebViewEngine(
   var onShouldStartLoadWithRequest: (
     (event: ShouldStartLoadRequest, resolve: (allow: Boolean?) -> Unit, finish: () -> Unit) -> Unit
   )? = null
+    set(value) {
+      field = value
+      if (value == null) navigationDecisions.cancel()
+    }
 
   /**
    * Opt-in: intercept sub-frame (iframe) navigations through
@@ -407,8 +409,8 @@ class WebViewEngine(
    * Fired when the page requests a new window (`window.open` /
    * `target=_blank`), surfaced via [NitroWebChromeClient.onCreateWindow].
    * When set, the destination URL is delivered to JS and the WebView does
-   * NOT load it. When unset, [NitroWebChromeClient] loads the URL in-place
-   * in this WebView (react-native-webview default).
+   * NOT load it. When unset, nothing opens and [onShouldStartLoadWithRequest]
+   * does not run.
    */
   var onOpenWindow: ((event: OpenWindowEvent) -> Unit)? = null
 
@@ -601,7 +603,7 @@ class WebViewEngine(
    * change and when the page finishes; window flags make each script run once per page.
    */
   private fun injectStartScripts() {
-    view.evaluateJavascript(HISTORY_SHIM_SCRIPT, null)
+    view.evaluateJavascript("window.__nitroPageId=$pageId;\n$HISTORY_SHIM_SCRIPT", null)
     val before = injectedJavaScriptBeforeContentLoaded
     if (supportsDocumentStartScript || before.isNullOrEmpty()) return
     view.evaluateJavascript(
@@ -663,6 +665,12 @@ class WebViewEngine(
     // `flush()`. See [WebViewEngine.Companion.assembleAndWriteCookie].
     if (!validCookieUrl(url)) {
       complete(Result.failure(IllegalArgumentException("Cookie URL must be an absolute HTTP(S) URL.")))
+      return@withView
+    }
+    if (!validCookieFields(cookie)) {
+      complete(
+        Result.failure(IllegalArgumentException("Cookie name, value, domain, and path cannot contain ';' or control characters.")),
+      )
       return@withView
     }
     assembleAndWriteCookie(url, cookie, cookieWriter) { complete(Result.success(Unit)) }
@@ -752,18 +760,11 @@ class WebViewEngine(
     data: android.content.Intent?,
   ): Boolean = webChromeClient.handleFileChooserResult(requestCode, resultCode, data)
 
-  /**
-   * Late-binding setter for the host Activity. Useful when the WebView is
-   * created before the Activity is attached (or
-   * [WebViewEngineHost.currentActivity] was null at construction time).
-   */
-  fun bindHostActivity(activity: Activity?) {
-    if (!destroyed) webChromeClient.hostActivity = activity
-  }
-
   private fun applySource(source: WebViewSource) {
     navigationDecisions.cancel()
     postIfAvailable {
+      // The page can ask again before this runs.
+      navigationDecisions.cancel()
       cancelBlobDownload("abort")
       source.match(
         first = { uriSource ->
@@ -966,8 +967,12 @@ class WebViewEngine(
       favicon: Bitmap?,
     ) {
       if (destroyed) return
-      navigationDecisions.onPageStarted(::committedPage)
+      navigationDecisions.onPageStarted {
+        // Old WebViews (61, for example) call this before the new document is committed.
+        committedPage().let { page -> if (supportsDocumentStartScript || page.second == url) page else null }
+      }
       cancelBlobDownload("abort")
+      pageId++
       loadUrl = url
       loadProgress = 0
       loadActive = true
@@ -977,6 +982,7 @@ class WebViewEngine(
       pendingHttpErrorUrl = null
       // The shim goes first so that history.pushState is wrapped before the page's own scripts run.
       injectStartScripts()
+      navigationDecisions.retryApproved()
       emitLoadStart()
       emitNavigationState()
     }
@@ -1119,13 +1125,13 @@ class WebViewEngine(
   ): Boolean {
     val page = committedPage()
     // view.url is the pending URL only for loads that the app started.
-    val startedByApp = request.isRedirect && view.url != page.second
+    val startedByApp = request.isRedirect && isAppLoad(view.url, page.second)
     return navigationDecisions.decide(
       url = payload.url,
       isMainFrame = request.isForMainFrame,
       page = page,
       ask = { resolve, finish -> hook(payload, resolve, finish) },
-      reopen = { reopenNavigation(payload.url, startedByApp) },
+      reopen = { reopenNavigation(payload.url, page, startedByApp) },
     )
   }
 
@@ -1134,17 +1140,34 @@ class WebViewEngine(
   /**
    * Navigates from the page when the page started the request. `loadUrl` counts as an app load: it
    * drops the Referer and sends `SameSite=Strict` cookies even when another site started the request.
+   *
+   * WebView reports a new page after its document is already active, so the script checks that it
+   * runs in the page that asked. Old WebViews can set the page ID on the next document, so the
+   * script also compares the origin. Comparing [committedPage] would also drop the navigation
+   * after `history.pushState`.
    */
   private fun reopenNavigation(
     url: String,
+    page: Pair<Int, String?>,
     startedByApp: Boolean,
   ) {
+    if (NitroWebViewSourceHandler.isJavaScriptUrl(url)) return navigationDecisions.cancel()
     if (startedByApp || !view.settings.javaScriptEnabled) {
       navigationDecisions.cancel()
-      view.loadUrl(url)
+      if (page == committedPage()) view.loadUrl(url)
     } else {
-      view.evaluateJavascript("location.href=${encodeJsStringLiteral(url)}", null)
+      val fromAskingSite = originCondition(webOrigin(page.second), htmlSourceOrigin(page.second))
+      view.evaluateJavascript(
+        "if(window.__nitroPageId===$pageId&&$fromAskingSite)location.href=${encodeJsStringLiteral(url)}",
+        null,
+      )
     }
+  }
+
+  /** WebView reports a `data:` URL for an HTML source, also when the page has the origin of `baseUrl`. */
+  private fun htmlSourceOrigin(page: String?): String? {
+    if (page?.startsWith("data:") != true) return null
+    return appliedSource?.match(first = { null }, second = { webOrigin(asciiHost(it.baseUrl)) })
   }
 
   private fun reportMessagePolicyError() {
@@ -1350,6 +1373,57 @@ class WebViewEngine(
         false
       }
 
+    /**
+     * Whether [current] is the URL of a load that the app started, which only an HTTP(S) load can redirect.
+     * For an HTML source, WebView reports `about:blank` and records a `data:` URL although no load is pending.
+     */
+    internal fun isAppLoad(
+      current: String?,
+      committed: String?,
+    ): Boolean = current != committed && HTTP_URL.containsMatchIn(current.orEmpty())
+
+    /**
+     * The JavaScript condition that the document has the origin of the page that asked. Without a web
+     * origin, the document must not be a web page, except for the origin of an HTML source.
+     * The page can replace globals such as `URL`, but not `location`.
+     */
+    internal fun originCondition(
+      asked: String?,
+      htmlSource: String?,
+    ): String {
+      if (asked != null) return "location.origin===${encodeJsStringLiteral(asked)}"
+      val notWeb = """location.protocol!=="http:"&&location.protocol!=="https:""""
+      return if (htmlSource == null) notWeb else "($notWeb||location.origin===${encodeJsStringLiteral(htmlSource)})"
+    }
+
+    /** An app can write `baseUrl` with a Unicode host, but `location.origin` has the ASCII form. */
+    internal fun asciiHost(url: String?): String? {
+      val host = WEB_ORIGIN.find(url ?: return null)?.groups?.get(2) ?: return url
+      if (host.value.all { it.code < 128 }) return url
+      return try {
+        url.replaceRange(host.range, java.net.IDN.toASCII(host.value))
+      } catch (_: IllegalArgumentException) {
+        url
+      }
+    }
+
+    private val HTTP_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+    private val WEB_ORIGIN = Regex("^(?:blob:)?(https?)://(?:[^/?#@]*@)?([^/?#]+)", RegexOption.IGNORE_CASE)
+
+    /** The `location.origin` of an HTTP(S) page or a `blob:` page that one created, or null for other pages. WebView reports page URLs in canonical form. */
+    internal fun webOrigin(url: String?): String? {
+      val (scheme, host) = WEB_ORIGIN.find(url ?: return null)?.destructured ?: return null
+      val origin = "$scheme://$host".lowercase(java.util.Locale.ROOT)
+      return origin.removeSuffix(if (origin.startsWith("https:")) ":443" else ":80")
+    }
+
+    /** In a Set-Cookie string, `;` starts another attribute. Control characters other than tab are not valid. */
+    internal fun validCookieFields(cookie: Cookie): Boolean =
+      listOfNotNull(cookie.name, cookie.value, cookie.domain, cookie.path).none { field ->
+        field.any { it == ';' || (it < ' ' && it != '\t') || it == '\u007F' }
+      }
+
     private const val BRIDGE_NAME = "ReactNativeWebView"
 
     /**
@@ -1380,15 +1454,13 @@ class WebViewEngine(
 
     /**
      * @JavascriptInterface name for the SPA history sink. Must match
-     * `ANDROID_HISTORY_SHIM_NAME` in `bridgeScript.ts` and the sink the
-     * injected [HISTORY_SHIM_SCRIPT] posts to.
+     * the sink the injected [HISTORY_SHIM_SCRIPT] posts to.
      */
     private const val HISTORY_SHIM_NAME = "ReactNativeHistoryShimNative"
 
     /**
-     * SPA history-API shim. Ships the same body
-     * `buildHistoryShimScript('android')` produces in `bridgeScript.ts`
-     * (the source of truth exercised by the node:test suite). Hooks
+     * SPA history-API shim. `history-shim.test.ts` reads this literal and
+     * runs it, so keep it free of string templates. Hooks
      * pushState/replaceState/popstate and posts the nav-type to the
      * dedicated [HISTORY_SHIM_NAME] interface. Idempotent via
      * `window.__nitroHistoryShimInstalled` so re-injection on every
@@ -1433,7 +1505,8 @@ class WebViewEngine(
       defaultHeaders: Map<String, String>?,
       loader: UrlLoader,
     ) {
-      val merged = mergeHeaders(defaultHeaders, uriSource.headers)
+      require(!NitroWebViewSourceHandler.isJavaScriptUrl(uriSource.uri)) { "source.uri cannot be a javascript: URL" }
+      val merged = NitroWebViewSourceHandler.mergeHeaders(defaultHeaders, uriSource.headers)
       val body =
         NitroWebViewSourceHandler.postBody(
           uriSource.uri,
@@ -1502,12 +1575,6 @@ class WebViewEngine(
      */
     @JvmStatic
     internal fun cacheModeFor(enabled: Boolean): Int = if (enabled) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_NO_CACHE
-
-    @JvmStatic
-    internal fun mergeHeaders(
-      defaults: Map<String, String>?,
-      perRequest: Map<String, String>?,
-    ): Map<String, String> = NitroWebViewSourceHandler.mergeHeaders(defaults, perRequest)
 
     /**
      * Parse a raw `name=value; name2=value2` cookie header (as returned by
