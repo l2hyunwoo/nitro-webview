@@ -53,7 +53,7 @@ final class NitroWebViewUIDelegate: NSObject, WKUIDelegate {
     windowFeatures: WKWindowFeatures
   ) -> WKWebView? {
     let url = navigationAction.request.url?.absoluteString ?? ""
-    if openWindow?(url) != true {
+    if openWindow?(url) != true, !NitroWebViewSourceHandler.isJavaScriptURL(url) {
       webView.load(navigationAction.request)
     }
     return nil

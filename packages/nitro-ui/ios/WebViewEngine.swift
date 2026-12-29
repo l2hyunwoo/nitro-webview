@@ -57,7 +57,12 @@ final class WebViewEngine:
   /// `.cancel`). No timeout is applied — the stashed `decisionHandler`
   /// stays parked until the resolver runs, loading stops, the view is
   /// dropped or its content process terminates.
-  var onShouldStartLoadWithRequest: ((ShouldStartLoadRequest, @escaping (Bool?) -> Void) -> Void)?
+  var onShouldStartLoadWithRequest: ((ShouldStartLoadRequest, @escaping (Bool?) -> Void) -> Void)? {
+    didSet {
+      guard onShouldStartLoadWithRequest == nil, oldValue != nil else { return }
+      NitroWebViewMainThread.run { [weak self] in self?.navigationDelegate.cancelPendingDecisions() }
+    }
+  }
 
   /// Opt-in flag for sub-frame navigation interception. On iOS this has no
   /// effect: `decidePolicyFor` already parks its decision handler
@@ -418,21 +423,24 @@ final class WebViewEngine:
 
   func goBack() {
     NitroWebViewMainThread.run { [weak self] in
-      guard let self, !self.isDropped else { return }
-      self.webView?.goBack()
+      guard let self, !self.isDropped, let webView = self.webView, webView.canGoBack else { return }
+      self.navigationDelegate.windows.cancel()
+      webView.goBack()
     }
   }
 
   func goForward() {
     NitroWebViewMainThread.run { [weak self] in
-      guard let self, !self.isDropped else { return }
-      self.webView?.goForward()
+      guard let self, !self.isDropped, let webView = self.webView, webView.canGoForward else { return }
+      self.navigationDelegate.windows.cancel()
+      webView.goForward()
     }
   }
 
   func reload() {
     NitroWebViewMainThread.run { [weak self] in
       guard let self, !self.isDropped else { return }
+      self.navigationDelegate.windows.cancel()
       self.webView?.reload()
     }
   }
@@ -570,7 +578,7 @@ final class WebViewEngine:
     }
     guard let httpCookie = NitroWebViewHTTPCookie.make(
       name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path,
-      expires: cookie.expires, secure: cookie.secure, fallbackUrl: url
+      expires: cookie.expires, secure: cookie.secure, httpOnly: cookie.httpOnly, fallbackUrl: url
     ) else {
       complete(.failure(NSError(
         domain: "NitroWebView",
@@ -580,8 +588,15 @@ final class WebViewEngine:
       )))
         return
     }
-    store.setCookie(httpCookie) {
-      complete(.success(()))
+    let writes = NitroWebViewHTTPCookie.writes(for: httpCookie)
+    writes.dropLast().forEach { store.setCookie($0) }
+    store.setCookie(writes.last ?? httpCookie) {
+      store.getAllCookies { stored in
+        guard !NitroWebViewHTTPCookie.isBlocked(httpCookie, by: stored) else {
+          return complete(.failure(Self.stateError("An httpOnly cookie with this name exists. Pass httpOnly: true to replace it.")))
+        }
+        complete(.success(()))
+      }
     }
     }
   }
@@ -603,6 +618,7 @@ final class WebViewEngine:
 
   private func applySource(_ source: WebViewSource) {
     guard let webView else { return }
+    navigationDelegate.windows.cancel()
     switch source {
     case .first(let uri):
       do {
@@ -734,7 +750,11 @@ final class WebViewEngine:
 
     private let pendingDecisions = NitroWebViewNavigationDecisions()
 
+    /// New windows that open in this view.
+    let windows = NitroWebViewWindowRequests()
+
     func cancelPendingDecisions() {
+      windows.cancel()
       pendingDecisions.cancelAll()
     }
 
@@ -787,11 +807,17 @@ final class WebViewEngine:
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+      windows.supersede()
       activeNavigation = navigation
       loading = true
       failed = false
       owner?.emitLoadStart()
       owner?.emitNavigationState()
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+      // A window can be asked for after this navigation started but before its page replaced the opener.
+      windows.supersede()
     }
 
     /// Navigation-interception entry point. When the host has no
@@ -827,12 +853,29 @@ final class WebViewEngine:
       let allowPolicy: WKNavigationActionPolicy =
         navigationAction.request.url?.scheme?.lowercased() == "blob" && navigationAction.shouldPerformDownload
           ? .download : .allow
+      let request = navigationAction.request
+      if navigationAction.targetFrame?.isMainFrame == true {
+        windows.supersede()
+        if windows.takeAllowed(request) {
+          decisionHandler(allowPolicy)
+          return
+        }
+      }
       guard owner.onShouldStartLoadWithRequest != nil else {
         decisionHandler(allowPolicy)
         return
       }
-      let id = pendingDecisions.park { allow in
-        decisionHandler(allow ? allowPolicy : .cancel)
+      let window = navigationAction.targetFrame == nil ? windows.begin() : nil
+      let id = pendingDecisions.park { [weak self, weak webView] allow in
+        guard allow, allowPolicy == .allow, let window else {
+          decisionHandler(allow ? allowPolicy : .cancel)
+          return
+        }
+        // `.allow` would call `createWebViewWith`, whose load asks the hook again.
+        decisionHandler(.cancel)
+        guard !NitroWebViewSourceHandler.isJavaScriptURL(request.url?.absoluteString ?? "") else { return }
+        guard let self, self.windows.allow(window, url: request.url) else { return }
+        webView?.load(request)
       }
       let payload = WebViewEngine.shouldStartPayload(for: navigationAction)
       owner.dispatchShouldStart(payload) { [weak pendingDecisions] allow in

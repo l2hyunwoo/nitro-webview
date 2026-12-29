@@ -44,7 +44,7 @@
 | `onError` | `NitroWebViewErrorEvent` | Transport, configuration, source, or blob errors; inspect domain. |
 | `onHttpError` | `NitroWebViewHttpErrorEvent` | Main-frame HTTP 4xx/5xx, not subresources. |
 | `onFileDownload` | `FileDownloadEvent` | HTTP metadata or a resolved platform-specific blob reference. |
-| `onOpenWindow` | `OpenWindowEvent` | New-window destination; notify-only. Suppresses the in-place fallback. |
+| `onOpenWindow` | `OpenWindowEvent` | New-window destination; notify-only. Without it, iOS loads in the current view and Android opens nothing. |
 | `onRenderProcessGone` | `NitroWebViewRenderProcessGoneEvent` | Android API 26+ destroys this view; iOS supports reload. |
 | `onScroll` | `NitroWebViewScrollEvent` | Unthrottled scroll stream. Geometry differs by platform. |
 | `onShouldStartLoadWithRequest` | `ShouldStartLoadRequest` | Returns `boolean` or `Promise<boolean>`. Check platform timing and coverage. |

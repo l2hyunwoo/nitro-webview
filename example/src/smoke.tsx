@@ -60,7 +60,7 @@ function stableJson(value: unknown): string {
         ? Object.fromEntries(
             Object.keys(v)
               .sort()
-              .map(k => [k, v[k]])
+              .map((k) => [k, v[k]])
           )
         : v
     ) ?? 'null'
@@ -135,6 +135,8 @@ async function callMember(view: NitroWebViewMethods, name: Member) {
 export default function SmokeApp() {
   const [done, setDone] = useState(false)
   const [source, setSource] = useState(SOURCE)
+  const [changedProps, setChangedProps] = useState({})
+  const [mounted, setMounted] = useState(true)
   const view = useRef<NitroWebViewMethods | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -142,7 +144,7 @@ export default function SmokeApp() {
   const loadPromise = useRef(
     new Promise<WebViewLoadEvent>((resolve, reject) => {
       loaded.current = resolve
-      failed.current = event =>
+      failed.current = (event) =>
         reject(new Error(`onError ${stableJson(event.nativeEvent)}`))
     })
   ).current
@@ -173,8 +175,11 @@ export default function SmokeApp() {
           view.current,
           setSource,
           report,
-          action => console.log(`SMOKE rn host ${action}`),
-          createOriginWhitelistGuard
+          (action) => console.log(`SMOKE rn host ${action}`),
+          createOriginWhitelistGuard,
+          (name, value) =>
+            setChangedProps((props) => ({ ...props, [name]: value })),
+          () => setMounted(false)
         )
       }
       console.log(`SMOKE DONE pass=${pass} fail=${fail}`)
@@ -187,22 +192,25 @@ export default function SmokeApp() {
       <Text style={styles.label}>
         SMOKE {Platform.OS} {done ? 'done' : 'running'}
       </Text>
-      <NitroWebView
-        style={styles.webview}
-        {...eventProps}
-        source={source}
-        hybridRef={callback((value: NitroWebViewMethods) => {
-          view.current = value
-        })}
-        onLoad={callback((event: WebViewLoadEvent) => {
-          recordLoad(event)
-          loaded.current(event)
-        })}
-        onError={callback((event: NitroWebViewErrorEvent) => {
-          recordError(event)
-          failed.current(event)
-        })}
-      />
+      {mounted && (
+        <NitroWebView
+          style={styles.webview}
+          {...eventProps}
+          {...changedProps}
+          source={source}
+          hybridRef={callback((value: NitroWebViewMethods) => {
+            view.current = value
+          })}
+          onLoad={callback((event: WebViewLoadEvent) => {
+            recordLoad(event)
+            loaded.current(event)
+          })}
+          onError={callback((event: NitroWebViewErrorEvent) => {
+            recordError(event)
+            failed.current(event)
+          })}
+        />
+      )}
     </View>
   )
 }
