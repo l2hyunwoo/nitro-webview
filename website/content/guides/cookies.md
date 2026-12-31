@@ -21,7 +21,7 @@ On Android, `setCookie` rejects a name, value, domain, or path that contains `;`
 
 To replace an `httpOnly` cookie on iOS, pass `httpOnly: true` again. Without it, the old cookie stays and `setCookie` fails. A past `expires` date deletes the cookie in both cases.
 
-A page on iOS that already read a cookie through `document.cookie` can keep the old value after you replace the cookie with an `httpOnly` one, also after a reload. If a cookie was readable before, store it and then open a new WebView, for example with a new `key`. If scripts could have read a login value, also issue a new value on the server.
+A page on iOS that already read a cookie through `document.cookie` can keep the old value after you replace the cookie with an `httpOnly` one, also after a reload. For the default iOS store, await `setCookie` and then remount the WebView with a new `key`. Each iOS `incognito` mount has its own store. Mount the new view with `{ html: '<html></html>' }` as its `source`, await `setCookie` on that view, then change its `source` to the authenticated URL without changing the key. If scripts could have read a login value, also issue a new value on the server.
 
 Android reads return names and values only; cookie attributes cannot be recovered from its cookie header. iOS filters its selected store by host, path, and secure scope.
 
