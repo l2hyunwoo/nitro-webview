@@ -1,6 +1,8 @@
 # JavaScript
 
-Choose evaluation when you need a value, injection for side effects, or a script prop for each page load.
+Use `evaluateJavaScript` when you need a result, and `injectJavaScript` when you do not. For code that must run on every page, use a script prop.
+
+In the examples, `webview` is the [object from `hybridRef`](../start/quick-start.md#capture-the-hybrid-ref).
 
 ## Evaluate and read a result
 
@@ -10,7 +12,7 @@ const result = JSON.parse(json)
 console.log(result.title)
 ```
 
-`evaluateJavaScript` returns **JSON text** on both platforms. Parse it once. Undefined and null produce the string `"null"`. Use JSON-compatible results.
+`evaluateJavaScript` returns the result as **JSON text** on both platforms, so parse it once with `JSON.parse`. The code must return something that JSON can represent. `undefined` and `null` both become the string `"null"`.
 
 | Page result | Returned text |
 | --- | --- |
@@ -19,7 +21,7 @@ console.log(result.title)
 | `({ a: 1 })` | `{"a":1}` |
 | `undefined`, `null` | `null` |
 
-iOS rejects evaluation and serialization errors. Android cannot distinguish a page exception from a null result. JSON whitespace and object key order are not contractual.
+On iOS, the Promise rejects if the code throws or the result cannot become JSON. On Android, code that throws gives you `"null"`, the same as a null result. Do not rely on the whitespace or the key order of the JSON.
 
 ## Run a side effect
 
@@ -27,11 +29,11 @@ iOS rejects evaluation and serialization errors. Android cannot distinguish a pa
 webview.injectJavaScript("document.body.dataset.theme = 'dark'")
 ```
 
-This method returns `void`. It does not report the result, errors, or completion. Do not use it to confirm an operation succeeded.
+`injectJavaScript` returns no result. To confirm synchronous work, use `evaluateJavaScript` and return a non-null value only after the work succeeds. That value cannot confirm that asynchronous work has finished. When the asynchronous work finishes, have the page send the result to the app with `window.ReactNativeWebView.postMessage` and handle it in `onMessage`.
 
 ## Run on every navigation
 
-`injectedJavaScript` runs at document end. `injectedJavaScriptBeforeContentLoaded` runs in the main frame at document start when the platform supports it.
+`injectedJavaScript` runs after the HTML is parsed on iOS, and after the page finishes loading on Android. `injectedJavaScriptBeforeContentLoaded` runs before the scripts of the page, in the page itself and not in iframes. Older Android WebViews are an exception, described below.
 
 ```tsx
 <NitroWebView
@@ -40,10 +42,10 @@ This method returns `void`. It does not report the result, errors, or completion
 />
 ```
 
-iOS uses a document-start `WKUserScript`. Android uses `DOCUMENT_START_SCRIPT` when available. Older Android WebViews run it once per page while the page loads, which **does not guarantee** execution before the first inline script.
+iOS always runs it first. Android does so if the WebView supports `DOCUMENT_START_SCRIPT`. An older WebView runs it once per page while the page loads, so the first inline script of the page **may run before it**.
 
-Changing the script prop applies to the next navigation. It does not rerun it in the current page.
+If you change either prop, the new code runs from the next page on. It does not run in the page that is already open.
 
 ## Disable JavaScript
 
-`javaScriptEnabled={false}` disables page JavaScript and the message/injection/history bridge. On iOS this is an initial setting: remount with a new React `key` to change it. Evaluation rejects when JavaScript is disabled on iOS.
+`javaScriptEnabled={false}` turns off the JavaScript of the page. Messages and code injection stop too, and `onNavigationStateChange` no longer reports `history.pushState()` changes. On iOS, the prop takes effect only when the view is created: change the React `key` to mount the view again. While JavaScript is off on iOS, `evaluateJavaScript` rejects.
