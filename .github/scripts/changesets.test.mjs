@@ -24,6 +24,8 @@ const docs = [
   "website/content/ko/start/installation.md",
   "website/content/reference/platforms.md",
   "website/content/ko/reference/platforms.md",
+  "website/content/index.md",
+  "website/content/ko/index.md",
 ];
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const release = parse(
@@ -144,6 +146,7 @@ function setVersion(cwd, version, nitroUiVersion = version) {
     name: RN,
     version,
     peerDependencies: {
+      "nitro-core": "1.0.0-alpha.1",
       "react-native": ">=0.90.0",
       "react-native-nitro-modules": "1.0.0-alpha.1",
     },
