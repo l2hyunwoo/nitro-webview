@@ -29,7 +29,7 @@ iOS에서는 코드가 실패하거나 결과를 JSON으로 바꿀 수 없으면
 webview.injectJavaScript("document.body.dataset.theme = 'dark'")
 ```
 
-아무것도 돌려주지 않으므로 코드가 끝났는지, 성공했는지 알 수 없습니다. 확인해야 한다면 `evaluateJavaScript`를 쓰고, 코드가 `null`이 아닌 값을 돌려주게 하세요.
+`injectJavaScript`는 결과를 반환하지 않습니다. 동기 작업의 성공 여부를 확인하려면 `evaluateJavaScript`를 쓰고 작업이 성공했을 때만 `null`이 아닌 값을 반환하세요. 이 값으로는 비동기 작업이 끝났는지 알 수 없습니다. 비동기 작업이 끝나면 페이지에서 `window.ReactNativeWebView.postMessage`로 결과를 보내고 앱의 `onMessage`에서 받으세요.
 
 ## 페이지를 열 때마다 실행하기 {#run-on-every-navigation}
 
