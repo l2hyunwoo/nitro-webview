@@ -201,6 +201,71 @@ class HybridNitroWebViewCompanionTest {
     )
   }
 
+  @Test
+  fun `webOrigin_matchesLocationOrigin`() {
+    val cases =
+      listOf(
+        "https://example.com/a?b#c" to "https://example.com",
+        "https://example.com" to "https://example.com",
+        "http://example.com:8080/" to "http://example.com:8080",
+        "https://example.com:443/" to "https://example.com",
+        "http://example.com:80/" to "http://example.com",
+        "https://example.com:80/" to "https://example.com:80",
+        "https://user:pass@example.com/@x" to "https://example.com",
+        "https://example.com?x=@evil.test/" to "https://example.com",
+        "http://127.0.0.1:3000/" to "http://127.0.0.1:3000",
+        "http://[::1]:3000/" to "http://[::1]:3000",
+        "HTTPS://EXAMPLE.com/A" to "https://example.com",
+        "https://xn--bcher-kva.example/" to "https://xn--bcher-kva.example",
+        "blob:https://example.com/id" to "https://example.com",
+        "blob:null/id" to null,
+        "about:blank" to null,
+        "data:text/html,https://example.com/" to null,
+        "file:///tmp/a.html" to null,
+        "" to null,
+        null to null,
+      )
+    for ((url, origin) in cases) assertEquals(url, origin, WebViewEngine.webOrigin(url))
+  }
+
+  @Test
+  fun `isAppLoad_isFalseForAnHtmlSourceWithoutAPendingLoad`() {
+    val html = "data:text/html;charset=utf-8;base64,"
+    assertFalse(WebViewEngine.isAppLoad("about:blank", html))
+    assertFalse(WebViewEngine.isAppLoad("about:blank#part", html))
+    assertFalse(WebViewEngine.isAppLoad(null, html))
+    assertFalse(WebViewEngine.isAppLoad("https://example.com/", "https://example.com/"))
+    assertTrue(WebViewEngine.isAppLoad("https://example.com/new", html))
+    assertTrue(WebViewEngine.isAppLoad("https://example.com/new", "https://example.com/"))
+  }
+
+  @Test
+  fun `asciiHost_changesOnlyUnicodeHosts`() {
+    assertEquals("https://xn--bcher-kva.example/ü", WebViewEngine.asciiHost("https://bücher.example/ü"))
+    assertEquals("http://xn--bcher-kva.example:8080", WebViewEngine.asciiHost("http://bücher.example:8080"))
+    for (url in listOf("https://example.com/ü", "about:blank", "", null)) assertEquals(url, WebViewEngine.asciiHost(url))
+  }
+
+  @Test
+  fun `validCookieFields_rejectsTextThatWouldAddAnAttribute`() {
+    fun cookie(
+      name: String = "session",
+      value: String = "abc",
+      domain: String? = null,
+      path: String? = null,
+    ) = Cookie(name = name, value = value, domain = domain, path = path, expires = null, secure = null, httpOnly = null)
+
+    for (text in listOf("a; Domain=.example.com", "a;b", "a\nb", "a\r\nSet-Cookie: x=y", "a\u0000b", "a\u007Fb")) {
+      assertFalse("name: $text", NitroWebViewCookies.validCookieFields(cookie(name = text)))
+      assertFalse("value: $text", NitroWebViewCookies.validCookieFields(cookie(value = text)))
+      assertFalse("domain: $text", NitroWebViewCookies.validCookieFields(cookie(domain = text)))
+      assertFalse("path: $text", NitroWebViewCookies.validCookieFields(cookie(path = text)))
+    }
+    for (value in listOf("", "a=b", "a b", "a\tb", "a, b", "\"quoted\"", "%3B", "한글")) {
+      assertTrue("value: $value", NitroWebViewCookies.validCookieFields(cookie(value = value, domain = ".example.com", path = "/app")))
+    }
+  }
+
   // region: Cookie round-trip
 
   @Test

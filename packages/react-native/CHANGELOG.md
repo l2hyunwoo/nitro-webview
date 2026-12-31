@@ -1,5 +1,27 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.5
+
+### Minor Changes
+
+- 802f54b: Add `npx -p @nitro-webview/react-native nitro-webview check`, which lists `onMessage` handlers that do not check the sender, and a skill for coding agents.
+- dccd037: `onShouldStartLoadWithRequest` now blocks the navigation when the handler throws or returns a rejected Promise, on iOS and Android. On Android, it also blocks the navigation when the handler cannot be called. Before, these navigations were allowed. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`. To keep the old behavior, catch the error and return `true`. This also applies to `@nitro-webview/nitro-ui`.
+- dccd037: `onShouldStartLoadWithRequest` now opens the page only when the final value is `true`, on iOS and Android. The final value is what the handler returns, or what its Promise resolves to. Any other value, such as `undefined` from a handler without a `return`, blocks the navigation. Before, a value that was not a boolean allowed it. Return `true` on every path that should open the page. This also applies to `@nitro-webview/nitro-ui`.
+- 9ba50fb: Removed the exports that the documentation marked as internal: the page bridge script helpers, `createLoadStartDispatcher`, `createLoadDispatcher`, `createLoadEndDispatcher`, `sourceToCommand`, `normalizeHtmlSource`, and their types, and the `BlobDownloadRequest` and `BlobDownloadResult` types. The component did not need them, and its behavior is unchanged. The migration guide lists what to use instead. This also applies to `@nitro-webview/nitro-ui`.
+
+### Patch Changes
+
+- ce281f5: The default Android `minSdkVersion` of the library is now 24 instead of 23. React Native already requires 24, so apps do not need to change anything.
+- On Android, a navigation that `onShouldStartLoadWithRequest` allows late now opens only while the page that asked is still active, and it starts from that page. This also applies to `@nitro-webview/nitro-ui`.
+- On Android, `setCookie` now rejects a cookie whose name, value, domain, or path contains `;` or a control character. Before, text after `;` could set another attribute, such as the domain. This also applies to `@nitro-webview/nitro-ui`.
+- On iOS, `onShouldStartLoadWithRequest` now runs once for a `target="_blank"` link when `onOpenWindow` is not set. Before, it ran twice when it allowed the link. This also applies to `@nitro-webview/nitro-ui`.
+- 31f3f7a: iOS now rejects an `allowedMessageOrigins` entry whose host has non-ASCII characters and whose port is empty or too large, such as `https://bücher.example:99999999999999999999`. Before, the entry was read as `https://bücher.example` without a port. As with any other invalid entry, `onError` reports it and no message is delivered. This also applies to `@nitro-webview/nitro-ui`.
+- **After you update, store your `httpOnly` cookies again with `setCookie`.** Cookies that an older version stored on iOS stay readable by JavaScript in the page until then. A page that already read the old value can keep it, so also open a new WebView, for example with a new `key`. On iOS, `setCookie` now stores `httpOnly: true`. Before, the flag was dropped. `setCookie` rejects an `httpOnly` cookie that iOS cannot store as given, for example when the name or value contains `;`. iOS can still shorten a far `expires` date. To replace an `httpOnly` cookie on iOS, pass `httpOnly: true` again; without it, `setCookie` now fails. This also applies to `@nitro-webview/nitro-ui`.
+- 5ee5553: The device tests in this repository now use only the simulator or device that you name. The package code did not change.
+- 21cf03b: Removed native code that nothing calls. The JavaScript API and the behavior do not change. In Kotlin, `HybridNitroWebView.bindHostActivity`, `HybridNitroWebView.handleFileChooserActivityResult`, `WebViewEngine.bindHostActivity`, `NitroWebChromeClient.hostActivity` and the `NitroWebChromeClient(context, hostActivity)` constructor are gone. This also applies to `@nitro-webview/nitro-ui`.
+- Removing the `onShouldStartLoadWithRequest` handler now cancels navigations that still wait for its answer, on iOS and Android. Before, a late `true` could still open them. This also applies to `@nitro-webview/nitro-ui`.
+- `source.uri` no longer accepts `javascript:` URLs. The WebView keeps its page and calls `onError`. Before, the URL ran as a script in the current page. To run a script from the app, use `injectJavaScript` or `evaluateJavaScript`. This also applies to `@nitro-webview/nitro-ui`.
+
 ## 1.0.0-next.4
 
 ### Patch Changes

@@ -77,8 +77,9 @@ This file describes the installed version. Props and types are in `src/specs/Nit
 Some Android defaults change without a type error:
 
 - `thirdPartyCookiesEnabled` and `scalesPageToFit` are off. `react-native-webview` turned them on. Set both to `true` to keep the old behavior; sign-in and payment pages often need the cookies.
-- File access is always on, and there is no `allowFileAccess` prop. `react-native-webview` turned it off by default. Tell the user if the app opens pages that it does not trust.
 - Camera, microphone, and location requests are denied. List the pages that need them in `mediaCapturePermissionOrigins` and `geolocationPermissionOrigins`.
+
+`allowFileAccess` is off, as in `react-native-webview`. Keep the prop on WebViews that set it to `true`.
 
 Run TypeScript after the change: it reports the props that do not exist. Do not cast them away. If the app needs one, stop and tell the user. Add `allowedMessageOrigins` to each WebView that has `onMessage`. Inline HTML also needs a `baseUrl`, as described above.
 
@@ -88,6 +89,7 @@ Run TypeScript after the change: it reports the props that do not exist. Do not 
 2. Remove `callback` imports from `react-native-nitro-modules`. Event props take plain functions.
 3. Helpers that only the component used, such as `buildPostMessageScript` and `sourceToCommand`, are not exported. The [migration guide](https://l2hyunwoo.github.io/nitro-webview/next/guides/migration.html#removed-exports) lists what to use.
 4. Read the late-answer rule for `onShouldStartLoadWithRequest` above. 0.x allowed the page.
+5. On Android, `file://` URLs no longer open by default. Set `allowFileAccess` on the WebViews that open them. App assets (`file:///android_asset/`) need no change.
 
 ## Check the app
 

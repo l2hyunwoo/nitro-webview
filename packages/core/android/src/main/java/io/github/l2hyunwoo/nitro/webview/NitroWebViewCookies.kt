@@ -58,6 +58,12 @@ internal class NitroWebViewCookies {
       complete(Result.failure(IllegalArgumentException("Cookie URL must be an absolute HTTP(S) URL.")))
       return
     }
+    if (!validCookieFields(cookie)) {
+      complete(
+        Result.failure(IllegalArgumentException("Cookie name, value, domain, and path cannot contain ';' or control characters.")),
+      )
+      return
+    }
     assembleAndWriteCookie(url, cookie, cookieWriter) { complete(Result.success(Unit)) }
   }
 
@@ -138,6 +144,12 @@ internal class NitroWebViewCookies {
   }
 
   companion object {
+    /** In a Set-Cookie string, `;` starts another attribute. Control characters other than tab are not valid. */
+    internal fun validCookieFields(cookie: Cookie): Boolean =
+      listOfNotNull(cookie.name, cookie.value, cookie.domain, cookie.path).none { field ->
+        field.any { it == ';' || (it < ' ' && it != '\t') || it == '\u007F' }
+      }
+
     internal fun validCookieUrl(raw: String): Boolean =
       try {
         val uri = java.net.URI(raw)

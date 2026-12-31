@@ -57,6 +57,7 @@ const nativeProps: Record<keyof NativeProps, true> = {
   mediaPlaybackRequiresUserAction: true,
   allowsInlineMediaPlayback: true,
   allowsBackForwardNavigationGestures: true,
+  allowFileAccess: true,
   thirdPartyCookiesEnabled: true,
   sharedCookiesEnabled: true,
   injectedJavaScript: true,

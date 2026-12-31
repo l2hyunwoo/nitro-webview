@@ -76,6 +76,15 @@ class WebViewEngineCookiesTest {
     Cookie(name = name, value = "1", domain = null, path = null, expires = null, secure = null, httpOnly = null)
 
   @Test
+  fun `invalid cookie fields never reach the shared store`() {
+    val set = Call<Unit>()
+    engine.setCookie(URL, cookie("session; Path=/"), set)
+    idle()
+    assertEquals(IllegalArgumentException::class.java, set.error.javaClass)
+    assertNull(stored())
+  }
+
+  @Test
   fun `cookies are written, read and cleared on the main thread`() {
     val set = Call<Unit>()
     val get = Call<Array<Cookie>>()

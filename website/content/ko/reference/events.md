@@ -26,7 +26,7 @@ HTML source를 로드하면 이벤트의 `url`은 iOS에서 `baseUrl`, Android�
 
 `WebViewMessageEvent`는 문자열 `data`, 최상위 `url`, 선택적인 네이티브 `sourceOrigin`·`isMainFrame`을 담습니다. [발신 정책](../guides/messaging.md)을 확인하세요.
 
-`OpenWindowEvent.nativeEvent.url`은 요청한 목적지입니다. 핸들러를 등록하면 기본 in-place 로드를 생략합니다. Boolean 반환값으로 결정하지 않습니다.
+`OpenWindowEvent.nativeEvent.url`은 요청한 목적지입니다. 핸들러를 등록하면 iOS의 기본 in-place 로드를 생략합니다. Android는 핸들러가 없으면 아무것도 열지 않습니다. Boolean 반환값으로 결정하지 않습니다.
 
 ## 오류 domain {#error-domains}
 

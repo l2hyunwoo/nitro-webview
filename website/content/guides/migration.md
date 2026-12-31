@@ -28,6 +28,7 @@ Version 1.0 has a new package name and uses Nitro Modules 1.0. Props, methods, e
 - On Android, a navigation answer that needs `setTimeout`, `fetch`, or native code now takes effect. Version 0.x allowed the navigation after 250 ms. Version 1.0 blocks it until the answer arrives, so a Promise that never settles keeps the page closed. See [late answers](./navigation.md#late-answers).
 - A navigation handler that throws or returns a rejected Promise now blocks the request on both platforms. Android also blocks it when the handler cannot be called. 0.x allowed these requests. To keep the old behavior, catch the error and return `true`.
 - A navigation opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Any other value, such as `undefined` from a handler without a `return`, blocks the request on both platforms. 0.x allowed values that are not a boolean. Return `true` on every path that should open the page.
+- On Android, `file://` URLs no longer open by default. `onError` reports them instead. If a WebView opens files from the device, such as a downloaded HTML page, set `allowFileAccess` to `true` on that WebView. Leave it off on WebViews that show pages you do not control. App assets (`file:///android_asset/`), file inputs, and downloads need no change.
 
 `nitro-webview` 0.x stays available on its own release line.
 

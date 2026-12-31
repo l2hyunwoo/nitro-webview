@@ -28,6 +28,7 @@
 - Android에서 `setTimeout`, `fetch`, 네이티브 코드를 기다린 탐색 응답도 적용됩니다. 0.x는 250ms 뒤에 탐색을 허용했습니다. 1.0은 응답이 올 때까지 탐색을 막으므로, 끝나지 않는 Promise는 페이지를 열지 않습니다. [늦은 응답](./navigation.md#late-answers)을 확인하세요.
 - 탐색 핸들러가 예외를 던지거나 거부된 Promise를 반환하면 두 플랫폼 모두 요청을 막습니다. Android는 핸들러를 호출하지 못했을 때도 막습니다. 0.x는 이런 요청을 허용했습니다. 이전처럼 허용하려면 핸들러에서 오류를 잡아 `true`를 반환하세요.
 - 탐색 핸들러의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. `return`이 없는 핸들러의 `undefined`처럼 다른 값이면 두 플랫폼 모두 요청을 막습니다. 0.x는 boolean이 아닌 값을 허용했습니다. 페이지를 열어야 하는 모든 경로에서 `true`를 반환하세요.
+- Android에서 `file://` URL은 기본으로 열리지 않고 `onError`로 알립니다. 내려받은 HTML처럼 기기의 파일을 여는 WebView에는 `allowFileAccess`를 `true`로 지정하세요. 직접 관리하지 않는 페이지를 보여주는 WebView에서는 켜지 마세요. 앱 asset(`file:///android_asset/`), 파일 입력, 다운로드는 바꿀 것이 없습니다.
 
 `nitro-webview` 0.x는 별도 릴리스 라인으로 계속 제공합니다.
 
