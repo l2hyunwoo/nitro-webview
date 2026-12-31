@@ -14,6 +14,7 @@
 | `cacheEnabled` | `boolean` | Android cache mode; iOS policy on the next source load. |
 | `incognito` | `boolean` | Default false. iOS separate ephemeral store; Android rejects true. |
 | `sharedCookiesEnabled` | `boolean` | Default false. iOS one-time app-cookie import before the first load. |
+| `allowFileAccess` | `boolean` | Default false. Android `file://` URLs, except app assets and resources; iOS ignores it. |
 | `thirdPartyCookiesEnabled` | `boolean` | Android per-view third-party cookie policy; iOS ignores it. |
 | `scrollEnabled` | `boolean` | Default true. iOS only; Android no-op. |
 | `bounces` | `boolean` | Default true. iOS only; Android no-op. |
@@ -43,7 +44,7 @@
 | `onError` | `NitroWebViewErrorEvent` | Transport, configuration, source, or blob errors; inspect domain. |
 | `onHttpError` | `NitroWebViewHttpErrorEvent` | Main-frame HTTP 4xx/5xx, not subresources. |
 | `onFileDownload` | `FileDownloadEvent` | HTTP metadata or a resolved platform-specific blob reference. |
-| `onOpenWindow` | `OpenWindowEvent` | New-window destination; notify-only. Suppresses the in-place fallback. |
+| `onOpenWindow` | `OpenWindowEvent` | New-window destination; notify-only. Without it, iOS loads in the current view and Android opens nothing. |
 | `onRenderProcessGone` | `NitroWebViewRenderProcessGoneEvent` | Android API 26+ destroys this view; iOS supports reload. |
 | `onScroll` | `NitroWebViewScrollEvent` | Unthrottled scroll stream. Geometry differs by platform. |
 | `onShouldStartLoadWithRequest` | `ShouldStartLoadRequest` | Returns `boolean` or `Promise<boolean>`. Check platform timing and coverage. |

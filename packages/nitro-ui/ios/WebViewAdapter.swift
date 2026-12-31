@@ -72,6 +72,10 @@ class WebViewAdapter: HybridNitroWebViewSpec_base {
     get { engine.allowsBackForwardNavigationGestures }
     set { engine.allowsBackForwardNavigationGestures = newValue }
   }
+  var allowFileAccess: Bool? {
+    get { engine.allowFileAccess }
+    set { engine.allowFileAccess = newValue }
+  }
   var thirdPartyCookiesEnabled: Bool? {
     get { engine.thirdPartyCookiesEnabled }
     set { engine.thirdPartyCookiesEnabled = newValue }

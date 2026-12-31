@@ -13,7 +13,7 @@
     "materialize": "node scripts/materialize.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-nitro-ui-version.mjs && node scripts/doc-versions.mjs --write",
-    "test:release": "node --test .github/scripts/changesets.test.mjs scripts/move-latest.test.mjs scripts/require-ci.test.mjs scripts/ci/local.test.mjs"
+    "test:release": "node --test .github/scripts/changesets.test.mjs scripts/move-latest.test.mjs scripts/require-ci.test.mjs scripts/require-ci.states.test.mjs scripts/ci/local.test.mjs"
   },
   "workspaces": [
     "packages/react-native",

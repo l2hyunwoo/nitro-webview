@@ -70,8 +70,11 @@ export function judge(run, jobs, messages = {}) {
   // rerun-unacquired-jobs.yml on the default branch reruns these, and a local result can replace iOS.
   if (unacquired.length > 0)
     return wait(`${unacquired.join(', ')}: no runner picked up the job`)
-  if (run.status !== 'completed') {
-    const open = jobs.filter((job) => job.status !== 'completed')
+  // The run and its jobs come from separate requests, so a finished run can still list an open job.
+  const open = jobs.filter(
+    (job) => job.status !== 'completed' && !ignoredJobs.includes(job.name)
+  )
+  if (run.status !== 'completed' || open.length > 0) {
     return wait(
       open.map((job) => `${job.name}: ${job.status}`).join(', ') ||
         `CI is ${run.status}`

@@ -101,7 +101,7 @@ class HybridNitroWebViewForwardingTest {
   @Test
   fun `each prop reaches its engine property`() {
     val props = specProperties.filterNot { it.name.startsWith("on") }
-    assertEquals(21, props.size)
+    assertEquals(22, props.size)
     for (property in props) {
       val value = sampleProp(property)
       assertSame(property.name, value, forwarded(newView(), property, value))
