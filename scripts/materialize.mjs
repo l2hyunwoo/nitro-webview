@@ -86,3 +86,4 @@ if (stale.length) {
   console.error(`Out of sync with packages/core (run node scripts/materialize.mjs):\n${stale.join('\n')}`)
 }
 if (check && (stale.length || tracked.length || untracked.length)) process.exit(1)
+if (check) execFileSync(process.execPath, [join(core, 'android/sync-forwarding.mjs')], { stdio: 'inherit' })

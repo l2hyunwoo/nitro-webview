@@ -9,7 +9,11 @@ import { fileURLToPath } from 'node:url'
 const script = join(dirname(fileURLToPath(import.meta.url)), 'materialize.mjs')
 const hosts = ['packages/react-native', 'packages/nitro-ui']
 
-// A git repository with the script, one shared file per platform, and one host file.
+const adapters = [
+  'packages/react-native/android/src/main/java/io/github/l2hyunwoo/nitro/webview/HybridNitroWebView.kt',
+  'packages/nitro-ui/android/src/main/java/com/margelo/nitro/nitrowebview/HybridNitroWebView.kt',
+]
+
 function setup(t) {
   const root = mkdtempSync(join(tmpdir(), 'materialize-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -20,6 +24,9 @@ function setup(t) {
   }
   mkdirSync(path('scripts'))
   copyFileSync(script, path('scripts/materialize.mjs'))
+  for (const file of ['packages/core/android/sync-forwarding.mjs', ...adapters]) {
+    write(file, readFileSync(join(dirname(script), '..', file)))
+  }
   write('packages/core/src/shared.ts', 'shared\n')
   write('packages/core/ios/Shared.swift', 'shared\n')
   write('packages/core/android/src/main/java/Shared.kt', 'shared\n')
@@ -111,3 +118,19 @@ test('keeps an unlisted host file that git does not track', (t) => {
   assert.ok(output.includes(file))
   assert.equal(readFileSync(path(file), 'utf8'), 'new\n')
 })
+
+for (const adapter of adapters) {
+  test(`--check rejects drift in ${adapter} without writing either host`, (t) => {
+    const { path, write, run } = setup(t)
+    const read = () => adapters.map((file) => readFileSync(path(file), 'utf8'))
+    const original = readFileSync(path(adapter), 'utf8')
+    const changed = original.replace('goBack() = engine.goBack()', 'goBack() = engine.goForward()')
+    assert.notEqual(changed, original)
+    write(adapter, changed)
+    const before = read()
+    const { status, output } = run('--check')
+    assert.equal(status, 1)
+    assert.match(output, /sync-forwarding\.mjs --write/)
+    assert.deepEqual(read(), before)
+  })
+}
