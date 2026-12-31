@@ -52,4 +52,7 @@ On iOS, both props take effect only when the view is created. To change one, cha
 
 ## Verify real access
 
-The [example app](https://github.com/l2hyunwoo/nitro-webview/tree/main/example) has a **Camera / microphone / location permissions** screen. First check that an allowed origin gets a live track. Then check that other origins are denied. A missing device, a timeout, or `NotReadableError` does not tell you whether the origin list works.
+The [example app](https://github.com/l2hyunwoo/nitro-webview/tree/main/example) has a **Camera / microphone / location permissions** screen. On Android, test each permission with an allowed origin and a blocked origin.
+
+- For the camera and microphone, check that the allowed origin gets a live track. Check that the WebView denies the request from the blocked origin. A missing device, a timeout, or `NotReadableError` does not tell you whether the origin list works.
+- For location, check that the allowed origin receives coordinates. Check that the WebView denies the location request from the blocked origin.
