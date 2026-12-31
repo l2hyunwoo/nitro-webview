@@ -70,13 +70,15 @@ prop, 메서드, 이벤트와 이벤트가 전달하는 값의 이름과 타입�
 - iOS에서는 CocoaPods 대신 Swift Package Manager로 설치합니다. 최소 버전은 iOS 16입니다.
 - `callback()`은 지원 종료 예정(deprecated)이며 받은 인자를 그대로 돌려주기만 합니다. 함수를 바로 넘기세요. 이벤트 prop은 Nitro Modules 0.x의 `{ f }` 객체를 더 이상 받지 않습니다.
 - `NitroWebViewType`과 `NitroWebViewMethods`는 Nitro Modules 0.x의 `HybridView` 타입을 더 이상 확장하지 않습니다.
+- `onShouldStartLoadWithRequest`의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. 다른 값이거나 핸들러에서 오류가 나거나 Promise가 거부되면 두 플랫폼 모두 페이지를 막습니다. 0.x는 `false`일 때만 막습니다. 페이지를 열어야 하는 모든 경로에서 `true`를 반환하세요.
+- Android에서 `fetch`를 기다린 뒤처럼 `onShouldStartLoadWithRequest`가 늦게 답해도 그 답을 따릅니다. 0.x는 약 250ms 안에 답이 없으면 페이지를 엽니다. 1.0은 `true`라는 답이 올 때까지 페이지를 열지 않으므로, 끝나지 않는 Promise가 있으면 페이지가 계속 열리지 않습니다. `interceptSubframeNavigation`을 켰을 때 iframe 요청에 늦게 답하면 항상 막습니다. 자세한 내용은 [Android의 늦은 응답](https://l2hyunwoo.github.io/nitro-webview/next/ko/guides/navigation#late-answers)에 있습니다.
+- 페이지 스크립트와 로드 이벤트, `source` 변환에 쓰던 보조 함수와 그 타입, blob 다운로드 타입을 더 이상 내보내지 않습니다. [없어진 항목과 대신 쓸 것](https://l2hyunwoo.github.io/nitro-webview/next/ko/guides/migration#removed-exports)은 1.0의 옮기기 안내에 있습니다.
 
 ## 안정성 {#stability}
 
 1.0.0부터는 기존 코드가 깨지는 변경을 메이저 버전에서만 합니다. 다음과 같이 표시한 것을 뺀 모든 prop, 메서드, 이벤트, export에 이 약속이 적용됩니다.
 
 - **experimental**(실험): 마이너 버전에서 바뀔 수 있습니다. 바뀌면 changelog에 적습니다.
-- **internal**(내부용): 가져다 쓸 수는 있지만 앱에서 쓰라고 만든 것이 아닙니다. 어느 버전에서든 바뀔 수 있습니다.
 - **deprecated**(지원 종료 예정): 아직 동작하지만 이후 메이저 버전에서 없앱니다.
 
 [전체 규칙과 예외 목록](https://l2hyunwoo.github.io/nitro-webview/next/ko/reference/stability)은 1.0 문서에 있습니다.

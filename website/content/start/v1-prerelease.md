@@ -70,13 +70,15 @@ Props, methods, events, and payloads keep their names and types. The setup chang
 - iOS uses Swift Package Manager instead of CocoaPods. The minimum is iOS 16.
 - `callback()` is deprecated and only returns its argument. Pass the function itself. Event props no longer accept the `{ f }` object from Nitro Modules 0.x.
 - `NitroWebViewType` and `NitroWebViewMethods` no longer extend the `HybridView` types of Nitro Modules 0.x.
+- `onShouldStartLoadWithRequest` opens a page only when the final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Any other value, an error, or a rejected Promise blocks the page on both platforms. In version 0.x, only `false` blocks it. Return `true` on every path that should open the page.
+- On Android, a late answer from `onShouldStartLoadWithRequest` now counts, for example after a `fetch`. Version 0.x opens the page after about 250 ms without an answer. Version 1.0 keeps the page closed until the answer is `true`, so a Promise that never settles keeps it closed. With `interceptSubframeNavigation`, a late answer always blocks the iframe. See [late answers](https://l2hyunwoo.github.io/nitro-webview/next/guides/navigation#late-answers).
+- The helpers for page scripts, load events, and source conversion are no longer exported. Their types and the blob download types are gone too. The migration guide for 1.0 lists [each removed export and what to use instead](https://l2hyunwoo.github.io/nitro-webview/next/guides/migration#removed-exports).
 
 ## Stability
 
 From 1.0.0, a change that breaks your code comes only in a major version. This promise covers every prop, method, event, and export, except those marked:
 
 - **experimental**: can change in a minor version, and the changelog says so
-- **internal**: exported, but not for apps; can change in any version
 - **deprecated**: still works until a later major version removes it
 
 The 1.0 docs have the [full rules and the list of exceptions](https://l2hyunwoo.github.io/nitro-webview/next/reference/stability).
