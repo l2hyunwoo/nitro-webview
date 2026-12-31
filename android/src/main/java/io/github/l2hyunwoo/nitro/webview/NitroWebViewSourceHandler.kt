@@ -62,6 +62,17 @@ class NitroWebViewSourceHandler {
       return merged
     }
 
+    /**
+     * `loadUrl` runs a `javascript:` URL in the current page. URL parsers skip leading spaces and
+     * control characters, and drop tabs and line breaks anywhere.
+     */
+    @JvmStatic
+    fun isJavaScriptUrl(url: String): Boolean =
+      url
+        .dropWhile { it <= ' ' }
+        .filterNot { it == '\t' || it == '\n' || it == '\r' }
+        .startsWith("javascript:", ignoreCase = true)
+
     /** Validate before invoking postUrl, which cannot carry custom headers. */
     @JvmStatic
     fun postBody(

@@ -1,5 +1,13 @@
 # nitro-webview
 
+## 0.3.3
+
+### Patch Changes
+
+- 3a3ad6a: On Android, `setCookie` now rejects a cookie whose name, value, domain, or path contains `;` or a control character. Before, text after `;` could set another attribute, such as the domain.
+- 3a3ad6a: **After you update, store your `httpOnly` cookies again with `setCookie`.** Cookies that an older version stored on iOS stay readable by JavaScript in the page until then. A page that already read the old value can keep it. For the default iOS store with sharing off, await `setCookie` and then remount with a new `key`. With `sharedCookiesEnabled`, each mount imports app cookies before the first load and can overwrite a replacement. Each `incognito` mount has a fresh store. In either case, mount a new view with `{ html: '<html></html>' }` as its `source`, wait for the placeholder's `onLoad`, then await `setCookie` on that view before switching its `source` to the authenticated URL without changing the key. On iOS, `setCookie` now stores `httpOnly: true`. Before, the flag was dropped. `setCookie` rejects an `httpOnly` cookie that iOS cannot store as given, for example when the name or value contains `;`. iOS can still shorten a far `expires` date. To replace an `httpOnly` cookie on iOS, pass `httpOnly: true` again; without it, `setCookie` now fails.
+- 3a3ad6a: `source.uri` no longer accepts `javascript:` URLs. The WebView keeps its page and calls `onError`. Before, the URL ran as a script in the current page. To run a script from the app, use `injectJavaScript` or `evaluateJavaScript`.
+
 ## 0.3.2
 
 ### Patch Changes

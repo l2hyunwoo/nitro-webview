@@ -273,6 +273,26 @@ class HybridNitroWebViewCompanionTest {
     )
   }
 
+  @Test
+  fun `validCookieFields_rejectsTextThatWouldAddAnAttribute`() {
+    fun cookie(
+      name: String = "session",
+      value: String = "abc",
+      domain: String? = null,
+      path: String? = null,
+    ) = Cookie(name = name, value = value, domain = domain, path = path, expires = null, secure = null, httpOnly = null)
+
+    for (text in listOf("a; Domain=.example.com", "a;b", "a\nb", "a\r\nSet-Cookie: x=y", "a\u0000b", "a\u007Fb")) {
+      assertFalse("name: $text", WebViewEngine.validCookieFields(cookie(name = text)))
+      assertFalse("value: $text", WebViewEngine.validCookieFields(cookie(value = text)))
+      assertFalse("domain: $text", WebViewEngine.validCookieFields(cookie(domain = text)))
+      assertFalse("path: $text", WebViewEngine.validCookieFields(cookie(path = text)))
+    }
+    for (value in listOf("", "a=b", "a b", "a\tb", "a, b", "\"quoted\"", "%3B", "한글")) {
+      assertTrue("value: $value", WebViewEngine.validCookieFields(cookie(value = value, domain = ".example.com", path = "/app")))
+    }
+  }
+
   // region: Cookie round-trip
 
   @Test

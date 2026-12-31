@@ -17,6 +17,18 @@ const cookies = await webview.getCookies('https://app.example.com')
 
 절대 HTTP(S) URL이 필요합니다. `expires`는 Unix epoch 이후 **밀리초**이며 초 단위가 아닙니다. 생략하면 세션 쿠키입니다.
 
+Android의 `setCookie`는 이름, 값, domain, path에 `;`나 탭이 아닌 제어 문자가 있으면 거부합니다. iOS에서는 그대로 저장할 수 없는 `httpOnly` 쿠키를 거부합니다. 예를 들어 `;`가 있거나, 쉼표 뒤가 다른 쿠키로 읽히거나, 앞뒤에 공백이 있는 경우입니다. 두 플랫폼 모두 먼 `expires` 날짜를 400일 등으로 줄일 수 있습니다.
+
+iOS에서 `httpOnly` 쿠키를 바꾸려면 `httpOnly: true`를 다시 넣으세요. 넣지 않으면 옛 쿠키가 남고 `setCookie`가 실패합니다. 지난 `expires` 날짜를 넣으면 두 경우 모두 쿠키를 지웁니다.
+
+iOS에서 페이지가 `document.cookie`로 이미 읽은 쿠키는 `httpOnly` 쿠키로 바꾼 뒤에도 옛 값이 보일 수 있습니다. 새로 고쳐도 마찬가지입니다. 스크립트가 로그인 값을 읽었을 수 있다면 서버에서 새 값도 발급하세요.
+
+- **기본 저장소에서 공유 쿠키를 끈 경우** `setCookie`가 끝난 뒤 새 `key`로 WebView를 다시 마운트하세요.
+- **`sharedCookiesEnabled`를 켠 경우** 마운트할 때마다 첫 로드 전에 `HTTPCookieStorage.shared`에서 쿠키를 가져옵니다. 이름·도메인·경로가 같은 옛 쿠키가 새 값을 덮어쓸 수 있습니다. 새 `key`로 빈 HTML(`source`에 `{ html: '<html></html>' }`)을 로드하세요. 쿠키를 모두 가져온 뒤에 발생하는 빈 페이지의 `onLoad`를 기다리세요.
+- **`incognito`를 켠 경우** 마운트할 때마다 저장소가 새로 생깁니다. 공유 쿠키는 끄고 새 `key`로 같은 빈 HTML을 로드하세요.
+
+마지막 두 경우에는 빈 페이지의 첫 `onLoad`에서만 새 뷰의 `setCookie`를 호출하세요. 성공하면 `key`는 그대로 두고 `source`만 인증이 필요한 URL로 바꾸세요. 예를 들어 `{ uri: 'https://app.example.com' }`를 사용하세요.
+
 Android 조회 결과에는 이름과 값만 있습니다. Cookie header에서 나머지 속성을 복원할 수 없습니다. iOS는 선택한 store에서 host·path·secure 범위를 필터링합니다.
 
 ## Store 범위 {#store-scope}

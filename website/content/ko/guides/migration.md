@@ -15,9 +15,9 @@
 
 문서에 있는 prop만 구현합니다. react-native-webview의 모든 prop에 대응하는 기능이 있는 것은 아닙니다. [Props](../reference/props.md)와 [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
-## 0.3.2에서 0.4.0으로 전환 {#from-0-3-2-to-0-4-0}
+## 0.3.3에서 0.4.0으로 전환 {#from-0-3-3-to-0-4-0}
 
-**올리기 전에 `onShouldStartLoadWithRequest` 핸들러를 확인하세요.** 핸들러의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. 0.3.2까지는 다음 탐색을 허용했지만, 0.4.0은 두 플랫폼 모두 막습니다.
+**올리기 전에 `onShouldStartLoadWithRequest` 핸들러를 확인하세요.** 핸들러의 최종 값이 `true`일 때만 페이지를 엽니다. 최종 값은 핸들러가 반환한 값이거나 Promise가 끝난 값입니다. 0.3.3까지는 다음 탐색을 허용했지만, 0.4.0은 두 플랫폼 모두 막습니다.
 
 - 핸들러가 boolean이 아닌 값을 반환한 경우. `return`이 없는 핸들러의 `undefined`도 여기에 해당합니다.
 - 핸들러가 예외를 던지거나 거부된 Promise를 반환한 경우. `createOriginWhitelistGuard`나 `wrapWithOriginWhitelist`에 전달한 핸들러도 같습니다.
@@ -140,7 +140,7 @@ Cookie URL 메서드에는 유효한 HTTP(S) URL이 필요합니다.
 0.2.0과 0.2.1의 공개 탐색 콜백은 `boolean | Promise<boolean>`을 받으며, 컴포넌트 prop에서는 `callback(...)`으로 감싸야 합니다.
 컴포넌트가 내부 decision resolver로 결과를 전달하므로 네이티브 앱을 다시 빌드해야 합니다.
 콜백은 React props로 설정하세요. Hybrid ref에 직접 대입하면 bridge를 우회하므로 공개 타입에서 허용하지 않습니다.
-Android의 명목상 대기 예산은 250 ms이며 시간 초과·거부·중단 시 허용하는 fallback을 유지합니다. 0.4.0부터는 [거부되면 요청을 막습니다](#from-0-3-2-to-0-4-0).
+Android의 명목상 대기 예산은 250 ms이며 시간 초과·거부·중단 시 허용하는 fallback을 유지합니다. 0.4.0부터는 [거부되면 요청을 막습니다](#from-0-3-3-to-0-4-0).
 이 예산은 느린 콜백을 중단하지 않으며 최대 지연을 보장하지 않습니다. Subframe 가로채기는 opt-in이며 iframe이 많으면 대기 시간이 늘어날 수 있습니다.
 iOS에는 라이브러리 timeout이 없으며 뷰가 활성인 동안 Promise가 끝날 때까지 기다립니다.
 콜백의 throw나 거부는 두 플랫폼 모두 허용하는 fallback을 유지합니다. 0.4.0부터는 요청을 막습니다.
