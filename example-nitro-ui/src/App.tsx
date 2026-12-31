@@ -29,6 +29,8 @@ import {
 export function App() {
   const [status, setStatus] = useState('running')
   const [source, setSource] = useState<WebViewSource>(SOURCE)
+  const [changedProps, setChangedProps] = useState({})
+  const [mounted, setMounted] = useState(true)
   const view = useRef<NitroWebViewType | null>(null)
   // onLoad fires only after a successful main-document load; onLoadEnd also fires on failure.
   const loaded = useRef<(event: WebViewLoadEvent) => void>(() => {})
@@ -66,7 +68,10 @@ export function App() {
           setSource,
           report,
           (action) => console.info(`SMOKE nitro-ui host ${action}`),
-          createOriginWhitelistGuard
+          createOriginWhitelistGuard,
+          (name, value) =>
+            setChangedProps((props) => ({ ...props, [name]: value })),
+          () => setMounted(false)
         )
       }
       setStatus(summary())
@@ -83,21 +88,24 @@ export function App() {
   return (
     <View layout={{ flex: 1, paddingTop: 80 }}>
       <Text>{status}</Text>
-      <NitroWebView
-        layout={{ flex: 1 }}
-        ref={view}
-        {...eventProps}
-        source={source}
-        onLoad={(event) => {
-          recordLoad(event)
-          loaded.current(event)
-        }}
-        onError={(event) => {
-          recordError(event)
-          failed.current(event)
-        }}
-        onMessage={onMessage}
-      />
+      {mounted && (
+        <NitroWebView
+          layout={{ flex: 1 }}
+          ref={view}
+          {...eventProps}
+          {...changedProps}
+          source={source}
+          onLoad={(event) => {
+            recordLoad(event)
+            loaded.current(event)
+          }}
+          onError={(event) => {
+            recordError(event)
+            failed.current(event)
+          }}
+          onMessage={onMessage}
+        />
+      )}
     </View>
   )
 }

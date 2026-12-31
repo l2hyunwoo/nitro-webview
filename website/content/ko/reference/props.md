@@ -14,6 +14,7 @@
 | `cacheEnabled` | `boolean` | Android 캐시 모드. iOS는 다음 source 로드의 요청 정책. |
 | `incognito` | `boolean` | 기본 false. iOS 별도 비영구 store. Android는 true 거부. |
 | `sharedCookiesEnabled` | `boolean` | 기본 false. iOS 첫 로드 전 앱 쿠키를 한 번 가져옴. |
+| `allowFileAccess` | `boolean` | 기본 false. Android의 `file://` URL 허용. 앱 asset과 resource는 항상 열림. iOS 무시. |
 | `thirdPartyCookiesEnabled` | `boolean` | Android 뷰별 third-party cookie 정책. iOS 무시. |
 | `scrollEnabled` | `boolean` | 기본 true. iOS만 적용. Android no-op. |
 | `bounces` | `boolean` | 기본 true. iOS만 적용. Android no-op. |
@@ -43,7 +44,7 @@
 | `onError` | `NitroWebViewErrorEvent` | 전송·설정·source·blob 오류 등. Domain 확인. |
 | `onHttpError` | `NitroWebViewHttpErrorEvent` | Main frame HTTP 4xx/5xx. 하위 리소스 제외. |
 | `onFileDownload` | `FileDownloadEvent` | HTTP 메타데이터 또는 플랫폼별 blob 참조. |
-| `onOpenWindow` | `OpenWindowEvent` | 새 창 목적지 알림. 현재 뷰에서 여는 기본 동작 생략. |
+| `onOpenWindow` | `OpenWindowEvent` | 새 창 목적지 알림. 없으면 iOS는 현재 뷰에서 열고, Android는 열지 않음. |
 | `onRenderProcessGone` | `NitroWebViewRenderProcessGoneEvent` | Android API 26+는 뷰 파괴. iOS는 reload로 복구. |
 | `onScroll` | `NitroWebViewScrollEvent` | Throttling 없는 scroll 이벤트. Geometry는 플랫폼별로 다름. |
 | `onShouldStartLoadWithRequest` | `ShouldStartLoadRequest` | `boolean` 또는 `Promise<boolean>` 반환. 플랫폼별 대기·적용 범위 확인. |

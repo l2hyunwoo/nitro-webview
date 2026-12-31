@@ -26,7 +26,7 @@ When a new load interrupts the current one, iOS emits `onError` with domain `NSU
 
 `WebViewMessageEvent` contains string `data`, top-level `url`, and optional native `sourceOrigin`/`isMainFrame`. See [sender policy](../guides/messaging.md).
 
-`OpenWindowEvent.nativeEvent.url` is the requested destination. Installing a handler suppresses the default in-place load; returning a boolean does not decide it.
+`OpenWindowEvent.nativeEvent.url` is the requested destination. Installing a handler suppresses the default in-place load on iOS. On Android, nothing opens without a handler. Returning a boolean does not decide it.
 
 ## Error domains
 

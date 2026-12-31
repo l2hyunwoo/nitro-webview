@@ -15,6 +15,7 @@ internal class NitroWebViewNavigationDecisions(
   private class Held(
     val url: String,
     val page: Any?,
+    val reopen: () -> Unit,
   ) {
     var approved = false
   }
@@ -79,6 +80,11 @@ internal class NitroWebViewNavigationDecisions(
     if (current.page != committedPage()) cancel()
   }
 
+  /** The asking page ignores [decide]'s `reopen` until its start is reported, so this runs it again. */
+  fun retryApproved() {
+    held?.takeIf { it.approved }?.reopen?.invoke()
+  }
+
   /**
    * Returns whether [url] can load now. [page] identifies the committed document.
    * [ask] calls `finish` when the hook ran without an immediate answer. If [ask] throws, the URL is blocked.
@@ -98,7 +104,7 @@ internal class NitroWebViewNavigationDecisions(
       held = null
       if (previous != null && previous.approved && previous.url == url) return true
     }
-    val current = Held(url, page)
+    val current = Held(url, page, reopen)
     val answer =
       Answer { allow ->
         runOnMain {
