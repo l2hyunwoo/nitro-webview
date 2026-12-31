@@ -45,6 +45,11 @@ import kotlin.reflect.jvm.jvmErasure
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HybridNitroWebViewForwardingTest {
+  @Test
+  fun `the generated spec remains the direct superclass`() {
+    assertSame(HybridNitroWebViewSpec::class.java, HybridNitroWebView::class.java.superclass)
+  }
+
   private val views = mutableListOf<HybridNitroWebView>()
 
   @After
