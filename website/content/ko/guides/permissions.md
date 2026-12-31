@@ -52,4 +52,7 @@ iOS에서 두 prop은 WebView를 만들 때만 적용됩니다. 나중에 바꾸
 
 ## 실제 접근 검증 {#verify-real-access}
 
-[예제 앱](https://github.com/l2hyunwoo/nitro-webview/tree/main/example)의 **Camera / microphone / location permissions** 화면에서 확인할 수 있습니다. 먼저 허용한 origin에서 카메라나 마이크가 실제로 켜지는지 보고, 그다음 다른 origin이 차단되는지 보세요. 장치가 없거나 시간이 초과됐거나 `NotReadableError`가 났다는 것만으로는 origin 목록이 제대로 동작하는지 알 수 없습니다.
+[예제 앱](https://github.com/l2hyunwoo/nitro-webview/tree/main/example)의 **Camera / microphone / location permissions** 화면에서 확인할 수 있습니다. Android에서 허용한 origin과 허용하지 않은 origin을 각각 테스트하세요.
+
+- 카메라와 마이크는 허용한 origin에서 실제로 영상이나 소리를 받고, 허용하지 않은 origin에서는 요청이 거부되는지 확인하세요. 장치가 없거나 시간이 초과되거나 `NotReadableError`가 발생한 것만으로는 origin 목록이 제대로 동작하는지 알 수 없습니다.
+- 위치는 허용한 origin에서 좌표를 받고, 허용하지 않은 origin에서는 위치 요청이 거부되는지 확인하세요.

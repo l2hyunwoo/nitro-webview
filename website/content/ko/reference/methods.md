@@ -16,7 +16,7 @@
 | `clearCookies()` | `Promise<void>` | 쿠키 저장소에 있는 모든 사이트의 쿠키를 지웁니다. 저장소를 함께 쓰는 다른 WebView의 쿠키도 사라집니다. |
 | `clearCache()` | `Promise<void>` | 캐시한 파일만 지웁니다. 쿠키와 DOM storage, 방문 기록은 그대로 남습니다. 캐시를 함께 쓰는 다른 WebView에도 영향을 줍니다. Android에서는 앱의 모든 WebView가, iOS에서는 같은 저장소를 쓰는 WebView가 여기에 해당합니다. |
 | `clearHistory()` | `Promise<void>` | Android에서 현재 페이지만 남기고 방문 기록을 지웁니다. iOS에서는 효과가 없습니다. |
-| `requestFocus()` | `Promise<void>` | WebView에 포커스를 줍니다. Promise가 완료되어도 페이지 안의 입력란에는 포커스가 없을 수 있습니다. |
+| `requestFocus()` | `Promise<void>` | WebView에 포커스를 요청합니다. Promise가 완료되어도 WebView나 페이지 안의 입력란이 포커스를 받았다고 보장할 수 없습니다. |
 
 ## 수명과 오류 {#lifecycle-and-failures}
 

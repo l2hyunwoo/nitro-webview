@@ -16,7 +16,7 @@ Call these methods on the [object from `hybridRef`](../start/quick-start.md#capt
 | `clearCookies()` | `Promise<void>` | Delete every cookie in the store, for all sites. Other WebViews that share the store lose their cookies too. |
 | `clearCache()` | `Promise<void>` | Delete only cached files. Cookies, DOM storage, and history stay. Other WebViews that share the cache are affected too: all of them on Android, and those on the same store on iOS. |
 | `clearHistory()` | `Promise<void>` | On Android, delete the history except the current page. No effect on iOS. |
-| `requestFocus()` | `Promise<void>` | Give the WebView focus. An input field in the page may still not have focus when the Promise resolves. |
+| `requestFocus()` | `Promise<void>` | Request focus for the WebView. The Promise can resolve even if neither the WebView nor an input field on the page receives focus. |
 
 ## Lifecycle and failures
 
