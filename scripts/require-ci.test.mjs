@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parse } from 'yaml'
 
+import { findJob, stopReason } from './ci/local.mjs'
+import { isReplaceable, refusal } from './ci/evidence.mjs'
 import {
   githubApi,
   judge,
@@ -223,4 +225,203 @@ test('the required jobs are all jobs of ci.yml', () => {
     [ci.jobs['ci-gate'].name, ci.jobs['report-late-failure'].name],
     ignoredJobs
   )
+})
+
+const queued = {
+  status: 'queued',
+  conclusion: null,
+  runner_name: '',
+  steps: [],
+  created_at: '2026-01-01T00:00:00Z',
+}
+const tenMinutes = Date.parse(queued.created_at) + 600_000
+const running = {
+  ...queued,
+  status: 'in_progress',
+  runner_name: 'mac',
+  started_at: new Date(tenMinutes).toISOString(),
+}
+
+test('only an unassigned queue entry qualifies at ten minutes', () => {
+  assert.equal(isReplaceable(queued, {}, tenMinutes - 1), false)
+  assert.equal(isReplaceable(queued, {}, tenMinutes), true)
+  assert.equal(isReplaceable(running, {}, tenMinutes), false)
+})
+
+for (const [label, change] of Object.entries({
+  'unknown queue time': { created_at: undefined },
+  'unknown status': { status: undefined },
+  'unknown runner': { runner_name: undefined },
+  'runner ID': { runner_id: 42 },
+  'runner name': { runner_name: 'mac' },
+  'missing steps': { steps: undefined },
+  'started steps': { steps: [{}] },
+  'running without a name': { status: 'in_progress' },
+  'failed': { status: 'completed', conclusion: 'failure' },
+  'cancelled without annotation': {
+    status: 'completed',
+    conclusion: 'cancelled',
+  },
+})) {
+  test(`refuses local replacement for ${label}`, () => {
+    assert.equal(isReplaceable({ ...queued, ...change }, {}, tenMinutes), false)
+  })
+}
+
+test('only an unassigned cancellation with a runner annotation qualifies', () => {
+  const job = { ...queued, id: 7, status: 'completed', conclusion: 'cancelled' }
+  const messages = { 7: ['The job was not acquired by Runner'] }
+  assert.equal(isReplaceable(job, messages, tenMinutes - 1), false)
+  assert.equal(isReplaceable(job, messages, tenMinutes), true)
+  assert.equal(
+    isReplaceable({ ...job, runner_id: 1 }, messages, tenMinutes),
+    false
+  )
+})
+
+for (const recheck of [false, true]) {
+  test(`an assigned retry blocks earlier evidence (recheck=${recheck})`, async () => {
+    const state = structuredClone(unacquired)
+    const job = state.jobs.find((each) => each.name === ios)
+    Object.assign(job, running, { id: 42 })
+    state.run.status = 'in_progress'
+    state.run.conclusion = null
+    state.run.run_attempt = 2
+    const api = fakeApi(state)
+    let reads = 0
+    const result = await requireCi(
+      async (path) => {
+        if (path.includes('/attempts/1/'))
+          return { jobs: unacquired.jobs, total_count: unacquired.jobs.length }
+        return api(path)
+      },
+      { repository, sha: state.run.head_sha },
+      {
+        recheck,
+        timeout: 0,
+        now: () => tenMinutes,
+        log: () => {},
+        local: recheck
+          ? undefined
+          : {
+              results: () => {
+                reads++
+                return []
+              },
+            },
+      }
+    )
+    assert.equal(result.state, 'fail')
+    assert.equal(reads, 0)
+  })
+}
+
+test('queue eligibility cannot replace the signature check', () => {
+  assert.equal(refusal({}, {}), 'it is not signed')
+})
+
+test('recheck waits for an assigned iOS job and accepts its GitHub success', async () => {
+  const state = structuredClone(recorded.success)
+  Object.assign(
+    state.jobs.find((job) => job.name === ios),
+    running
+  )
+  state.run.status = 'in_progress'
+  state.run.conclusion = null
+  let clock = tenMinutes
+  const result = await requireCi(
+    fakeApi(state, recorded.success),
+    { repository, sha },
+    {
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms
+      },
+      log: () => {},
+      recheck: true,
+    }
+  )
+  assert.equal(result.state, 'pass')
+  assert.equal(clock, tenMinutes + 60_000)
+})
+
+function localApi(current, { separate = false, failed = false } = {}) {
+  const run = {
+    ...recorded.success.run,
+    id: 2,
+    run_number: 2,
+    run_attempt: separate ? 1 : 2,
+  }
+  const older = { ...run, id: 1, run_number: 1 }
+  const previous = {
+    ...queued,
+    name: ios,
+    id: 7,
+    status: 'completed',
+    conclusion: failed ? 'failure' : 'cancelled',
+  }
+  return async (path) => {
+    if (path.startsWith('compare/')) return { status: 'identical' }
+    if (path.startsWith('actions/workflows/'))
+      return { workflow_runs: separate ? [older, run] : [run] }
+    if (path === 'check-runs/7/annotations')
+      return [{ message: 'The job was not acquired by Runner' }]
+    assert.match(path, /^actions\/runs\/[12]\/attempts\/[12]\/jobs\?/)
+    const latest = path.startsWith(
+      `actions/runs/2/attempts/${run.run_attempt}/`
+    )
+    const jobs = latest
+      ? current
+        ? [{ ...current, name: ios, id: 8 }]
+        : []
+      : [previous]
+    return { jobs, total_count: jobs.length }
+  }
+}
+
+for (const separate of [false, true]) {
+  const source = separate ? 'older run' : 'older attempt'
+  for (const [label, current] of [
+    ['assigned', running],
+    ['missing', undefined],
+    ['newly queued', { ...queued, created_at: new Date().toISOString() }],
+  ]) {
+    test(`local run ignores an ${source} when the latest job is ${label}`, async () => {
+      const { job } = await findJob(localApi(current, { separate }), sha)
+      assert.equal(job, undefined)
+    })
+  }
+  test(`local run selects the eligible latest job over an ${source}`, async () => {
+    const { job } = await findJob(localApi(queued, { separate }), sha)
+    assert.equal(job?.id, 8)
+    assert.equal(job.runId, 2)
+  })
+}
+
+test('local run still refuses an earlier GitHub failure', async () => {
+  await assert.rejects(
+    findJob(localApi(queued, { failed: true }), sha),
+    /GitHub job is failure/
+  )
+})
+
+test('a slot opens only for the same eligible job', async () => {
+  const target = { runId: 2, jobId: 8 }
+  const ready = await findJob(localApi(queued), sha)
+  assert.equal(stopReason(ready, target), undefined)
+  assert.match(stopReason(ready, { ...target, jobId: 7 }), /changed/)
+  assert.match(stopReason(ready, { ...target, runId: 1 }), /changed/)
+  assert.match(
+    stopReason(await findJob(localApi(running), sha), target),
+    /not eligible/
+  )
+  assert.match(stopReason({ done: true }, target), /passed/)
+})
+
+test('local run does not build when CI is absent', async () => {
+  const found = await findJob(
+    async () => ({ status: 'identical', workflow_runs: [] }),
+    sha
+  )
+  assert.match(stopReason(found), /not eligible/)
 })

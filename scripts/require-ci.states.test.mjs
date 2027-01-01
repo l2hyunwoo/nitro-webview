@@ -69,11 +69,7 @@ const jobStates = {
   }),
 }
 const failed = ['failure', 'cancelled', 'skipped', 'cancelled before start']
-const replaceable = [
-  'no runner',
-  'queued 60 min',
-  'running, got a runner after 30 min',
-]
+const replaceable = ['no runner', 'queued 60 min']
 
 const dimensions = {
   ios: [...Object.keys(jobStates), 'missing'],
@@ -187,10 +183,11 @@ function rules(state) {
   const replaced = { 'for latest': ios, 'for earlier': earlierIos }[local]
   const localCounts =
     replaceable.includes(replaced) &&
-    !failed.includes(ios) &&
+    replaceable.includes(ios) &&
     !failed.includes(earlierIos)
   const mayPublish = recheck
-    ? !failed.includes(ios) && !failed.includes(other)
+    ? (ios === 'success' || replaceable.includes(ios)) &&
+      !failed.includes(other)
     : othersPassed && (ios === 'success' || localCounts)
   const mustPublish =
     othersPassed &&

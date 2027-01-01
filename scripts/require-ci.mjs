@@ -5,7 +5,7 @@
 // The script exits 1 when a job failed or was cancelled, or when CI does not finish in time.
 // LOCAL_CI_PUBLIC_KEY lets a signed result from a maintainer's Mac replace the iOS job while
 // that job has no result. A failure on GitHub always wins.
-// --recheck runs right before npm publish and stops only if a job has failed since.
+// --recheck runs right before npm publish and also waits if iOS picked up a runner.
 import { appendFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -14,6 +14,7 @@ import {
   expectedFrom,
   fetchEvidence,
   iosJob,
+  isReplaceable,
   isUnacquired,
   neverStarted,
   refusal,
@@ -89,7 +90,7 @@ export function judge(run, jobs, messages = {}) {
   return pass('Every CI job passed')
 }
 
-async function readAttempt(api, run, attempt) {
+export async function readAttempt(api, run, attempt) {
   // Name the attempt: during a rerun the default list can still hold jobs of the previous one.
   const jobs = []
   for (let page = 1; ; page++) {
@@ -171,6 +172,12 @@ async function check(api, target, { local, recheck, now, log }) {
   if (!run) return judge()
   const latest = await readAttempt(api, run, run.run_attempt)
   let result = judge(run, latest.jobs, latest.messages)
+  if (result.state === 'wait' && (local || recheck)) {
+    const ios = latest.jobs.find((job) => job.name === iosJob)
+    const passed = recheck && ios?.conclusion === 'success'
+    if (!passed && (!ios || !isReplaceable(ios, latest.messages, now())))
+      return { ...result, url: run.html_url }
+  }
   if (result.state === 'wait' && local)
     result = (await judgeLocal(api, runs, latest, local, now(), log)) ?? result
   if (result.state === 'wait' && recheck) {
