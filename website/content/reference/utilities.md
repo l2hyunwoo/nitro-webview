@@ -12,7 +12,7 @@ The package root exports helpers alongside the component. Most apps only need `N
 | `createOriginWhitelistGuard(patterns, handler?)` | Allow only a matching origin, then apply the optional handler |
 | `wrapWithOriginWhitelist(handler, patterns?)` | Wrap a handler with the same origin policy |
 
-The helper accepts `*`, not regular expressions. An empty pattern list blocks all. Invalid URLs do not match. Default ports normalize through the URL parser. These patterns differ from the **exact-origin** message/media lists.
+The helper accepts `*`, not regular expressions. An empty pattern list blocks all. Invalid URLs do not match. The helper removes the default port and the path from the URL, but compares each pattern as written. A pattern such as `https://app.example.com:443` or `https://app.example.com/` matches no URL. These patterns differ from the **exact-origin** message/media lists.
 
 ## Source checks
 

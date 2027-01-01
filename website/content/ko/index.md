@@ -4,7 +4,10 @@ title: React Native WebView 라이브러리
 home:
   title: "Nitro +\nWebView = 🚀"
   lead: 타입이 있는 props, 메서드, 이벤트를 제공하는 iOS·Android WebView입니다. 페이지를 열고, 메시지를 주고받고, 탐색을 제어합니다.
-  install: npm install @nitro-webview/react-native@next
+  install: |-
+    npm install @nitro-webview/react-native@next \
+      react-native-nitro-modules@1.0.0-nightly.145.g8bde43445887 \
+      nitro-core@1.0.0-nightly.145.g8bde43445887
   mascot: { width: 640, height: 510 }
   actions:
     - { text: 설치하기, link: /ko/start/installation }

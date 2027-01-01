@@ -5,6 +5,8 @@
 ## HTTP(S) 다운로드 {#http-s-downloads}
 
 ```tsx
+import { NitroWebView } from '@nitro-webview/react-native'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
   onFileDownload={({ nativeEvent }) => {
@@ -43,4 +45,4 @@ iOS에서 사용하는 카메라·사진 기능의 설명을 추가합니다.
 <string>동영상과 함께 오디오를 녹음합니다.</string>
 ```
 
-Android에서는 라이브러리가 `${applicationId}.nitrowebview.fileprovider` FileProvider를 제공합니다. 선택·촬영 기능과 대상 Android 버전에 맞는 권한을 선언하세요. 촬영에는 `CAMERA`가 필요합니다. 미디어 라이브러리 접근은 `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` 또는 이전 OS의 저장소 권한이 필요할 수 있습니다. [권한 가이드](./permissions.md)를 참고하세요.
+Android에서는 라이브러리가 `${applicationId}.nitrowebview.fileprovider` FileProvider를 제공합니다. 파일 입력은 시스템 선택 창을 띄우고, `capture`가 있으면 카메라 앱도 고를 수 있게 합니다. 카메라나 미디어 권한은 필요 없습니다. 다른 기능 때문에 `CAMERA`를 선언한 앱이라면 사용자가 이 권한을 허용해야 카메라 앱으로 촬영할 수 있습니다. 파일 입력에서는 라이브러리가 이 권한을 요청하지 않습니다. [권한 가이드](./permissions.md)를 참고하세요.

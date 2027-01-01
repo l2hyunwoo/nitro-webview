@@ -8,7 +8,7 @@
 | --- | --- |
 | 성공 | `onLoadStart` → `onLoad` → `onLoadEnd` |
 | 전송 실패 | `onLoadStart` → `onError` → `onLoadEnd` |
-| Main frame HTTP 4xx/5xx | `onLoadStart` → `onHttpError` → `onLoadEnd`. `onLoad` 없음. |
+| Main frame HTTP 4xx/5xx | `onLoadStart` → `onHttpError` → `onLoadEnd`. `onLoad` 없음. Android에서는 `onHttpError`가 `onLoadStart`보다 먼저 올 수 있음. |
 
 `onLoadProgress`는 0~1 추정값입니다. 중간 값이 생략될 수 있고 1이 성공을 뜻하지 않습니다. 종료 로드 이벤트의 `loading`은 `false`입니다.
 

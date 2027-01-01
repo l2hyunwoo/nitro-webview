@@ -75,6 +75,7 @@ export declare class NitroWebView extends View implements NitroWebViewMethods {
   mediaPlaybackRequiresUserAction?: boolean
   allowsInlineMediaPlayback?: boolean
   allowsBackForwardNavigationGestures?: boolean
+  allowFileAccess?: boolean
   thirdPartyCookiesEnabled?: boolean
   sharedCookiesEnabled?: boolean
   injectedJavaScript?: string

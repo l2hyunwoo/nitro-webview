@@ -79,7 +79,7 @@
       }
     },
     "NitroWebView": {
-      "value": "ForwardRefExoticComponent<NitroWebViewProps & ViewProps & { hybridRef?: ((ref: Readonly<Omit<NitroWebView, 'allowedMessageOrigins' | 'mediaCapturePermissionOrigins' | 'geolocationPermissionOrigins' | 'source' | 'defaultHeaders' | 'userAgent' | 'javaScriptEnabled' | 'domStorageEnabled' | 'cacheEnabled' | 'incognito' | 'scrollEnabled' | 'bounces' | 'scalesPageToFit' | 'mediaPlaybackRequiresUserAction' | 'allowsInlineMediaPlayback' | 'allowsBackForwardNavigationGestures' | 'thirdPartyCookiesEnabled' | 'sharedCookiesEnabled' | 'injectedJavaScript' | 'injectedJavaScriptBeforeContentLoaded' | 'onLoadStart' | 'onLoad' | 'onLoadProgress' | 'onLoadEnd' | 'onNavigationStateChange' | 'onMessage' | 'onError' | 'onShouldStartLoadWithRequest' | 'interceptSubframeNavigation' | 'onOpenWindow' | 'onFileDownload' | 'onHttpError' | 'onRenderProcessGone' | 'onScroll' | keyof ViewProps>>) => void) | undefined; } & RefAttributes<ReactNativeElement>>"
+      "value": "ForwardRefExoticComponent<NitroWebViewProps & ViewProps & { hybridRef?: ((ref: Readonly<Omit<NitroWebView, 'allowedMessageOrigins' | 'mediaCapturePermissionOrigins' | 'geolocationPermissionOrigins' | 'source' | 'defaultHeaders' | 'userAgent' | 'javaScriptEnabled' | 'domStorageEnabled' | 'cacheEnabled' | 'incognito' | 'scrollEnabled' | 'bounces' | 'scalesPageToFit' | 'mediaPlaybackRequiresUserAction' | 'allowsInlineMediaPlayback' | 'allowsBackForwardNavigationGestures' | 'allowFileAccess' | 'thirdPartyCookiesEnabled' | 'sharedCookiesEnabled' | 'injectedJavaScript' | 'injectedJavaScriptBeforeContentLoaded' | 'onLoadStart' | 'onLoad' | 'onLoadProgress' | 'onLoadEnd' | 'onNavigationStateChange' | 'onMessage' | 'onError' | 'onShouldStartLoadWithRequest' | 'interceptSubframeNavigation' | 'onOpenWindow' | 'onFileDownload' | 'onHttpError' | 'onRenderProcessGone' | 'onScroll' | keyof ViewProps>>) => void) | undefined; } & RefAttributes<ReactNativeElement>>"
     },
     "NitroWebViewErrorEvent": {
       "typeOnly": true,
@@ -191,6 +191,7 @@
           "onShouldStartLoadWithRequest": "property?: OnShouldStartLoadWithRequest | undefined"
         },
         "properties": {
+          "allowFileAccess": "?: boolean | undefined",
           "allowedMessageOrigins": "?: string[] | undefined",
           "allowsBackForwardNavigationGestures": "?: boolean | undefined",
           "allowsInlineMediaPlayback": "?: boolean | undefined",
