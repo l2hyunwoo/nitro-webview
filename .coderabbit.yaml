@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
 # CodeRabbit reads this file from the branch of the pull request, or from the base for a fork.
-# Pull requests to `next` are reviewed only on request: comment `@coderabbitai review`.
+# If CodeRabbit settings exclude `next` from automatic reviews, comment `@coderabbitai review`.
 # Keep it the same on `main` (0.x) and `next` (1.x).
 
 language: "en-US"
@@ -14,7 +14,7 @@ tone_instructions: >-
 
 reviews:
   profile: "chill"
-  # Reviews are advice. They never block or approve a merge.
+  # Repository rules determine whether a review blocks merging. Auto-approval is disabled here.
   auto_approvals:
     enabled: false
 
@@ -46,8 +46,9 @@ reviews:
           Check a `source` change during a load, a reload, and a redirect.
         - Events: each page that starts gets its end event once, in the documented order, also
           after an error or a cancel.
-        - Threads: WebView and WKWebView calls run on the main thread. The code must not block the
-          main thread for a JavaScript answer, because in NitroUI JavaScript runs on that thread.
+        - Threads: WebView and WKWebView calls run on the main thread. In NitroUI, JavaScript
+          runs there too, so never block that thread waiting for a JavaScript answer.
+          React Native on Android allows a nominal 250 ms wait for a navigation decision.
         - Old Android WebViews: code behind a `WebViewFeature` check needs a fallback, or a
           documented limit, for WebViews without the feature.
         - Props: a prop that goes back to `undefined` returns to its default. A prop that applies
@@ -56,11 +57,13 @@ reviews:
 
     - path: "packages/**"
       instructions: |
-        `packages/core` is the source. `scripts/materialize.mjs` copies it into
-        `packages/react-native` and `packages/nitro-ui`, and CI compares the copies.
-        - Comment on the file in `packages/core`, not on its copies.
-        - The `hostOwned` files in that script are not copies. The same prop, event or method must
-          behave the same in both packages, or the reference must state the difference.
+        `scripts/materialize.mjs` copies only `src`, `ios` and `android/src/main/java` from
+        `packages/core` into `packages/react-native` and `packages/nitro-ui`. CI compares the copies.
+        - For copied files, comment once on the source in `packages/core`.
+        - Review `hostOwned` files and files outside the shared directories directly in each host
+          package. These include independent `bin`, `skills` and package configuration files.
+        - The same prop, event or method must behave the same in both packages, or the reference
+          must state the difference.
 
     - path: "{src,packages/*/src}/**"
       instructions: |
