@@ -1388,8 +1388,17 @@ export function RegressionVerificationScreen({
           if (Platform.OS === 'android') {
             const seed = await mount('/window-seed');
             await ready(seed);
+            const same = await mount('/window-same');
+            await ready(same);
+            const control = (await records()).filter(item => item.path === '/window-same');
+            check(
+              control.length === 1 &&
+                control[0]?.cookieNames.includes('window-strict') &&
+                control[0].cookieNames.includes('window-lax'),
+              'same-site control must send both cookies',
+            );
             for (const [label, path] of [
-              ['Navigate', '/link-cross'],
+              ['Open link', '/link-cross'],
               ['Open blank', '/popup-cross'],
             ] as const) {
               const cross = create(

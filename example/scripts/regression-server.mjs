@@ -8,6 +8,7 @@ const tapLabels = new Set([
   'Download HTTP',
   'Download blob',
   'Open blank',
+  'Open link',
   'Open script',
   'Upload fixture',
   'Capture fixture',
@@ -235,7 +236,7 @@ export function createRegressionServer() {
     const featureMarkup =
       {
         '/download-fixture': `<a href="/attachment${query}">Download HTTP</a><button onclick="downloadBlob()">Download blob</button>`,
-        '/window-cross': `<a href="http://127.0.0.1:8098/popup-cross${query}" target="_blank">Open blank</a><a href="http://127.0.0.1:8098/link-cross${query}">Navigate</a>`,
+        '/window-cross': `<a href="http://127.0.0.1:8098/popup-cross${query}" target="_blank">Open blank</a><a href="http://127.0.0.1:8098/link-cross${query}">Open link</a>`,
         '/window-fixture': `<a href="/popup-blank${query}" target="_blank">Open blank</a><button onclick="window.open('/popup-script${query}','_blank')">Open script</button>`,
         '/upload-fixture': `<label>Upload fixture<input id="upload" type="file" accept="text/plain"></label><label>Capture fixture<input id="capture" type="file" accept="image/*" capture="environment"></label>`,
         '/fullscreen-fixture': `<video id="video" playsinline loop preload="auto" src="/fixture.mp4${query}"></video><button onclick="prepareVideo()">Prepare video</button><button onclick="fullscreen()">Fullscreen</button>`,
