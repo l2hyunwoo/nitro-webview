@@ -34,7 +34,9 @@ class HybridNitroWebView private constructor(
    * Host services from NitroUI. The Activity is looked up on every call:
    * NitroUI replaces it when it recreates the Activity.
    */
-  private class Host : WebViewEngineHost, AutoCloseable {
+  private class Host :
+    WebViewEngineHost,
+    AutoCloseable {
     val engine = WebViewEngine(AndroidHost.context, this)
     private val launchers = mutableListOf<ActivityResultLauncher<*>>()
 
