@@ -133,6 +133,20 @@ class HybridNitroWebViewForwardingTest {
   }
 
   @Test
+  fun `dropping a view releases every event callback held by the adapter`() {
+    val hybrid = newView()
+    val events = specProperties.filter { it.name.startsWith("on") && it.name != HOOK }
+    for (property in events) {
+      assertNotNull(forwarded(hybrid, property, Callback.native { _: Any -> }))
+    }
+    hybrid.onDropView()
+    for (property in events) {
+      assertNull(property.name, property.get(hybrid))
+      assertNull(property.name, snapshot(engineOf(hybrid))[property.name])
+    }
+  }
+
+  @Test
   fun `navigation hook reaches the engine until the view is dropped`() {
     val hybrid = newView()
     val hook = Callback.native { _: Any, _: Any -> }

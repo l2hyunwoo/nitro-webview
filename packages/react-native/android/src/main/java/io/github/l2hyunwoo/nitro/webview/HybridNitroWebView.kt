@@ -106,6 +106,19 @@ class HybridNitroWebView(
   }
 
   override fun onDropView() {
+    // A JS callback can capture a ref back to this adapter, even after engine teardown.
+    onLoadStart = null
+    onLoad = null
+    onLoadProgress = null
+    onLoadEnd = null
+    onNavigationStateChange = null
+    onMessage = null
+    onError = null
+    onOpenWindow = null
+    onFileDownload = null
+    onHttpError = null
+    onRenderProcessGone = null
+    onScroll = null
     onShouldStartLoadWithRequest = null
     engine.destroy()
   }

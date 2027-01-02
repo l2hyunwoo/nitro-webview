@@ -6,6 +6,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.RuntimeResources
 import com.margelo.nitro.core.callSync
 import com.margelo.nitro.core.invoke
 import com.margelo.nitro.renderer.AndroidHost
@@ -33,9 +34,18 @@ class HybridNitroWebView private constructor(
    * Host services from NitroUI. The Activity is looked up on every call:
    * NitroUI replaces it when it recreates the Activity.
    */
-  private class Host : WebViewEngineHost {
+  private class Host : WebViewEngineHost, AutoCloseable {
     val engine = WebViewEngine(AndroidHost.context, this)
     private val launchers = mutableListOf<ActivityResultLauncher<*>>()
+
+    init {
+      // Runtime shutdown can skip the JS unmount that normally drops the view.
+      RuntimeResources.register(this)
+    }
+
+    override fun close() {
+      engine.destroy()
+    }
 
     override fun currentActivity(): Activity? = runCatching { AndroidHost.activity }.getOrNull()
 
@@ -62,6 +72,7 @@ class HybridNitroWebView private constructor(
     }
 
     override fun onDestroyed() {
+      RuntimeResources.unregister(this)
       launchers.forEach { it.unregister() }
       launchers.clear()
     }
