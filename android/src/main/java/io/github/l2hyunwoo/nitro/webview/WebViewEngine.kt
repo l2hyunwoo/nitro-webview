@@ -411,7 +411,7 @@ class WebViewEngine(
     set(value) {
       field = value
       // Let Chromium navigate in place with the original initiator, cookies and referrer.
-      postIfAvailable { view.settings.setSupportMultipleWindows(onOpenWindow != null) }
+      if (!destroyed) postIfAvailable { view.settings.setSupportMultipleWindows(onOpenWindow != null) }
     }
 
   init {
