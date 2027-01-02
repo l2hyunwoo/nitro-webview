@@ -236,11 +236,11 @@ const result = (platform = 'ios') => ({
 });
 
 test('accepts completed production result schema', () => {
-  assert.equal(validateRegressionResults(result(), 'ios'), 36);
-  assert.equal(validateRegressionResults(result('android'), 'android'), 41);
+  assert.equal(validateRegressionResults(result(), 'ios'), 37);
+  assert.equal(validateRegressionResults(result('android'), 'android'), 42);
 });
 
-test('iOS core requires an explicit profile and all 32 cases', () => {
+test('iOS core requires an explicit profile and all 33 cases', () => {
   const uiCases = [
     'window-open-parent-unchanged',
     'background-resume',
@@ -252,7 +252,7 @@ test('iOS core requires an explicit profile and all 32 cases', () => {
     profile: 'ios-core',
     cases: result().cases.filter(item => !uiCases.includes(item.name)),
   };
-  assert.equal(validateRegressionResults(core, 'ios', 'ios-core'), 32);
+  assert.equal(validateRegressionResults(core, 'ios', 'ios-core'), 33);
   assert.throws(
     () => validateRegressionResults(core, 'ios'),
     /profile mismatch/,

@@ -49,6 +49,7 @@ type RequestRecord = {
   method: string;
   body: string;
   cookieNames: string[];
+  fromWindowPage: boolean;
   authorizationMatches: boolean;
   authorizationCount: number;
 };
@@ -93,6 +94,7 @@ type Observation = {
   messageEvents: MessageRecord[];
   downloads: FileDownloadEvent['nativeEvent'][];
   windows: string[];
+  opensWindowsInPlace?: boolean;
   errors: NitroWebViewErrorEvent['nativeEvent'][];
   httpStatuses: number[];
   states: WebViewNavigationState[];
@@ -1352,6 +1354,79 @@ export function RegressionVerificationScreen({
         },
       ],
       [
+        'window-open-in-place',
+        async () => {
+          const view = create({ uri: url('/window-fixture') }, {}, request =>
+            Promise.resolve(!request.url.includes('/popup-script')),
+          );
+          view.opensWindowsInPlace = true;
+          await show([view]);
+          await ready(view);
+          const asked = (path: string) =>
+            view.decisions.filter(value => value === url(path)).length;
+          const requested = async (path: string) =>
+            (await records()).filter(item => item.path === path).length;
+          await interact('tap', 'Open script');
+          await until(() => asked('/popup-script') > 0, 'blocked popup hook');
+          await delay(650);
+          check(
+            (await evaluate(view, 'location.pathname')) === '/window-fixture',
+            'blocked popup replaced its parent',
+          );
+          check(
+            asked('/popup-script') === 1 &&
+              (await requested('/popup-script')) === 0,
+            `blocked popup hook calls: ${asked('/popup-script')}`,
+          );
+          await interact('tap', 'Open blank');
+          await ready(view, '/popup-blank');
+          check(
+            asked('/popup-blank') === 1 &&
+              (await requested('/popup-blank')) === 1,
+            `allowed popup hook calls: ${asked('/popup-blank')}`,
+          );
+          if (Platform.OS === 'android') {
+            const seed = await mount('/window-seed');
+            await ready(seed);
+            const same = await mount('/window-same');
+            await ready(same);
+            const control = (await records()).filter(item => item.path === '/window-same');
+            check(
+              control.length === 1 &&
+                control[0]?.cookieNames.includes('window-strict') &&
+                control[0].cookieNames.includes('window-lax'),
+              'same-site control must send both cookies',
+            );
+            for (const [label, path] of [
+              ['Open link', '/link-cross'],
+              ['Open blank', '/popup-cross'],
+            ] as const) {
+              const cross = create(
+                { uri: `http://localhost:8098/window-cross${query()}` },
+                {},
+                async () => true,
+              );
+              cross.opensWindowsInPlace = true;
+              await show([cross]);
+              await ready(cross);
+              await interact('tap', label);
+              await ready(cross, path);
+              const hits = (await records()).filter(item => item.path === path);
+              check(
+                hits.length === 1 &&
+                  hits[0]?.fromWindowPage &&
+                  hits[0].cookieNames.includes('window-lax') &&
+                  !hits[0].cookieNames.includes('window-strict') &&
+                  cross.decisions.filter(value => value === url(path))
+                    .length === 1,
+                `${path} expected a single page navigation: ${JSON.stringify(hits)}`,
+              );
+            }
+          }
+          return 'without onOpenWindow, the hook ran once per popup; the blocked one sent no request and the allowed one opened in place';
+        },
+      ],
+      [
         'background-resume',
         async () => {
           const view = await mount('/lifecycle');
@@ -2454,9 +2529,13 @@ export function RegressionVerificationScreen({
               onFileDownload={(event: FileDownloadEvent) => {
                 view.downloads.push(event.nativeEvent);
               }}
-              onOpenWindow={(event: OpenWindowEvent) => {
-                view.windows.push(event.nativeEvent.url);
-              }}
+              onOpenWindow={
+                view.opensWindowsInPlace
+                  ? undefined
+                  : (event: OpenWindowEvent) => {
+                      view.windows.push(event.nativeEvent.url);
+                    }
+              }
               onRenderProcessGone={(
                 event: NitroWebViewRenderProcessGoneEvent,
               ) => {

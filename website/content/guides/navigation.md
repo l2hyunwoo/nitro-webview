@@ -45,7 +45,7 @@ Navigation helpers are not a complete network security boundary. Configure messa
 
 `target="_blank"` and `window.open()` surface through `onOpenWindow`. No second native WebView is created.
 
-Without a handler, iOS loads the destination in the current view, and Android opens nothing. With a handler, the fallback is suppressed. To load in place, update `source`. The callback's return value has no effect.
+Without `onOpenWindow`, both iOS and Android open the destination in the current view. If you set `onOpenWindow`, the page stays put and your handler gets the URL. To load it in the current view, update `source`. The callback's return value has no effect.
 
 The URL comes from the page and can come from an iframe of another site. Check it before you use it, also when you load it in the same view:
 

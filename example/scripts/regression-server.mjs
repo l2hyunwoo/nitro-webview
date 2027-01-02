@@ -8,6 +8,7 @@ const tapLabels = new Set([
   'Download HTTP',
   'Download blob',
   'Open blank',
+  'Open link',
   'Open script',
   'Upload fixture',
   'Capture fixture',
@@ -139,6 +140,7 @@ export function createRegressionServer() {
       method: req.method,
       body,
       cookieNames,
+      fromWindowPage: req.headers.referer === 'http://localhost:8098/',
       authorizationMatches: req.headers.authorization === 'fixture-request',
       authorizationCount,
     });
@@ -188,6 +190,12 @@ export function createRegressionServer() {
       res.writeHead(200, { ...headers, 'content-length': bytes.length });
       return res.end(bytes);
     }
+    if (url.pathname === '/window-seed') {
+      res.setHeader('set-cookie', [
+        'window-strict=1; Path=/; SameSite=Strict',
+        'window-lax=1; Path=/; SameSite=Lax',
+      ]);
+    }
     if (url.pathname === '/seed') {
       res.setHeader(
         'set-cookie',
@@ -228,6 +236,7 @@ export function createRegressionServer() {
     const featureMarkup =
       {
         '/download-fixture': `<a href="/attachment${query}">Download HTTP</a><button onclick="downloadBlob()">Download blob</button>`,
+        '/window-cross': `<a href="http://127.0.0.1:8098/popup-cross${query}" target="_blank">Open blank</a><a href="http://127.0.0.1:8098/link-cross${query}">Open link</a>`,
         '/window-fixture': `<a href="/popup-blank${query}" target="_blank">Open blank</a><button onclick="window.open('/popup-script${query}','_blank')">Open script</button>`,
         '/upload-fixture': `<label>Upload fixture<input id="upload" type="file" accept="text/plain"></label><label>Capture fixture<input id="capture" type="file" accept="image/*" capture="environment"></label>`,
         '/fullscreen-fixture': `<video id="video" playsinline loop preload="auto" src="/fixture.mp4${query}"></video><button onclick="prepareVideo()">Prepare video</button><button onclick="fullscreen()">Fullscreen</button>`,

@@ -489,8 +489,7 @@ export interface NitroWebViewProps extends HybridViewProps {
    *   - iOS: the request is loaded in the current WebView (a `_blank`
    *     link's new-window request collapses into an in-place navigation);
    *     no second `WKWebView` is created.
-   *   - Android: `onCreateWindow` loads the destination in the current
-   *     WebView.
+   *   - Android: WebView handles the navigation in place, like a regular link.
    *
    * When the prop IS set, the in-place fallback is suppressed on both
    * platforms — the event fires and nothing loads unless JS acts. The

@@ -404,10 +404,15 @@ class WebViewEngine(
    * Fired when the page requests a new window (`window.open` /
    * `target=_blank`), surfaced via [NitroWebChromeClient.onCreateWindow].
    * When set, the destination URL is delivered to JS and the WebView does
-   * NOT load it. When unset, [NitroWebChromeClient] loads the URL in-place
-   * in this WebView (react-native-webview default).
+   * NOT load it. When unset, the URL goes through [onShouldStartLoadWithRequest]
+   * and loads in this WebView (react-native-webview default).
    */
   var onOpenWindow: ((event: OpenWindowEvent) -> Unit)? = null
+    set(value) {
+      field = value
+      // Let Chromium navigate in place with the original initiator, cookies and referrer.
+      if (!destroyed) postIfAvailable { view.settings.setSupportMultipleWindows(onOpenWindow != null) }
+    }
 
   init {
     installWebViewClients()
@@ -418,8 +423,6 @@ class WebViewEngine(
   }
 
   private fun installWebViewClients() {
-    // WebView only reports window.open when multiple-window support is enabled.
-    view.settings.setSupportMultipleWindows(true)
     view.webViewClient = ClientImpl()
     bindLoadProgressEvents()
     view.webChromeClient = webChromeClient
