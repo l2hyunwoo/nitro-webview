@@ -74,6 +74,20 @@ class NitroWebViewNavigationDecisionsTest {
 
   private fun reopened(): String? = shadow.lastEvaluatedJavascript
 
+  private val bridge
+    get() = shadow.getJavascriptInterface("ReactNativeHistoryShimNative") as WebViewEngine.HistoryShimInterface
+
+  private fun retryId() = reopened()!!.substringAfter("})(\"").substringBefore("\"")
+
+  private fun assertRetry(
+    pageId: Int = 0,
+    origin: String = """location.origin==="https:\/\/page.test"""",
+  ) {
+    val script = reopened()!!
+    assertTrue(script, script.contains("window.__nitroPageId!==$pageId || !($origin)"))
+    assertTrue(script, script.contains(""""${retryId()}", "https:\/\/next.test\/", window.ReactNativeHistoryShimNative"""))
+  }
+
   @Before
   fun setUp() {
     view.loadUrl(PAGE)
@@ -109,16 +123,80 @@ class NitroWebViewNavigationDecisionsTest {
   }
 
   @Test
+  fun `a separate same URL request cannot consume a queued approval`() {
+    assertFalse(navigate(NEXT))
+    answers.single()(true)
+    idle()
+    assertFalse("the retry script has not started", navigate(NEXT))
+    assertEquals(2, answers.size)
+  }
+
+  @Test
+  fun `the newest same URL request supersedes an earlier pending answer`() {
+    assertFalse(navigate(NEXT))
+    assertFalse(navigate(NEXT))
+    answers[1](false)
+    answers[0](true)
+    idle()
+    assertNull(reopened())
+  }
+
+  @Test
   fun `a late allow reopens from the page once and does not ask again`() {
     assertFalse(navigate(NEXT))
     assertNull(reopened())
     answers.single()(true)
     idle()
-    assertEquals(REOPEN, reopened())
+    assertRetry()
     assertEquals(PAGE, shadow.lastLoadedUrl)
+    assertTrue(bridge.startRetry(retryId()))
     assertTrue(navigate(NEXT))
     assertEquals(1, answers.size)
     assertFalse("the approval is used once", navigate(NEXT))
+    assertEquals(2, answers.size)
+  }
+
+  @Test
+  fun `a cancelled retry cannot authorize a nested navigation to the same URL`() {
+    assertFalse(navigate(NEXT))
+    answers.single()(true)
+    idle()
+    val id = retryId()
+    assertTrue(bridge.startRetry(id))
+    bridge.cancelRetry(id)
+    assertFalse(bridge.startRetry(id))
+    assertFalse(navigate(NEXT))
+    assertEquals(2, answers.size)
+    answers.last()(true)
+    idle()
+    bridge.cancelRetry(id)
+    assertFalse(bridge.startRetry(id))
+    assertTrue(bridge.startRetry(retryId()))
+    assertTrue(navigate(NEXT))
+    assertEquals(2, answers.size)
+  }
+
+  @Test
+  fun `script completion retires only its own unconsumed retry`() {
+    val decisions = NitroWebViewNavigationDecisions { it() }
+    val ids = mutableListOf<String>()
+
+    fun request() =
+      decisions.decide(NEXT, true, PAGE, { resolve, finish ->
+        answers += resolve
+        finish()
+      }, { ids += it })
+
+    assertFalse(request())
+    answers.single()(true)
+    val first = ids.single()
+    assertTrue(decisions.startRetry(first))
+    decisions.scriptFinished(first, waitingForPage = false)
+    assertFalse(request())
+    answers.last()(true)
+    decisions.scriptFinished(first, waitingForPage = false)
+    assertTrue(decisions.startRetry(ids.last()))
+    assertTrue(request())
     assertEquals(2, answers.size)
   }
 
@@ -141,6 +219,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     answers[0](true)
     idle()
+    assertTrue(bridge.startRetry(retryId()))
     assertFalse(navigate(OTHER))
     assertFalse(navigate(NEXT))
     assertEquals(3, answers.size)
@@ -184,7 +263,7 @@ class NitroWebViewNavigationDecisionsTest {
     view.webViewClient.onPageStarted(view, PAGE, null)
     answers.single()(true)
     idle()
-    assertEquals(REOPEN.replace("===0", "===1"), reopened())
+    assertRetry(1)
   }
 
   @Test
@@ -192,9 +271,10 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     answers.single()(true)
     idle()
-    assertEquals("the page has no ID yet and ignores this", REOPEN, reopened())
+    assertRetry()
     view.webViewClient.onPageStarted(view, PAGE, null)
-    assertEquals(REOPEN.replace("===0", "===1"), reopened())
+    assertRetry(1)
+    assertTrue(bridge.startRetry(retryId()))
     assertTrue(navigate(NEXT))
     assertEquals(1, answers.size)
   }
@@ -206,7 +286,7 @@ class NitroWebViewNavigationDecisionsTest {
     shadow.pushEntryToHistory(OTHER)
     answers.single()(true)
     idle()
-    assertEquals("only the asking page has this ID", REOPEN.replace("===0", "===1"), reopened())
+    assertRetry(1)
     view.webViewClient.onPageStarted(view, OTHER, null)
     assertFalse("the new page is not asked to navigate", reopened()!!.contains("location.href="))
     assertFalse("the approval is gone", navigate(NEXT))
@@ -250,7 +330,7 @@ class NitroWebViewNavigationDecisionsTest {
     engine.onShouldStartLoadWithRequest = { _, resolve, _ -> resolve(false) }
     answers[0](true)
     idle()
-    assertEquals(REOPEN, reopened())
+    assertRetry()
   }
 
   @Test
@@ -273,7 +353,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertNull(reopened())
     answers[0](true)
     idle()
-    assertEquals(REOPEN, reopened())
+    assertRetry()
   }
 
   @Test
@@ -292,7 +372,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT, redirect = true))
     answers[0](true)
     idle()
-    assertEquals("started by the page", REOPEN, reopened())
+    assertRetry()
     engine.stopLoading()
     idle()
 
@@ -309,7 +389,7 @@ class NitroWebViewNavigationDecisionsTest {
     assertFalse(navigate(NEXT))
     answers.single()(true)
     idle()
-    assertEquals("""if(window.__nitroPageId===0&&$NOT_WEB)$OPEN_NEXT""", reopened())
+    assertRetry(origin = NOT_WEB)
   }
 
   @Test
@@ -322,7 +402,7 @@ class NitroWebViewNavigationDecisionsTest {
     answers.single()(true)
     idle()
     val base = """location.origin==="https:\/\/base.test""""
-    assertEquals("""if(window.__nitroPageId===0&&($NOT_WEB||$base))$OPEN_NEXT""", reopened())
+    assertRetry(origin = "($NOT_WEB||$base)")
   }
 
   @Test
@@ -343,14 +423,9 @@ class NitroWebViewNavigationDecisionsTest {
 
   private companion object {
     const val NOT_WEB = """location.protocol!=="http:"&&location.protocol!=="https:""""
-    const val OPEN_NEXT = """location.href="https:\/\/next.test\/""""
     const val PAGE = "https://page.test/"
     const val NEXT = "https://next.test/"
 
-    // JSONObject.quote escapes slashes; JavaScript reads the same URL.
-    const val REOPEN =
-      """if(window.__nitroPageId===0&&location.origin==="https:\/\/page.test")""" +
-        """location.href="https:\/\/next.test\/""""
     const val OTHER = "https://other.test/"
   }
 }

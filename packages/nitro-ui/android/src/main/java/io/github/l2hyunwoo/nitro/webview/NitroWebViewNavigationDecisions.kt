@@ -1,13 +1,15 @@
 package io.github.l2hyunwoo.nitro.webview
 
+import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Decides whether WebView can load a URL. WebView needs the answer synchronously, so this waits
  * only for JavaScript to run the hook once. A navigation without an answer by then is canceled
  * and reopened if the hook allows it later. A held navigation has no timeout, like on iOS.
  *
- * Call it on the main thread. [runOnMain] must keep the order of its actions.
+ * Call it on the main thread except for [startRetry] and [cancelRetry]. [runOnMain] must keep the order of its actions.
  */
 internal class NitroWebViewNavigationDecisions(
   private val runOnMain: (action: () -> Unit) -> Unit,
@@ -15,10 +17,15 @@ internal class NitroWebViewNavigationDecisions(
   private class Held(
     val url: String,
     val page: Any?,
-    val reopen: () -> Unit,
-  ) {
-    var approved = false
-  }
+    val reopen: (String) -> Unit,
+  )
+
+  private enum class Phase { QUEUED, STARTED, CANCELLED }
+
+  private data class Retry(
+    val id: String = UUID.randomUUID().toString(),
+    val phase: Phase = Phase.QUEUED,
+  )
 
   /** Collects the answer. JavaScript can answer on another thread. */
   private class Answer(
@@ -69,8 +76,30 @@ internal class NitroWebViewNavigationDecisions(
 
   private var held: Held? = null
 
+  private val retry = AtomicReference<Retry?>()
+
+  // The JavaBridge thread reports dispatch and cancellation before WebView asks on the UI thread.
+  fun startRetry(id: String?): Boolean {
+    val current = retry.get() ?: return false
+    return current.id == id && current.phase == Phase.QUEUED &&
+      retry.compareAndSet(current, current.copy(phase = Phase.STARTED))
+  }
+
+  fun cancelRetry(id: String?) {
+    val current = retry.get() ?: return
+    if (current.id == id) retry.compareAndSet(current, current.copy(phase = Phase.CANCELLED))
+  }
+
+  fun scriptFinished(
+    id: String,
+    waitingForPage: Boolean,
+  ) {
+    if (retry.get()?.id == id && !waitingForPage) cancel()
+  }
+
   /** Drops the held navigation, so a later answer has no effect. */
   fun cancel() {
+    retry.set(null)
     held = null
   }
 
@@ -82,7 +111,16 @@ internal class NitroWebViewNavigationDecisions(
 
   /** The asking page ignores [decide]'s `reopen` until its start is reported, so this runs it again. */
   fun retryApproved() {
-    held?.takeIf { it.approved }?.reopen?.invoke()
+    val current = retry.get() ?: return
+    if (current.phase == Phase.QUEUED) held?.let { reopen(it, current) }
+  }
+
+  private fun reopen(
+    current: Held,
+    previous: Retry? = null,
+  ) {
+    val attempt = Retry()
+    if (retry.compareAndSet(previous, attempt)) current.reopen(attempt.id)
   }
 
   /**
@@ -96,13 +134,14 @@ internal class NitroWebViewNavigationDecisions(
     isMainFrame: Boolean,
     page: Any?,
     ask: (resolve: (allow: Boolean?) -> Unit, finish: () -> Unit) -> Unit,
-    reopen: () -> Unit,
+    reopen: (String) -> Unit,
     timeoutMs: Long = MAX_WAIT_MS,
   ): Boolean {
     if (isMainFrame) {
       val previous = held
       held = null
-      if (previous != null && previous.approved && previous.url == url) return true
+      val attempt = retry.getAndSet(null)
+      if (attempt?.phase == Phase.STARTED && previous?.url == url) return true
     }
     val current = Held(url, page, reopen)
     val answer =
@@ -110,8 +149,7 @@ internal class NitroWebViewNavigationDecisions(
         runOnMain {
           if (held === current) {
             if (allow) {
-              current.approved = true
-              reopen()
+              reopen(current)
             } else {
               held = null
             }
