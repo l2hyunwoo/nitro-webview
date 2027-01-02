@@ -329,6 +329,52 @@ export async function runEvents(
     }
   )
   await check(
+    'effect:androidCancelledRetry',
+    async () => {
+      if (!(await evaluate('!!window.navigation'))) return
+      const stop = `${SERVER}/nav/stop-propagation`
+      await evaluate(
+        `navigation.addEventListener('navigate', e => e.stopImmediatePropagation(), true), 1`
+      )
+      decide = () => (asked(stop) === 1 ? sleep(350).then(() => true) : false)
+      try {
+        await navigate(stop)
+        await sleep(1000)
+        if (asked(stop) !== 1 || !(await opened('/nav/stop-propagation')))
+          throw new Error(`stop propagation: asked ${asked(stop)} times`)
+      } finally {
+        decide = answer
+      }
+      for (const mode of ['nested', 'microtask']) {
+        const url = `${SERVER}/nav/retry-${mode}`
+        decide = () => (asked(url) === 1 ? sleep(350).then(() => true) : false)
+        try {
+          await evaluate(`(function () {
+            var count = 0
+            navigation.addEventListener('navigate', function cancel(event) {
+              if (event.destination.url !== '${url}' || ++count !== 2) return
+              navigation.removeEventListener('navigate', cancel)
+              event.preventDefault()
+              function again() { location.href = '${url}' }
+              if ('${mode}' === 'nested') again()
+              else queueMicrotask(again)
+            })
+            location.href = '${url}'
+            return 1
+          })()`)
+          await sleep(1000)
+          if (asked(url) !== 2 || (await requests()).includes(url))
+            throw new Error(
+              `${mode}: asked ${asked(url)} times, expected two decisions and no request`
+            )
+        } finally {
+          decide = answer
+        }
+      }
+    },
+    () => true
+  )
+  await check(
     'effect:unansweredNavigation',
     () => expectBlocked(`${SERVER}/nav/unanswered`),
     () => true

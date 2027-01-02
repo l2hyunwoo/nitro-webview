@@ -357,6 +357,7 @@ class WebViewEngine(
    * `DOCUMENT_START_SCRIPT` feature — those use [injectStartScripts] instead.
    */
   private var documentStartScriptHandler: androidx.webkit.ScriptHandler? = null
+  private var retryScriptHandler: androidx.webkit.ScriptHandler? = null
 
   var onLoadStart: ((event: WebViewLoadEvent) -> Unit)? = null
   private var loadActive = false
@@ -422,6 +423,9 @@ class WebViewEngine(
   init {
     installWebViewClients()
     installJavaScriptInterfaces()
+    if (supportsDocumentStartScript) {
+      retryScriptHandler = WebViewCompat.addDocumentStartJavaScript(view, RETRY_SCRIPT, setOf("*"))
+    }
     bindOpenWindowEvents()
     view.setDownloadListener(DownloadListenerImpl())
     bindScrollEvents()
@@ -608,7 +612,8 @@ class WebViewEngine(
    * change and when the page finishes; window flags make each script run once per page.
    */
   private fun injectStartScripts() {
-    view.evaluateJavascript("window.__nitroPageId=$pageId;\n$HISTORY_SHIM_SCRIPT", null)
+    val retry = if (supportsDocumentStartScript) "" else RETRY_SCRIPT
+    view.evaluateJavascript("window.__nitroPageId=$pageId;\n$retry\n$HISTORY_SHIM_SCRIPT", null)
     val before = injectedJavaScriptBeforeContentLoaded
     if (supportsDocumentStartScript || before.isNullOrEmpty()) return
     view.evaluateJavascript(
@@ -667,6 +672,8 @@ class WebViewEngine(
     cancelBlobDownload("abort", report = false)
     evaluator.dispose(destroyedViewException())
     webChromeClient.dispose()
+    retryScriptHandler?.remove()
+    retryScriptHandler = null
     documentStartScriptHandler?.remove()
     documentStartScriptHandler = null
   }
@@ -1069,7 +1076,7 @@ class WebViewEngine(
       isMainFrame = request.isForMainFrame,
       page = page,
       ask = { resolve, finish -> hook(payload, resolve, finish) },
-      reopen = { reopenNavigation(payload.url, page, startedByApp) },
+      reopen = { reopenNavigation(payload.url, page, startedByApp, it) },
     )
   }
 
@@ -1088,6 +1095,7 @@ class WebViewEngine(
     url: String,
     page: Pair<Int, String?>,
     startedByApp: Boolean,
+    retryId: String,
   ) {
     if (NitroWebViewSourceHandler.isJavaScriptUrl(url)) return navigationDecisions.cancel()
     if (startedByApp || !view.settings.javaScriptEnabled) {
@@ -1096,9 +1104,15 @@ class WebViewEngine(
     } else {
       val fromAskingSite = originCondition(webOrigin(page.second), htmlSourceOrigin(page.second))
       view.evaluateJavascript(
-        "if(window.__nitroPageId===$pageId&&$fromAskingSite)location.href=${encodeJsStringLiteral(url)}",
-        null,
-      )
+        """
+        (function(id, url, bridge) {
+          if (window.__nitroPageId!==$pageId || !($fromAskingSite)) return false;
+          if (window.__nitroRetry) window.__nitroRetry(id, url);
+          else if (bridge.startRetry(id)) location.href=url;
+          return true;
+        })("$retryId", ${encodeJsStringLiteral(url)}, window.$HISTORY_SHIM_NAME)
+        """.trimIndent(),
+      ) { result -> navigationDecisions.scriptFinished(retryId, waitingForPage = result == "false") }
     }
   }
 
@@ -1163,7 +1177,13 @@ class WebViewEngine(
    * be vetoed). The nav-type is advisory; the fresh URL is read live from
    * `view.url` in [snapshotNavigationState].
    */
-  private inner class HistoryShimInterface {
+  internal inner class HistoryShimInterface {
+    @JavascriptInterface
+    fun startRetry(id: String?): Boolean = navigationDecisions.startRetry(id)
+
+    @JavascriptInterface
+    fun cancelRetry(id: String?) = navigationDecisions.cancelRetry(id)
+
     @JavascriptInterface
     fun postMessage(navType: String) {
       // Runs on the JavaBridge thread; hop to the UI thread to read
@@ -1324,6 +1344,33 @@ class WebViewEngine(
      * the sink the injected [HISTORY_SHIM_SCRIPT] posts to.
      */
     private const val HISTORY_SHIM_NAME = "ReactNativeHistoryShimNative"
+
+    // Observe before page listeners can stop propagation or start a nested navigation.
+    private val RETRY_SCRIPT =
+      """
+      (function() {
+        if (window !== window.top || !window.navigation || window.__nitroRetry) return;
+        var observe;
+        navigation.addEventListener('navigate', function(e) {
+          if (observe) observe(e);
+        }, true);
+        Object.defineProperty(window, '__nitroRetry', {value: function(id, url) {
+          var bridge = window.$HISTORY_SHIM_NAME;
+          if (observe || !bridge.startRetry(id)) return;
+          var event;
+          observe = function(e) {
+            if (event) bridge.cancelRetry(id);
+            else event = e;
+          };
+          try {
+            location.href = url;
+          } finally {
+            observe = null;
+            if (event && (event.defaultPrevented || event.signal.aborted)) bridge.cancelRetry(id);
+          }
+        }});
+      })();
+      """.trimIndent()
 
     /**
      * SPA history-API shim. `history-shim.test.ts` reads this literal and
