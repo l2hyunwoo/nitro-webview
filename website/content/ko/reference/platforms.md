@@ -36,7 +36,7 @@ API 최소 버전은 기기 검증 결과가 아닙니다. Peer 범위 안의 �
 | --- | --- | --- |
 | 비공개 세션 | 마운트별 비영구 store | `incognito=true` 설정 거부 |
 | 공유 쿠키 | 선택적으로 앱 쿠키를 한 번 가져옴 | 프로세스 전체 CookieManager |
-| 탐색 대기 | 비동기, 라이브러리 시간 제한 없음 | 250ms 대기 예산, 실패 시 허용 |
+| 탐색 대기 | 비동기, 라이브러리 시간 제한 없음 | 250ms 대기 예산, 시간 초과 시 허용 |
 | Source·POST 가로채기 | 플랫폼 탐색 정책 | Source·POST는 override 훅 우회 |
 | Iframe 가로채기 | 별도 활성화 없이 전달 | `interceptSubframeNavigation`으로 활성화 |
 | 초기 스크립트 | Document-start user script | 지원 기능에 따라 다름. 이전 WebView는 대체 시점 사용. |
@@ -45,6 +45,7 @@ API 최소 버전은 기기 검증 결과가 아닙니다. Peer 범위 안의 �
 | 히스토리 삭제 | No-op. 초기화하려면 다시 마운트. | 현재 페이지 외 항목 삭제 |
 | Scroll 비활성화·bounces | 지원 | No-op |
 | Overview scaling | No-op | `scalesPageToFit` |
+| `file://` source | 앱이 읽을 수 있는 파일을 엶 | `allowFileAccess`가 `false`가 아니면 열림 |
 | 미디어 origin prop | 무시. 시스템 웹사이트 프롬프트 사용. | 정확한 origin allowlist. 기본 차단. |
 | Renderer 복구 | 기존 뷰 reload | API 26+: 기존 뷰 파괴, 다시 마운트 |
 | 쿠키 속성 조회 | 선택 store의 속성 | 이름·값만 조회 |

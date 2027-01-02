@@ -76,6 +76,7 @@ namespace margelo::nitro::nitrowebview::views {
     nitro::ReactProp<std::optional<bool>> mediaPlaybackRequiresUserAction;
     nitro::ReactProp<std::optional<bool>> allowsInlineMediaPlayback;
     nitro::ReactProp<std::optional<bool>> allowsBackForwardNavigationGestures;
+    nitro::ReactProp<std::optional<bool>> allowFileAccess;
     nitro::ReactProp<std::optional<bool>> thirdPartyCookiesEnabled;
     nitro::ReactProp<std::optional<bool>> sharedCookiesEnabled;
     nitro::ReactProp<std::optional<std::string>> injectedJavaScript;
@@ -114,6 +115,7 @@ namespace margelo::nitro::nitrowebview::views {
              mediaPlaybackRequiresUserAction.hasSameValue(other.mediaPlaybackRequiresUserAction) &&
              allowsInlineMediaPlayback.hasSameValue(other.allowsInlineMediaPlayback) &&
              allowsBackForwardNavigationGestures.hasSameValue(other.allowsBackForwardNavigationGestures) &&
+             allowFileAccess.hasSameValue(other.allowFileAccess) &&
              thirdPartyCookiesEnabled.hasSameValue(other.thirdPartyCookiesEnabled) &&
              sharedCookiesEnabled.hasSameValue(other.sharedCookiesEnabled) &&
              injectedJavaScript.hasSameValue(other.injectedJavaScript) &&
@@ -153,6 +155,7 @@ namespace margelo::nitro::nitrowebview::views {
              mediaPlaybackRequiresUserAction.isProvided() ||
              allowsInlineMediaPlayback.isProvided() ||
              allowsBackForwardNavigationGestures.isProvided() ||
+             allowFileAccess.isProvided() ||
              thirdPartyCookiesEnabled.isProvided() ||
              sharedCookiesEnabled.isProvided() ||
              injectedJavaScript.isProvided() ||

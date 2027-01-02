@@ -26,11 +26,14 @@ const commonCases = [
   'headers-duplicate-source',
   'cookie-url-validation',
   'initial-javascript-disabled',
+  'props-reset',
   'navigation-allow',
   'navigation-block',
   'navigation-delayed-false',
   'navigation-handler-throw',
   'navigation-handler-reject',
+  'navigation-handler-no-value',
+  'navigation-native-no-value',
   'origin-whitelist-block',
   'post-body-once',
   'redirect-once',
@@ -48,6 +51,7 @@ const commonCases = [
 export const expectedRegressionCases = {
   android: [
     ...commonCases,
+    'android-file-access',
     'android-incognito-rejection',
     'android-renderer-recovery',
     'android-renderer-shared-views',

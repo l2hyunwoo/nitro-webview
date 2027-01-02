@@ -15,6 +15,48 @@ Nitro WebView shares familiar WebView concepts, but migration requires API and b
 
 Only documented props are implemented. There is no automatic equivalent for every react-native-webview prop. Check [props](../reference/props.md) and [platform support](../reference/platforms.md).
 
+## From 0.3.3 to 0.4.0 {#from-0-3-3-to-0-4-0}
+
+**Check your `onShouldStartLoadWithRequest` handler before you upgrade.** A navigation now opens only when the handler's final value is `true`. The final value is what the handler returns, or what its Promise resolves to. Version 0.3.3 and earlier allowed these navigations, and 0.4.0 blocks them on both platforms:
+
+- The handler returns a value that is not a boolean, such as `undefined` from a handler without a `return`.
+- The handler throws or returns a rejected Promise. This includes a handler passed to `createOriginWhitelistGuard` or `wrapWithOriginWhitelist`.
+
+Android also blocks a navigation when calling the handler from native code throws an error.
+
+**On iOS, the handler also decides the first `source` load.** If it blocks that load, the view stays empty and `onLoadStart`, `onLoad`, `onLoadEnd`, and `onError` do not run. A loading indicator that waits for `onLoadEnd` stays on the screen. On Android, the `source` load does not go through the handler, so only later navigations are blocked.
+
+Return `true` on every path that should open the page:
+
+```tsx
+// Before: other links opened because the handler returned undefined.
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+}}
+
+// After
+onShouldStartLoadWithRequest={(request) => {
+  if (request.url.startsWith('https://ads.example.com')) return false
+  return true
+}}
+```
+
+To open the page after an error, catch the error and return `true`. In a development build, a console warning gives the reason when the handler throws, rejects, or gives a value that is not a boolean. The URL in the warning has no credentials, query, or fragment. Without a handler, every navigation is still allowed. The Android wait is unchanged: a navigation without an answer within about 250 ms is allowed.
+
+## From 0.3.0 to 0.3.2 {#from-0-3-0-to-0-3-2}
+
+Version 0.3.2 requires Nitro Modules `^0.37.2`. Upgrade `nitro-webview` and `react-native-nitro-modules` together, then rebuild both native apps. The React Native peer range is now `>=0.88.0 <0.90.0`, so you can stay on 0.88 or move to 0.89. React stays at `^19.3.0`.
+
+On iOS, 0.x still links through CocoaPods only. New React Native 0.89 apps use Swift Package Manager by default. If your app uses it, [switch the app to CocoaPods](../start/installation.md#ios) first.
+
+Props, methods, and TypeScript types are unchanged. These behaviors change:
+
+- `originMatches`, `createOriginWhitelistGuard`, and `wrapWithOriginWhitelist` now read the origin strictly. In 0.3.0 and earlier, a crafted URL could pass the check although its origin was not in your list. See the [security advisory](https://github.com/l2hyunwoo/nitro-webview/security/advisories/GHSA-qx5m-h9qm-mhp9). Patterns for `http` and `https` origins need no change. For a custom scheme, the host is now part of the origin: write `myapp://*` instead of `myapp://` to allow every host. If you cannot upgrade Nitro Modules yet, use `nitro-webview@0.3.1`: it has this fix and the same peer ranges as 0.3.0.
+- On Android, when `source` changes while a page loads, a new page that loads successfully emits `onLoadStart`, `onLoad`, and `onLoadEnd` once each, in this order. Events from the interrupted page no longer carry the new page's URL.
+- On old Android System WebViews such as 53 and 58, `injectedJavaScriptBeforeContentLoaded` now runs once on every page, and `onNavigationStateChange` reports `history.pushState` and `history.replaceState`. The script can still [run after the page's own scripts](./javascript.md#run-on-every-navigation), and history calls made before the library's script runs are not reported. `reload()` on an HTML `source` also emits the load events and runs `injectedJavaScript` again.
+
+If your app works around the missing Android events or scripts, check that the same work does not run twice. Keep a workaround that old WebViews need because the script can run late.
+
 ## From 0.2.2 to 0.3.0 {#from-0-2-2-to-0-3-0}
 
 Version 0.3.0 changes the peer ranges to React Native `~0.88.0`, React `^19.3.0`, and Nitro Modules `^0.37.1`. Upgrade these dependencies together, then rebuild both native apps. If your app must stay on React Native 0.85, keep `nitro-webview@0.2.2`.
@@ -108,12 +150,12 @@ Cookie URL methods require valid HTTP(S) URLs.
 In 0.2.0 and 0.2.1, public navigation callbacks accept `boolean | Promise<boolean>` and require `callback(...)` on component props.
 Rebuild the native app: the component now forwards settled results through an internal decision resolver.
 Set navigation callbacks through React props. Direct assignment through the hybrid ref bypasses this bridge and is rejected by the public types.
-Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback.
+Android waits against a nominal 250 ms budget. Timeout, rejection, and interruption retain the allow fallback. Since 0.4.0, [a rejection blocks the request](#from-0-3-3-to-0-4-0).
 The budget does not preempt a slow callback or guarantee a strict maximum delay.
 Subframe interception remains opt-in and can add waiting time on iframe-heavy pages.
 
 iOS has no library timeout for a pending decision. It waits until the Promise settles while the view remains active.
-Thrown or rejected callbacks retain the allow fallback on both platforms.
+Thrown or rejected callbacks retain the allow fallback on both platforms. Since 0.4.0, they block the request.
 Unmount, content-process termination, and `stopLoading()` cancel pending decisions.
 Late results do not replay or cancel an already completed navigation.
 Android's platform hook does not cover app-initiated `loadUrl` calls or POST requests.

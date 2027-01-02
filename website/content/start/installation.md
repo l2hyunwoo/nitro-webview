@@ -2,13 +2,13 @@
 
 Install the library and its Nitro runtime, then rebuild your native app.
 
-::: info Version 0.3.2
-These pages describe `0.3.2`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
+::: info Version 0.3.3
+These pages describe `0.3.3`. Match them to your installed package version and review [migration](../guides/migration.md) before upgrading.
 :::
 
 ## Requirements
 
-Version 0.3.2 requires the New Architecture, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`.
+Version 0.3.3 requires the New Architecture, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`.
 
 This React Native version requires Android API **24+** and iOS **15.1+**. These are deployment requirements, not a claim that every OS/device combination was tested. See [platform support](../reference/platforms.md).
 
@@ -16,10 +16,10 @@ This React Native version requires Android API **24+** and iOS **15.1+**. These 
 
 ::: code-group
 ```sh [npm]
-npm install nitro-webview@0.3.2 react-native-nitro-modules
+npm install nitro-webview@0.3.3 react-native-nitro-modules
 ```
 ```sh [yarn]
-yarn add nitro-webview@0.3.2 react-native-nitro-modules
+yarn add nitro-webview@0.3.3 react-native-nitro-modules
 ```
 :::
 
@@ -71,5 +71,15 @@ If your app declares its repositories in `settings.gradle`, add the `maven` line
 ## Expo
 
 Use an Expo development build with native autolinking. **Expo Go does not contain this native module.** This package does not provide a config plugin. Configure app permissions in your native project or your Expo app configuration, then regenerate and rebuild the native app as needed.
+
+## Coding agents {#coding-agents}
+
+Versions after 0.3.3 contain a `check` command and a [skill](https://agentskills.io) for coding agents. The skill matches the installed version: when to use the library, common mistakes, and how to migrate. Agents do not look inside `node_modules`, so link it into your project:
+
+```sh
+npx skills sync
+```
+
+This links the skills of all your dependencies into `.agents/skills`. Review them before use. Run the command again after you add a package.
 
 Next: [render your first WebView](./quick-start.md).

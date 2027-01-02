@@ -9,6 +9,7 @@ import android.os.Message
 import android.webkit.WebResourceRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,37 +68,33 @@ class WebViewEngineOpenWindowTest {
   }
 
   @Test
-  fun `a new window opens in this view without a hook`() {
-    openWindow()
-    assertEquals(POPUP, loaded)
-  }
-
-  @Test
-  fun `the hook decides once whether a new window opens`() {
+  fun `without a listener Chromium handles new windows in place`() {
+    assertFalse(engine.view.settings.supportMultipleWindows())
     answer(false)
-    openWindow()
-    assertNull(loaded)
-    assertEquals(listOf(POPUP), asked)
+    assertTrue(engine.view.webViewClient.shouldOverrideUrlLoading(engine.view, Request(POPUP)))
     answer(true)
-    openWindow()
-    assertEquals(POPUP, loaded)
+    assertFalse(engine.view.webViewClient.shouldOverrideUrlLoading(engine.view, Request(POPUP)))
     assertEquals(listOf(POPUP, POPUP), asked)
+    assertNull(loaded)
   }
 
   @Test
-  fun `onOpenWindow only notifies until it is removed`() {
+  fun `only a listener needs a child window`() {
     val opened = mutableListOf<String>()
     answer(true)
     engine.onOpenWindow = { opened += it.nativeEvent.url }
+    idle()
+    assertTrue(engine.view.settings.supportMultipleWindows())
     openWindow()
     assertEquals(listOf(POPUP), opened)
     assertTrue(asked.isEmpty())
     assertNull(loaded)
     engine.onOpenWindow = null
+    idle()
+    assertFalse(engine.view.settings.supportMultipleWindows())
     openWindow()
     assertEquals(listOf(POPUP), opened)
-    assertEquals(listOf(POPUP), asked)
-    assertEquals(POPUP, loaded)
+    assertNull(loaded)
   }
 
   private class Request(

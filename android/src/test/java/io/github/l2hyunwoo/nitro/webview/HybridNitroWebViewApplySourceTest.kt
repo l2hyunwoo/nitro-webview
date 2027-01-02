@@ -2,7 +2,9 @@ package io.github.l2hyunwoo.nitro.webview
 
 import com.margelo.nitro.nitrowebview.UriSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -51,6 +53,33 @@ class HybridNitroWebViewApplySourceTest {
       additionalHttpHeaders: Map<String, String>,
     ) {
       lastCall = Call(url, additionalHttpHeaders)
+    }
+  }
+
+  @Test
+  fun `applyUriSource_rejectsJavaScriptUrls`() {
+    val urls =
+      listOf(
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        " javascript:alert(1)",
+        "\u0001\u001f javascript:alert(1)",
+        "java\tscript:alert(1)",
+        "java\r\nscript:alert(1)",
+        "javascript://x%0aalert(1)",
+      )
+    for (url in urls) {
+      val loader = RecordingUrlLoader()
+      val error =
+        runCatching {
+          WebViewEngine.applyUriSource(UriSource(uri = url, method = null, body = null, headers = null), null, loader)
+        }.exceptionOrNull()
+      assertTrue("$url: $error", error is IllegalArgumentException)
+      assertNull(url, loader.lastCall)
+    }
+    val others = listOf("https://example.com/?next=javascript:alert(1)", "about:blank", "data:text/html,javascript:", "myapp://javascript:")
+    for (url in others) {
+      assertFalse(url, NitroWebViewSourceHandler.isJavaScriptUrl(url))
     }
   }
 

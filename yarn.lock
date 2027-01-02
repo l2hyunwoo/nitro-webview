@@ -3747,6 +3747,8 @@ __metadata:
     react: ^19.3.0
     react-native: ">=0.88.0 <0.90.0"
     react-native-nitro-modules: ^0.37.2
+  bin:
+    nitro-webview: ./bin/cli.js
   languageName: unknown
   linkType: soft
 

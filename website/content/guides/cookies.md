@@ -17,6 +17,18 @@ const cookies = await webview.getCookies('https://app.example.com')
 
 URLs must be absolute HTTP(S) URLs. `expires` is milliseconds since the Unix epoch, not seconds. Omit it for a session cookie.
 
+On Android, `setCookie` rejects a name, value, domain, or path that contains `;` or a control character other than a tab. On iOS, it rejects an `httpOnly` cookie that iOS would store differently, for example with `;`, with a comma that starts another cookie, or with a space at the start or end. Both platforms can shorten a far `expires` date, for example to 400 days.
+
+To replace an `httpOnly` cookie on iOS, pass `httpOnly: true` again. Without it, the old cookie stays and `setCookie` fails. A past `expires` date deletes the cookie in both cases.
+
+A page on iOS that already read a cookie through `document.cookie` can keep the old value after you replace the cookie with an `httpOnly` one, also after a reload. If scripts could have read a login value, also issue a new value on the server.
+
+- **Default store with sharing off.** Await `setCookie` and then remount the WebView with a new `key`.
+- **With `sharedCookiesEnabled`.** Each mount imports cookies from `HTTPCookieStorage.shared` before the first load. An older cookie with the same name, domain, and path can overwrite the replacement. Mount with a new `key` and a blank `source` such as `{ html: '<html></html>' }`. The placeholder's `onLoad` fires after the import finishes.
+- **With `incognito`.** Each mount has its own store. Leave sharing off and mount the same blank HTML with a new `key`.
+
+In the last two cases, call `setCookie` on the new view once, in the placeholder's `onLoad` handler. After it succeeds, keep the same `key` and change only `source` to the authenticated URL, for example `{ uri: 'https://app.example.com' }`.
+
 Android reads return names and values only; cookie attributes cannot be recovered from its cookie header. iOS filters its selected store by host, path, and secure scope.
 
 ## Store scope

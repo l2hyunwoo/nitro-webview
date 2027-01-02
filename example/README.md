@@ -89,8 +89,8 @@ directory, leaving that process running. It refuses an unrelated Metro process.
 Android uses explicit-device `adb reverse` for both ports. Cleanup stops only the
 runner's own processes and session, leaving the device booted.
 
-The full runner polls for up to 600 seconds after launch. Success requires all 38 named Android cases
-or all 34 named iOS cases, with `complete: true` and every `ok: true`. Missing,
+The full runner polls for up to 600 seconds after launch. Success requires all 42 named Android cases
+or all 37 named iOS cases, with `complete: true` and every `ok: true`. Missing,
 incomplete, duplicate, or failed cases make the command fail. Android includes an
 actual renderer crash, stale-ref checks, and an explicit fresh-view retry.
 The full history case uses a real native tap because
@@ -107,7 +107,7 @@ values.
 CI uses the `ios-core` profile for iOS. It builds a Release app with an embedded
 JavaScript bundle, then creates a dedicated simulator. The runner launches the app
 with `SIMCTL_CHILD_NITRO_REGRESSION_PROFILE=ios-core`; the AppRegistry root starts
-the checks without Metro or an XCTest UI driver. The runner requires all 30 core
+the checks without Metro or an XCTest UI driver. The runner requires all 33 core
 cases within 180 seconds after launch and stops on the first failure. History and
 download controls use DOM clicks through the production `evaluateJavaScript` API.
 This profile does not verify trusted user gestures.
@@ -146,11 +146,11 @@ Stop other Metro processes before starting Harness.
 Run from `example/` with a booted target:
 
 ```sh
-# Use the exact serial and API level of your Android emulator.
-ANDROID_SERIAL=emulator-5554 ANDROID_API=35 yarn test:performance:android
+# Use the serial of a running Android emulator (adb devices).
+ANDROID_SERIAL=emulator-5554 yarn test:performance:android
 
-# These values select the simulator by name and runtime version.
-SIM_DEVICE='Nitro WebView 0.2' SIM_OS=26.5 yarn test:performance:ios
+# Use the name and iOS version of an existing simulator (xcrun simctl list devices available).
+SIM_DEVICE='<simulator-name>' SIM_OS='<ios-version>' yarn test:performance:ios
 
 # Protocol tests run on the host without a device.
 yarn test --runInBand src/__tests__/performanceProtocol.test.ts

@@ -25,6 +25,16 @@ module.exports = [
     rules: { 'no-void': 'off' },
   },
   {
+    // The CLI is plain Node.js, and the root Babel preset is only for the example app.
+    files: ['bin/**/*.js'],
+    languageOptions: {
+      parserOptions: {
+        requireConfigFile: false,
+        babelOptions: { babelrc: false, configFile: false },
+      },
+    },
+  },
+  {
     ignores: [
       'node_modules/',
       'lib/',

@@ -19,6 +19,8 @@ const requiredFiles = [
   'lib/index.d.ts',
   'src/index.ts',
   'nitro.json',
+  'bin/cli.js',
+  'skills/nitro-webview/SKILL.md',
   'react-native.config.js',
   'NitroWebview.podspec',
   'ios/HybridNitroWebView.swift',

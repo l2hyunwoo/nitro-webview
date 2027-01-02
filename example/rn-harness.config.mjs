@@ -11,16 +11,23 @@ import path from 'node:path'
 
 const isCI = process.env.CI === 'true'
 
-// CI exports the selected simulator's unique name and exact runtime version.
-// Override these defaults for local Xcode installations.
-const SIM_DEVICE = process.env.SIM_DEVICE || 'iPhone 17 Pro'
-const SIM_OS = process.env.SIM_OS || '26.1'
-const ANDROID_API = Number(process.env.ANDROID_API || 34)
-if (!Number.isInteger(ANDROID_API) || ANDROID_API < 1) {
-  throw new Error('ANDROID_API must be a positive integer')
+// Every run names its device, so this file does not depend on one machine.
+const runner =
+  /--harnessRunner[= ](\S+)/.exec(process.argv.join(' '))?.[1] ?? 'ios'
+const { SIM_DEVICE, SIM_OS } = process.env
+if (runner === 'ios' && !(SIM_DEVICE && SIM_OS)) {
+  throw new Error(
+    'Set SIM_DEVICE and SIM_OS to the name and iOS version of an existing simulator. ' +
+      'List them with: xcrun simctl list devices available'
+  )
 }
-let androidName = process.env.ANDROID_EMULATOR || 'e2e_avd'
-if (process.env.ANDROID_SERIAL) {
+let androidName = process.env.ANDROID_EMULATOR
+if (runner === 'android' && !androidName && !process.env.ANDROID_SERIAL) {
+  throw new Error(
+    'Set ANDROID_SERIAL to the serial of a running emulator. List them with: adb devices'
+  )
+}
+if (runner === 'android' && process.env.ANDROID_SERIAL) {
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT
   const adb = sdk ? path.join(sdk, 'platform-tools', 'adb') : 'adb'
   const readAdb = args =>
@@ -50,28 +57,23 @@ const config = {
   // MUST equal AppRegistry.registerComponent name === app.json "name" === "example".
   appRegistryComponentName: 'example',
   bridgeTimeout: isCI ? 120000 : 60000,
+  // Only the platform in use needs a device.
   runners: [
-    applePlatform({
-      name: 'ios',
-      device: appleSimulator(SIM_DEVICE, SIM_OS),
-      bundleId: 'org.reactjs.native.example.example',
-    }),
-    androidPlatform({
-      name: 'android',
-      // 'e2e_avd' MUST equal avd-name in both android-emulator-runner steps in
-      // e2e.yml, and apiLevel here MUST equal API_LEVEL there (34) — a
-      // mismatched AVD name means the harness looks for a device that was
-      // never booted (HarnessAppPathError: App is not installed).
-      device: androidEmulator(androidName, {
-        apiLevel: ANDROID_API,
-        profile: 'pixel_6',
-        diskSize: '2048M',
-        heapSize: '512M',
-      }),
-      bundleId: 'com.example',
-    }),
+    runner === 'ios'
+      ? applePlatform({
+          name: 'ios',
+          device: appleSimulator(SIM_DEVICE, SIM_OS),
+          bundleId: 'org.reactjs.native.example.example',
+        })
+      : androidPlatform({
+          name: 'android',
+          // Do not pass AVD settings here: with them, Harness creates a missing
+          // AVD and deletes one whose settings differ.
+          device: androidEmulator(androidName),
+          bundleId: 'com.example',
+        }),
   ],
-  defaultRunner: 'ios',
+  defaultRunner: runner,
 }
 
 export default config

@@ -2,13 +2,13 @@
 
 라이브러리와 Nitro 런타임을 설치한 뒤 네이티브 앱을 다시 빌드합니다.
 
-::: info 버전 0.3.2
-이 문서의 기준 버전은 `0.3.2`입니다. 설치한 패키지 버전과 문서를 맞추고 업그레이드 전에 [마이그레이션](../guides/migration.md)을 확인하세요.
+::: info 버전 0.3.3
+이 문서의 기준 버전은 `0.3.3`입니다. 설치한 패키지 버전과 문서를 맞추고 업그레이드 전에 [마이그레이션](../guides/migration.md)을 확인하세요.
 :::
 
 ## 요구 사항 {#requirements}
 
-0.3.2에는 New Architecture와 다음 버전이 필요합니다: React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, Nitro Modules `^0.37.2`.
+0.3.3에는 New Architecture와 다음 버전이 필요합니다: React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, Nitro Modules `^0.37.2`.
 
 이 React Native 버전의 최소 배포 버전은 Android API **24**, iOS **15.1**입니다. 모든 OS·기기 조합을 검증했다는 뜻은 아닙니다. [플랫폼 지원](../reference/platforms.md)을 확인하세요.
 
@@ -16,10 +16,10 @@
 
 ::: code-group
 ```sh [npm]
-npm install nitro-webview@0.3.2 react-native-nitro-modules
+npm install nitro-webview@0.3.3 react-native-nitro-modules
 ```
 ```sh [yarn]
-yarn add nitro-webview@0.3.2 react-native-nitro-modules
+yarn add nitro-webview@0.3.3 react-native-nitro-modules
 ```
 :::
 
@@ -71,5 +71,15 @@ allprojects {
 ## Expo {#expo}
 
 네이티브 autolinking을 사용하는 development build가 필요합니다. **Expo Go에는 이 네이티브 모듈이 없습니다.** 이 패키지는 config plugin을 제공하지 않습니다. 네이티브 프로젝트나 Expo 앱 설정에서 권한을 지정하고 필요에 따라 네이티브 앱을 다시 생성·빌드하세요.
+
+## 코딩 에이전트 {#coding-agents}
+
+0.3.3 다음 버전부터 `check` 명령과 설치한 버전에 맞는 [스킬](https://agentskills.io)이 들어 있습니다. 라이브러리를 쓸 때와 쓰지 말아야 할 때, 자주 하는 실수, 옮기는 방법을 담았습니다. 에이전트는 `node_modules` 안을 찾아보지 않으므로 프로젝트에 연결하세요.
+
+```sh
+npx skills sync
+```
+
+모든 의존 패키지의 스킬을 `.agents/skills`에 연결합니다. 쓰기 전에 내용을 확인하세요. 패키지를 추가하면 다시 실행하세요.
 
 다음: [첫 WebView 렌더링](./quick-start.md).

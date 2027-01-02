@@ -74,6 +74,15 @@ public final class NitroWebViewSourceHandler {
       .merging(request) { _, new in new }
   }
 
+  /// `load(_:)` runs a `javascript:` URL in the current page. URL parsers skip leading spaces and
+  /// control characters, and drop tabs and line breaks anywhere.
+  public static func isJavaScriptURL(_ raw: String) -> Bool {
+    let scalars = raw.unicodeScalars.drop { $0.value <= 0x20 }
+      .filter { !["\t", "\n", "\r"].contains($0) }
+    // String.hasPrefix compares characters, and some letters join the colon into one character.
+    return scalars.prefix(11).map(\.properties.lowercaseMapping).joined().utf8.elementsEqual("javascript:".utf8)
+  }
+
   /// Builds the request used by the actual WKWebView load path.
   public static func makeRequest(
     uri: String, method: String? = nil, body: String? = nil,
@@ -91,6 +100,7 @@ public final class NitroWebViewSourceHandler {
     guard method == "POST" || body == nil else {
       throw invalid("source.body requires POST")
     }
+    guard !isJavaScriptURL(uri) else { throw invalid("source.uri cannot be a javascript: URL") }
     guard let url = URL(string: uri) else { throw invalid("Invalid source URI") }
     if method == "POST" && !["http", "https"].contains(url.scheme?.lowercased() ?? "") {
       throw invalid("POST requires an HTTP(S) URI")

@@ -1,13 +1,16 @@
 {
   "name": "nitro-webview",
-  "version": "0.3.2",
-  "description": "nitro-webview",
+  "version": "0.3.3",
+  "description": "A React Native WebView for iOS and Android that can filter page messages by origin, built on Nitro Modules.",
   "main": "lib/index",
   "module": "lib/index",
   "types": "lib/index.d.ts",
   "react-native": "src/index",
   "source": "src/index",
+  "bin": "./bin/cli.js",
   "files": [
+    "bin",
+    "skills",
     "src",
     "react-native.config.js",
     "lib",
@@ -55,7 +58,12 @@
   },
   "keywords": [
     "react-native",
-    "nitro"
+    "webview",
+    "ios",
+    "android",
+    "new-architecture",
+    "nitro",
+    "nitro-modules"
   ],
   "repository": {
     "type": "git",

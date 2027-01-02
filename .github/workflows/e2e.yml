@@ -192,8 +192,6 @@ jobs:
         with:
           api-level: ${{ env.API_LEVEL }}
           arch: ${{ env.ARCH }}
-          # Must match the AVD name androidEmulator() uses in rn-harness.config.mjs,
-          # or the harness looks for a device that was never booted.
           avd-name: e2e_avd
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated

@@ -5,14 +5,16 @@ Page messages are strings. Native sender metadata and a message-origin policy le
 ## Receive a message
 
 ```tsx
+import { NitroWebView } from 'nitro-webview'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
   allowedMessageOrigins={['https://app.example.com']}
-  onMessage={callback(({ nativeEvent }) => {
+  onMessage={({ nativeEvent }) => {
     if (nativeEvent.sourceOrigin !== 'https://app.example.com') return
     if (nativeEvent.isMainFrame !== true) return
     console.log(nativeEvent.data)
-  })}
+  }}
 />
 ```
 
@@ -31,6 +33,18 @@ A root `/` is accepted. Paths, credentials, wildcards, query strings, fragments,
 Allowed child frames can still send. Check `isMainFrame` when only top-level messages should act on your app. Opaque origins report `"null"` and cannot match the HTTP(S) list.
 
 On Android, metadata requires the installed WebView's `WEB_MESSAGE_LISTENER` feature. Without it, unrestricted messages use the legacy bridge without sender fields. A configured policy fails closed with a configuration error.
+
+## Find unchecked handlers {#find-unchecked-handlers}
+
+Run this in your app folder. It only reads files.
+
+```sh
+npx nitro-webview check
+```
+
+It lists each `onMessage` handler that has no `allowedMessageOrigins` and never reads `sourceOrigin`. If the handler, the props, or the element come from other code, it prints `info`, and you must check them yourself. It also prints `info` for inline HTML without `baseUrl`, because no origin list can match it. It does not test whether your comparison is correct.
+
+Add `--json` for tools. The exit code is 1 for errors and 2 if the check did not finish. The check does not open `build`, `dist`, or symbolic links.
 
 ## Send a message to the page
 

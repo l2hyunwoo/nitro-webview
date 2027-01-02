@@ -30,7 +30,36 @@ npx react-native spm add --deintegrate
 
 이 명령은 `pod deintegrate`도 실행합니다. 이미 Swift Package Manager를 쓰는 앱이라면 대신 `npx react-native spm update`를 실행하세요.
 
+Android에서는 0.x와 마찬가지로 [Mozilla Maven 저장소](./installation.md#android)를 추가해야 합니다. React Native 0.89를 쓴다면 아래 설정도 필요합니다.
+
 그런 다음 두 플랫폼의 네이티브 앱을 다시 빌드하세요. NitroUI 앱이라면 대신 [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md)를 따르세요.
+
+### React Native 0.89의 Android {#react-native-0-89-on-android}
+
+Nitro Modules 1.0 사전 배포 버전은 React Native 0.89에 필요한 C++ 플래그를 아직 설정하지 않습니다. 플래그가 없으면 `react-native-nitro-modules` 빌드가 `'folly/folly-config.h' file not found`로 실패합니다. 이 문제를 고친 Nitro가 나올 때까지 앱의 `android/build.gradle` 끝에 다음 코드를 추가하세요.
+
+```groovy
+// Remove this block when a react-native-nitro-modules release sets these flags itself.
+subprojects { subproject ->
+    if (subproject.name == "react-native-nitro-modules") {
+        subproject.plugins.withId("com.android.library") {
+            subproject.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+                "-DRN_SERIALIZABLE_STATE",
+                "-DFOLLY_NO_CONFIG=1",
+                "-DFOLLY_HAVE_CLOCK_GETTIME=1",
+                "-DFOLLY_USE_LIBCPP=1",
+                "-DFOLLY_CFG_NO_COROUTINES=1",
+                "-DFOLLY_MOBILE=1",
+                "-DFOLLY_HAVE_RECVMMSG=1",
+                "-DFOLLY_HAVE_PTHREAD=1",
+                "-DFOLLY_HAVE_XSI_STRERROR_R=1"
+            )
+        }
+    }
+}
+```
+
+React Native 0.88, iOS, NitroUI 앱에는 필요 없습니다.
 
 ## 0.x에서 달라진 점 {#changes-from-0-x}
 

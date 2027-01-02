@@ -36,7 +36,7 @@ The emulators use the WebView that shipped with the system image. A device that 
 | --- | --- | --- |
 | Private session | Isolated ephemeral store per mount | `incognito=true` rejects configuration |
 | Shared cookies | Optional one-time app-cookie import | Process-wide CookieManager |
-| Navigation wait | Asynchronous, no library timeout | Nominal 250 ms wait, allow fallback |
+| Navigation wait | Asynchronous, no library timeout | Nominal 250 ms wait, then allow |
 | Source/POST interception | Platform navigation policy | Source/POST bypass override hook |
 | Iframe interception | Delivered without opt-in | `interceptSubframeNavigation` opt-in |
 | Early script | Document-start user script | Feature-dependent; older WebViews use an early fallback |
@@ -45,6 +45,7 @@ The emulators use the WebView that shipped with the system image. A device that 
 | Clear history | No-op; remount to reset | Clears entries except current page |
 | Scroll disabling / bounces | Supported | No-op |
 | Overview scaling | No-op | `scalesPageToFit` |
+| `file://` source | Opens files that the app can read | Opened unless `allowFileAccess` is `false` |
 | Media-origin props | Ignored; system website prompts | Exact-origin allowlists, default deny |
 | Renderer recovery | Reload the existing view | API 26+: old view destroyed; remount |
 | Read cookie attributes | Selected store attributes | Name/value only |

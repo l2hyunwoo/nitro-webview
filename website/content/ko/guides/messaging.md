@@ -5,14 +5,16 @@
 ## 메시지 받기 {#receive-a-message}
 
 ```tsx
+import { NitroWebView } from 'nitro-webview'
+
 <NitroWebView
   source={{ uri: 'https://app.example.com' }}
   allowedMessageOrigins={['https://app.example.com']}
-  onMessage={callback(({ nativeEvent }) => {
+  onMessage={({ nativeEvent }) => {
     if (nativeEvent.sourceOrigin !== 'https://app.example.com') return
     if (nativeEvent.isMainFrame !== true) return
     console.log(nativeEvent.data)
-  })}
+  }}
 />
 ```
 
@@ -31,6 +33,18 @@
 허용된 하위 frame도 메시지를 보낼 수 있습니다. 최상위 frame만 허용하려면 `isMainFrame`을 확인하세요. Opaque origin은 `"null"`이며 HTTP(S) 목록과 일치하지 않습니다.
 
 Android의 발신 정보는 설치된 WebView의 `WEB_MESSAGE_LISTENER` 지원이 필요합니다. 미지원 환경에서 제한 없는 메시지는 발신 정보 없이 기존 bridge로 전달합니다. 정책을 지정했다면 메시지를 차단하고 설정 오류를 전달합니다.
+
+## 출처를 확인하지 않는 핸들러 찾기 {#find-unchecked-handlers}
+
+앱 폴더에서 실행하세요. 파일을 읽기만 합니다.
+
+```sh
+npx nitro-webview check
+```
+
+`allowedMessageOrigins`가 없고 `sourceOrigin`도 읽지 않는 `onMessage` 핸들러를 알려 줍니다. 핸들러, props, 요소가 다른 코드에서 오면 `info`로 표시하므로 직접 확인하세요. `baseUrl`이 없는 인라인 HTML도 출처 목록으로 제한할 수 없으므로 `info`로 표시합니다. 비교 조건이 맞는지는 검사하지 않습니다.
+
+도구에서 쓰려면 `--json`을 붙이세요. 종료 코드는 오류가 있으면 1, 검사를 끝내지 못하면 2입니다. `build`, `dist`, 심볼릭 링크는 열지 않습니다.
 
 ## 페이지에 메시지 보내기 {#send-a-message-to-the-page}
 

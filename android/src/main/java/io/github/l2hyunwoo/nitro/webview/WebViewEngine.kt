@@ -72,10 +72,7 @@ class WebViewEngine(
       // stay ON by default; the prop setters below override them on demand.
       wv.settings.javaScriptEnabled = true
       wv.settings.domStorageEnabled = true
-      // Required for `<input type="file">` to open the file chooser via the
-      // WebChromeClient bridge (NitroWebChromeClient). Without these, Android
-      // WebView short-circuits the input element to a no-op.
-      wv.settings.allowFileAccess = true
+      wv.settings.allowFileAccess = DEFAULT_ALLOW_FILE_ACCESS
       wv.settings.allowContentAccess = true
     }
 
@@ -213,7 +210,7 @@ class WebViewEngine(
   // Every Android WebSettings / CookieManager setter is mutable at any time,
   // but WebSettings is not thread-safe, so each mutation hops to the UI
   // thread via `postIfAvailable { }` (same convention as `userAgent`). Props are
-  // nullable: `null` (prop unset) leaves the platform default untouched.
+  // nullable: `null` (prop unset) restores the default.
 
   var mediaCapturePermissionOrigins: Array<String>? = null
     set(value) {
@@ -230,19 +227,19 @@ class WebViewEngine(
   var javaScriptEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.javaScriptEnabled = value }
+      postIfAvailable { view.settings.javaScriptEnabled = value ?: true }
     }
 
   var domStorageEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.domStorageEnabled = value }
+      postIfAvailable { view.settings.domStorageEnabled = value ?: true }
     }
 
   var cacheEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) postIfAvailable { view.settings.cacheMode = cacheModeFor(value) }
+      postIfAvailable { view.settings.cacheMode = cacheModeFor(value ?: true) }
     }
 
   // CookieManager is process-global; refusing this setting avoids false isolation.
@@ -283,29 +280,29 @@ class WebViewEngine(
   var mediaPlaybackRequiresUserAction: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable { view.settings.mediaPlaybackRequiresUserGesture = value }
-      }
+      postIfAvailable { view.settings.mediaPlaybackRequiresUserGesture = value ?: true }
     }
 
   var scalesPageToFit: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable {
-          view.settings.loadWithOverviewMode = value
-          view.settings.useWideViewPort = value
-        }
+      postIfAvailable {
+        view.settings.loadWithOverviewMode = value ?: false
+        view.settings.useWideViewPort = value ?: false
       }
+    }
+
+  var allowFileAccess: Boolean? = null
+    set(value) {
+      field = value
+      postIfAvailable { view.settings.allowFileAccess = value ?: DEFAULT_ALLOW_FILE_ACCESS }
     }
 
   var thirdPartyCookiesEnabled: Boolean? = null
     set(value) {
       field = value
-      if (value != null) {
-        postIfAvailable {
-          CookieManager.getInstance().setAcceptThirdPartyCookies(view, value)
-        }
+      postIfAvailable {
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, value ?: false)
       }
     }
 
@@ -411,6 +408,11 @@ class WebViewEngine(
    * and loads in this WebView (react-native-webview default).
    */
   var onOpenWindow: ((event: OpenWindowEvent) -> Unit)? = null
+    set(value) {
+      field = value
+      // Let Chromium navigate in place with the original initiator, cookies and referrer.
+      postIfAvailable { view.settings.setSupportMultipleWindows(onOpenWindow != null) }
+    }
 
   init {
     installWebViewClients()
@@ -421,8 +423,6 @@ class WebViewEngine(
   }
 
   private fun installWebViewClients() {
-    // WebView only reports window.open when multiple-window support is enabled.
-    view.settings.setSupportMultipleWindows(true)
     view.webViewClient = ClientImpl()
     bindLoadProgressEvents()
     view.webChromeClient = webChromeClient
@@ -467,28 +467,10 @@ class WebViewEngine(
   private fun bindOpenWindowEvents() {
     webChromeClient.onOpenWindow = { url ->
       postIfAvailable {
-        val notify = onOpenWindow
-        if (notify != null) notify(OpenWindowEvent(OpenWindowNativeEvent(url))) else openWindowInPlace(url)
+        onOpenWindow?.invoke(OpenWindowEvent(OpenWindowNativeEvent(url)))
       }
     }
   }
-
-  /** Loads a new-window URL here if the navigation hook allows it. The platform does not ask the hook about `loadUrl`. */
-  private fun openWindowInPlace(url: String) {
-    val hook = onShouldStartLoadWithRequest
-    if (hook == null || dispatchShouldStart(hook, startLoadRequest(url, isMainFrame = true))) view.loadUrl(url)
-  }
-
-  private fun startLoadRequest(
-    url: String,
-    isMainFrame: Boolean,
-  ) = ShouldStartLoadRequest(
-    url = url,
-    navigationType = WebViewNavigationType.OTHER,
-    mainDocumentURL = null,
-    isTopFrame = isMainFrame,
-    hasTargetFrame = null, // Android has no target-frame concept here
-  )
 
   private fun bindScrollEvents() {
     // WebView's protected content-range APIs are unavailable without subclassing it.
@@ -671,6 +653,12 @@ class WebViewEngine(
     // `flush()`. See [WebViewEngine.Companion.assembleAndWriteCookie].
     if (!validCookieUrl(url)) {
       complete(Result.failure(IllegalArgumentException("Cookie URL must be an absolute HTTP(S) URL.")))
+      return@withView
+    }
+    if (!validCookieFields(cookie)) {
+      complete(
+        Result.failure(IllegalArgumentException("Cookie name, value, domain, and path cannot contain ';' or control characters.")),
+      )
       return@withView
     }
     assembleAndWriteCookie(url, cookie, cookieWriter) { complete(Result.success(Unit)) }
@@ -1038,7 +1026,14 @@ class WebViewEngine(
       if (!request.isForMainFrame && interceptSubframeNavigation != true) {
         return false // allow
       }
-      val payload = startLoadRequest(url, request.isForMainFrame)
+      val payload =
+        ShouldStartLoadRequest(
+          url = url,
+          navigationType = WebViewNavigationType.OTHER,
+          mainDocumentURL = null,
+          isTopFrame = request.isForMainFrame, // was null; now meaningful
+          hasTargetFrame = null, // Android has no target-frame concept here
+        )
       val allow = dispatchShouldStart(hook, payload)
       // Convention: shouldOverrideUrlLoading returns `true` to BLOCK.
       return !allow
@@ -1127,8 +1122,8 @@ class WebViewEngine(
    *      lock. Callback execution and OS scheduling can exceed the nominal
    *      budget.
    *   3. When `resolve` runs inside the window the boolean decides (`null`
-   *      allows). When the hook throws, default to allow. When the window
-   *      elapses without notification, default to allow (mirrors
+   *      blocks). When the hook throws, block. When the window
+   *      elapses without notification, allow (mirrors
    *      `RNCWebViewClient.SHOULD_OVERRIDE_URL_LOADING_TIMEOUT_MS`).
    *
    * The block-then-wait pattern is the same one react-native-webview uses
@@ -1345,6 +1340,14 @@ class WebViewEngine(
         false
       }
 
+    private const val DEFAULT_ALLOW_FILE_ACCESS = true
+
+    /** In a Set-Cookie string, `;` starts another attribute. Control characters other than tab are not valid. */
+    internal fun validCookieFields(cookie: Cookie): Boolean =
+      listOfNotNull(cookie.name, cookie.value, cookie.domain, cookie.path).none { field ->
+        field.any { it == ';' || (it < ' ' && it != '\t') || it == '\u007F' }
+      }
+
     private const val BRIDGE_NAME = "ReactNativeWebView"
 
     /**
@@ -1424,7 +1427,7 @@ class WebViewEngine(
     /**
      * Start the wait budget before invoking [hook]. The resolve closure
      * retains only this call's decision state, not the view or callback.
-     * A missing decision (`null`) allows the navigation.
+     * A missing decision (`null`) blocks the navigation.
      */
     @JvmStatic
     internal fun awaitShouldStart(
@@ -1434,14 +1437,14 @@ class WebViewEngine(
     ): Boolean =
       awaitBooleanWithTimeout(
         timeoutMs = timeoutMs,
-        subscribe = { onResolve, _ -> hook(payload) { allow -> onResolve(allow ?: true) } },
+        subscribe = { onResolve, _ -> hook(payload) { allow -> onResolve(allow ?: false) } },
       )
 
     /**
      * Pure-Kotlin decision wait, shared with JVM tests. The clock and wait
      * seams allow deterministic deadline and spurious-wakeup checks without
-     * JNI or real sleeps. Timeout, rejection, recoverable callback/subscription
-     * failure and interruption fail open; fatal native errors propagate.
+     * JNI or real sleeps. Timeout and an interrupted wait allow the navigation.
+     * Rejection and a [subscribe] that throws block it; fatal native errors propagate.
      */
     @JvmStatic
     internal fun awaitBooleanWithTimeout(
@@ -1471,17 +1474,17 @@ class WebViewEngine(
         }
       }
       try {
-        subscribe({ value -> complete(value) }, { _ -> complete(true) })
+        subscribe({ value -> complete(value) }, { _ -> complete(false) })
       } catch (e: InterruptedException) {
         Thread.currentThread().interrupt()
         synchronized(lock) {
           completed = true
-          return true
+          return false
         }
       } catch (e: Exception) {
         synchronized(lock) {
           completed = true
-          return true
+          return false
         }
       }
       synchronized(lock) {
@@ -1515,6 +1518,7 @@ class WebViewEngine(
       defaultHeaders: Map<String, String>?,
       loader: UrlLoader,
     ) {
+      require(!NitroWebViewSourceHandler.isJavaScriptUrl(uriSource.uri)) { "source.uri cannot be a javascript: URL" }
       val merged = mergeHeaders(defaultHeaders, uriSource.headers)
       val body =
         NitroWebViewSourceHandler.postBody(

@@ -194,6 +194,12 @@ using namespace margelo::nitro::nitrowebview::views;
           : !newViewProps.allowsBackForwardNavigationGestures.hasSameValue(oldViewProps->allowsBackForwardNavigationGestures)) {
       swiftPart.setAllowsBackForwardNavigationGestures(newViewProps.allowsBackForwardNavigationGestures.get());
     }
+    // allowFileAccess: optional
+    if (oldViewProps == nullptr
+          ? newViewProps.allowFileAccess.isProvided()
+          : !newViewProps.allowFileAccess.hasSameValue(oldViewProps->allowFileAccess)) {
+      swiftPart.setAllowFileAccess(newViewProps.allowFileAccess.get());
+    }
     // thirdPartyCookiesEnabled: optional
     if (oldViewProps == nullptr
           ? newViewProps.thirdPartyCookiesEnabled.isProvided()

@@ -49,10 +49,10 @@ See [platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platf
 
 ## Quick start
 
-Version `0.3.2` requires React Native's **New Architecture**, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`. See the [installation requirements](https://l2hyunwoo.github.io/nitro-webview/start/installation.html) for platform constraints.
+Version `0.3.3` requires React Native's **New Architecture**, React Native `>=0.88.0 <0.90.0`, React `^19.3.0`, and Nitro Modules `^0.37.2`. See the [installation requirements](https://l2hyunwoo.github.io/nitro-webview/start/installation.html) for platform constraints.
 
 ```sh
-yarn add nitro-webview@0.3.2 react-native-nitro-modules
+yarn add nitro-webview@0.3.3 react-native-nitro-modules
 cd ios && pod install
 ```
 
@@ -84,6 +84,7 @@ Event props and `hybridRef` accept plain functions. Existing `callback(...)` cal
 - [Props](https://l2hyunwoo.github.io/nitro-webview/reference/props.html), [methods](https://l2hyunwoo.github.io/nitro-webview/reference/methods.html), and [events](https://l2hyunwoo.github.io/nitro-webview/reference/events.html)
 - [Platform support](https://l2hyunwoo.github.io/nitro-webview/reference/platforms.html), [permissions](https://l2hyunwoo.github.io/nitro-webview/guides/permissions.html), and [downloads and uploads](https://l2hyunwoo.github.io/nitro-webview/guides/downloads.html)
 - [Migration from react-native-webview or 0.1](https://l2hyunwoo.github.io/nitro-webview/guides/migration.html) and [release notes](https://github.com/l2hyunwoo/nitro-webview/releases)
+- [Skill for coding agents](https://l2hyunwoo.github.io/nitro-webview/start/installation.html#coding-agents): `npx skills sync`
 
 ## Development
 

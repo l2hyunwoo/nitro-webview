@@ -49,6 +49,7 @@ type RequestRecord = {
   method: string;
   body: string;
   cookieNames: string[];
+  fromWindowPage: boolean;
   authorizationMatches: boolean;
   authorizationCount: number;
 };
@@ -65,6 +66,7 @@ type Settings = Pick<
   | 'geolocationPermissionOrigins'
   | 'allowsInlineMediaPlayback'
   | 'allowedMessageOrigins'
+  | 'allowFileAccess'
 >;
 type MessageRecord = WebViewMessageEvent['nativeEvent'];
 type Decision = (request: ShouldStartLoadRequest) => boolean | Promise<boolean>;
@@ -667,6 +669,54 @@ export function RegressionVerificationScreen({
           return 'first load succeeded with zero inline/injected script markers or messages';
         },
       ],
+      [
+        'props-reset',
+        async () => {
+          const settings: Settings = {
+            domStorageEnabled: false,
+            allowFileAccess: false,
+            injectedJavaScript: 'true;',
+            defaultHeaders: { 'X-Regression': 'reset' },
+            allowedMessageOrigins: [origin],
+          };
+          const names = Object.keys(settings) as (keyof Settings)[];
+          const view = await mount('/200', settings);
+          await ready(view);
+          const native = ref(view) as NitroWebViewMethods & Settings;
+          check(
+            names.every(name => native[name] !== undefined),
+            'a prop did not reach native',
+          );
+          // Android applies the setting to the page; iOS has no such setting.
+          const storage = 'window.localStorage !== null';
+          check(
+            Platform.OS === 'ios' || (await evaluate(view, storage)) === false,
+            'domStorageEnabled={false} kept DOM storage on',
+          );
+          // One prop changes to undefined; the others are no longer passed.
+          view.settings = { domStorageEnabled: undefined };
+          setViews([view]);
+          await until(
+            () => names.every(name => native[name] === undefined),
+            'native props to reset',
+          );
+          check(
+            view.ref === native && (await evaluate(view, '2+2')) === 4,
+            'resetting props replaced the WebView',
+          );
+          const loads = view.events.filter(event => event === 'end').length;
+          native.reload();
+          await until(
+            () => view.events.filter(event => event === 'end').length > loads,
+            'reload',
+          );
+          check(
+            (await evaluate(view, storage)) === true,
+            'DOM storage stayed off after the reset',
+          );
+          return `${names.length} props returned to their defaults and the WebView stayed`;
+        },
+      ],
     ];
 
     for (const [name, verdict, pause] of [
@@ -759,6 +809,10 @@ export function RegressionVerificationScreen({
         'navigation-handler-reject',
         () => Promise.reject(new Error('fixture navigation handler reject')),
       ],
+      [
+        'navigation-handler-no-value',
+        () => undefined as unknown as boolean,
+      ],
     ] as const) {
       tests.push([
         name,
@@ -783,16 +837,21 @@ export function RegressionVerificationScreen({
           );
           check(
             view.decisions.filter(target => target.includes('/target'))
-              .length === 1 && decision.error !== undefined,
-            `target hook did not fail exactly once: ${decision.error ?? 'no error'}`,
+              .length === 1 && decision.allowed === undefined,
+            `target hook did not run exactly once without a boolean: ${JSON.stringify(decision)}`,
           );
-          await ready(view, '/target');
+          // Longer than the Android wait, so a late load would be visible.
+          await delay(650);
           const requests = (await records()).filter(
             request => request.path === '/target',
           );
           check(
-            requests.length === 1 && requests[0]?.method === 'GET',
+            requests.length === 0,
             `failed handler target requests: ${JSON.stringify(requests)}`,
+          );
+          check(
+            view.events.filter(event => event === 'load').length === 1,
+            'blocked navigation emitted another successful load',
           );
           const eventCount = view.events.length;
           await unmount();
@@ -801,10 +860,41 @@ export function RegressionVerificationScreen({
             view.events.length === eventCount,
             'unmount emitted an extra load event after the failed handler',
           );
-          return `target hook failed once (${decision.error}); fail-open loaded one GET target and unmount emitted no extra event`;
+          return `target hook gave no boolean once (${decision.error ?? 'no value'}); no target request and unmount emitted no extra event`;
         },
       ]);
     }
+
+    tests.push([
+      'navigation-native-no-value',
+      async () => {
+        const view = await mount('/native-no-value', {}, () => true);
+        await ready(view);
+        // The component always sends a boolean, so answer the native request directly.
+        let asked = 0;
+        const native = ref(view) as unknown as {
+          onShouldStartLoadWithRequest: (
+            request: ShouldStartLoadRequest,
+            decision: { resolve(allow?: boolean): void },
+          ) => void;
+        };
+        native.onShouldStartLoadWithRequest = (request, decision) => {
+          if (request.url.includes('/target')) asked += 1;
+          decision.resolve(undefined);
+        };
+        click(view);
+        await until(() => asked > 0, 'native navigation callback');
+        await delay(650);
+        const requests = (await records()).filter(
+          request => request.path === '/target',
+        );
+        check(
+          asked === 1 && requests.length === 0,
+          `asked ${asked} times, target requests: ${requests.length}`,
+        );
+        return 'native code blocked a request that got no value';
+      },
+    ]);
 
     tests.push(
       [
@@ -1295,6 +1385,35 @@ export function RegressionVerificationScreen({
               (await requested('/popup-blank')) === 1,
             `allowed popup hook calls: ${asked('/popup-blank')}`,
           );
+          if (Platform.OS === 'android') {
+            const seed = await mount('/window-seed');
+            await ready(seed);
+            for (const [label, path] of [
+              ['Navigate', '/link-cross'],
+              ['Open blank', '/popup-cross'],
+            ] as const) {
+              const cross = create(
+                { uri: `http://localhost:8098/window-cross${query()}` },
+                {},
+                async () => true,
+              );
+              cross.opensWindowsInPlace = true;
+              await show([cross]);
+              await ready(cross);
+              await interact('tap', label);
+              await ready(cross, path);
+              const hits = (await records()).filter(item => item.path === path);
+              check(
+                hits.length === 1 &&
+                  hits[0]?.fromWindowPage &&
+                  hits[0].cookieNames.includes('window-lax') &&
+                  !hits[0].cookieNames.includes('window-strict') &&
+                  cross.decisions.filter(value => value === url(path))
+                    .length === 1,
+                `${path} expected a single page navigation: ${JSON.stringify(hits)}`,
+              );
+            }
+          }
           return 'without onOpenWindow, the hook ran once per popup; the blocked one sent no request and the allowed one opened in place';
         },
       ],
@@ -1500,7 +1619,9 @@ export function RegressionVerificationScreen({
         [
           'android-file-upload',
           async () => {
-            const view = await mount('/upload-fixture');
+            const view = await mount('/upload-fixture', {
+              allowFileAccess: false,
+            });
             await ready(view);
             await interact('chooser-upload');
             await until(
@@ -1731,6 +1852,40 @@ export function RegressionVerificationScreen({
         ],
       );
       tests.push([
+        'android-file-access',
+        async () => {
+          // Every app can read this system file.
+          const file = 'file:///system/etc/hosts';
+          const asset = 'file:///android_asset/file-access.html';
+          const open = async (uri: string, settings: Settings = {}) => {
+            const view = await mount('', settings, undefined, { uri });
+            await until(() => view.events.includes('end'), `end of ${uri}`);
+            return view;
+          };
+          const byDefault = await open(file);
+          check(byDefault.events.includes('load'), 'default blocked the file');
+          check(
+            String(
+              await evaluate(byDefault, 'document.body.innerText'),
+            ).includes('localhost'),
+            'file content is missing',
+          );
+          await unmount();
+          const blocked = await open(file, { allowFileAccess: false });
+          check(
+            !blocked.events.includes('load') && blocked.errors.length === 1,
+            'allowFileAccess={false} opened the file',
+          );
+          await unmount();
+          const bundled = await open(asset, { allowFileAccess: false });
+          check(
+            (await evaluate(bundled, 'document.title')) === 'app asset',
+            'allowFileAccess={false} blocked an app asset',
+          );
+          return `file:// opened by default; allowFileAccess={false} reported ${blocked.errors[0]?.description} and still opened the app asset`;
+        },
+      ],
+      [
         'android-incognito-rejection',
         async () => {
           const name = `reg_before_incognito_${runID}`;
@@ -2408,9 +2563,9 @@ export function RegressionVerificationScreen({
                       };
                       try {
                         const result = view.decide!(request);
-                        return typeof result === 'boolean'
-                          ? settled(result)
-                          : result.then(settled, failed);
+                        return result instanceof Promise
+                          ? result.then(settled, failed)
+                          : settled(result);
                       } catch (error) {
                         return failed(error);
                       }

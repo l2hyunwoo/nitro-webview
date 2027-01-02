@@ -30,7 +30,36 @@ npx react-native spm add --deintegrate
 
 This also runs `pod deintegrate`. If the app already uses Swift Package Manager, run `npx react-native spm update` instead.
 
+Android needs [Mozilla's Maven repository](./installation.md#android), as in 0.x. With React Native 0.89, Android also needs the step below.
+
 Rebuild both native apps. For a NitroUI app, follow the [`@nitro-webview/nitro-ui` README](https://github.com/l2hyunwoo/nitro-webview/blob/next/packages/nitro-ui/README.md) instead.
+
+### React Native 0.89 on Android
+
+Nitro Modules 1.0 prereleases do not yet set the C++ flags that React Native 0.89 needs. Without them, `react-native-nitro-modules` fails to build with `'folly/folly-config.h' file not found`. Until a Nitro release fixes this, add the following to the end of your app's `android/build.gradle`:
+
+```groovy
+// Remove this block when a react-native-nitro-modules release sets these flags itself.
+subprojects { subproject ->
+    if (subproject.name == "react-native-nitro-modules") {
+        subproject.plugins.withId("com.android.library") {
+            subproject.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+                "-DRN_SERIALIZABLE_STATE",
+                "-DFOLLY_NO_CONFIG=1",
+                "-DFOLLY_HAVE_CLOCK_GETTIME=1",
+                "-DFOLLY_USE_LIBCPP=1",
+                "-DFOLLY_CFG_NO_COROUTINES=1",
+                "-DFOLLY_MOBILE=1",
+                "-DFOLLY_HAVE_RECVMMSG=1",
+                "-DFOLLY_HAVE_PTHREAD=1",
+                "-DFOLLY_HAVE_XSI_STRERROR_R=1"
+            )
+        }
+    }
+}
+```
+
+React Native 0.88, iOS, and NitroUI apps do not need this step.
 
 ## Changes from 0.x
 
