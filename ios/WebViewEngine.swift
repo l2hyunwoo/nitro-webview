@@ -902,8 +902,13 @@ final class WebViewEngine:
         }
         // `.allow` would call `createWebViewWith`, whose load asks the hook again.
         decisionHandler(.cancel)
-        guard !NitroWebViewSourceHandler.isJavaScriptURL(request.url?.absoluteString ?? "") else { return }
-        guard let self, self.windows.allow(window, url: request.url) else { return }
+        guard let self, let owner = self.owner, !owner.isDropped else { return }
+        let url = request.url?.absoluteString ?? ""
+        if owner.onOpenWindow != nil {
+          _ = self.windows.allow(window, url: request.url, notify: { owner.emitOpenWindow(targetUrl: url) })
+          return
+        }
+        guard !NitroWebViewSourceHandler.isJavaScriptURL(url), self.windows.allow(window, url: request.url) else { return }
         webView?.load(request)
       }
       let payload = WebViewEngine.shouldStartPayload(for: navigationAction)

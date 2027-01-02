@@ -182,6 +182,19 @@ import XCTest
       }
     }
 
+    func test_handlerInstalledWhileWaitingReceivesOnlyTheCurrentWindow() {
+      let windows = NitroWebViewWindowRequests()
+      let url = URL(string: "https://popup.test/")!
+      let stale = windows.begin()
+      let current = windows.begin()
+      var events = 0
+      XCTAssertFalse(windows.allow(stale, url: url) { events += 1 })
+      XCTAssertEqual(events, 0)
+      XCTAssertFalse(windows.allow(current, url: url) { events += 1 })
+      XCTAssertEqual(events, 1)
+      XCTAssertFalse(windows.takeAllowed(URLRequest(url: url)))
+    }
+
     func test_allowedWindowPassesOnlyTheNextMainFrameRequest() {
       let url = URL(string: "https://popup.test/")!
       let other = URL(string: "https://other.test/")!

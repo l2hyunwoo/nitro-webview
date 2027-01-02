@@ -59,8 +59,13 @@ final class NitroWebViewWindowRequests {
   }
 
   /// Returns whether the allowed window can load now. Its request then passes without asking again.
-  func allow(_ window: Int, url: URL?) -> Bool {
+  func allow(_ window: Int, url: URL?, notify: (() -> Void)? = nil) -> Bool {
     guard window == newest else { return false }
+    if let notify {
+      allowedURL = nil
+      notify()
+      return false
+    }
     allowedURL = url
     return true
   }
