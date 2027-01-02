@@ -40,6 +40,8 @@ const SERVER = 'http://localhost:8116'
 const OTHER_SITE = 'http://127.0.0.1:8116'
 const SUBDOMAIN = 'http://sub.localhost:8116'
 const TIMEOUT_MS = 10000
+// Android reports the exit only after it has written the crash dump, which can take over 15 s on a busy machine.
+const RENDER_PROCESS_GONE_TIMEOUT_MS = 60000
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
@@ -123,7 +125,8 @@ export async function runEvents(
   const check = async (
     item: string,
     trigger: () => unknown,
-    read: () => unknown
+    read: () => unknown,
+    timeoutMs = TIMEOUT_MS
   ) => {
     // `effect:ios...` and `effect:android...` run on that platform only. See smoke.sh.
     const other = platform === 'ios' ? 'android' : 'ios'
@@ -133,7 +136,7 @@ export async function runEvents(
       await trigger()
       let value = await read()
       while (!value) {
-        if (Date.now() - start > TIMEOUT_MS) throw new Error('timeout')
+        if (Date.now() - start > timeoutMs) throw new Error('timeout')
         await sleep(50)
         value = await read()
       }
@@ -1025,8 +1028,8 @@ export async function runEvents(
   )
   await check(
     'onError',
-    () => setSource({ uri: 'https://nonexistent.invalid/' }),
-    () => last('onError')?.url.includes('nonexistent') && last('onError')
+    () => setSource({ uri: `${SERVER}/closed` }),
+    () => last('onError')?.url === `${SERVER}/closed` && last('onError')
   )
   // Every app can read this Android system file. iOS ignores allowFileAccess, so there nothing opens.
   const FILE = 'file:///system/etc/hosts'
@@ -1068,7 +1071,8 @@ export async function runEvents(
       platform === 'ios'
         ? askHost('kill-web-content')
         : setSource({ uri: 'chrome://crash' }),
-    () => events('onRenderProcessGone').at(-1)
+    () => events('onRenderProcessGone').at(-1),
+    RENDER_PROCESS_GONE_TIMEOUT_MS
   )
   await check(
     'effect:iosWindowThenUnmount',
