@@ -1,5 +1,17 @@
 # @nitro-webview/react-native
 
+## 1.0.0-next.6
+
+### Minor Changes
+
+- 02be6aa: Add the `allowFileAccess` prop for Android and turn file access off by default. WebViews no longer open `file://` URLs unless you set `allowFileAccess` to `true`. App assets (`file:///android_asset/`), file inputs, and downloads work without it. iOS ignores the prop. This also applies to `@nitro-webview/nitro-ui`.
+
+### Patch Changes
+
+- d27fa7b: The React Native and NitroUI packages now share the native code that passes props, events and commands to the WebView. The JavaScript API and the behavior do not change. This also applies to `@nitro-webview/nitro-ui`.
+- 04bd6d0: The device tests in this repository no longer fail when DNS is slow or Android takes long to write a crash dump. The package code did not change.
+- 2e6e460: Moved the Android cookie code to its own file. The API and the behavior do not change. This also applies to `@nitro-webview/nitro-ui`.
+
 ## 1.0.0-next.5
 
 ### Minor Changes
